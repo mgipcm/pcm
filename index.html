@@ -23250,7 +23250,7 @@ ${cont.innerHTML}
       nmConsCargar();
       if (!R.cargado || !B || !B.cargado) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Cargando…</p>'; return; }
       // En propiedad, planta y equipo, el costo y la depreciación del anexo contra el balance ya salen arriba, calculados por la aplicación: no se repiten los cuadros de Claude
-      const cu = nmCuadresTodos(R.data).filter(q => !(NM_CTX.hoja === 'ppe' && /(costo del anexo|depreciaci[oó]n acumulada del anexo)[^\n]*contra (el )?balance/i.test(String(q.titulo || ''))));
+      const cu = nmCuadresTodos(R.data).filter(q => !(NM_CTX.hoja === 'ppe' && /(costo del anexo|depreciaci[oó]n acumulada del anexo)[^\n]*contra (el )?balance|movimiento (del costo|de la depreciaci[oó]n acumulada)[^\n]*contra el mayor/i.test(String(q.titulo || ''))));
       if (!cu.length) { c.innerHTML = '<div class="p-8 text-center text-sm text-slate-600 space-y-2"><p>Aún no hay cuadres para este cliente, año y visita.</p><p class="text-xs text-slate-500">Cuando Claude termine el análisis, aquí aparecerán los cuadros del informe cruzados con la sumaria.</p></div>'; return; }
       const bal = B.m || {}, usadas = {}, cont = { cuadra: 0, expl: 0, dif: 0, sinsoporte: 0, nosum: 0, ajuste: 0 };
       const R2 = x => Math.round(x * 100) / 100, RCOL = '#b42318';
