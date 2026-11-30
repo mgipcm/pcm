@@ -20240,7 +20240,9 @@ ${cont.innerHTML}
         const noCalc = sel.some(cu => !(cu in S.cache));
         // valores por fila y mes
         const REs = mvRe(b);
-        const efe = (cu, m, fk) => (REs.find(r => r.c === cu && r.m === m && r.f === fk) || REs.find(r => r.c === cu && r.m === 0 && r.f === fk) || {}).t || null;
+        // En ingresos las reversiones son solo las de las cuentas de provisión; el reverso de una cuenta de ventas es un ajuste que se netea con los ingresos facturados
+        const defRe = (cu, fk) => (b.k === 'ing' && fk === 'rev' && !/provisi|por facturar/i.test((S.ctas[cu] || {}).nombre || '')) ? 'fac' : null;
+        const efe = (cu, m, fk) => (REs.find(r => r.c === cu && r.m === m && r.f === fk) || REs.find(r => r.c === cu && r.m === 0 && r.f === fk) || {}).t || defRe(cu, fk);
         const propio = (cu, m, fk) => net(cu, m, b.filas.find(x => x[0] === fk)[2], nat);
         const fv = (cu, m, fk) => { let v = efe(cu, m, fk) ? 0 : propio(cu, m, fk); b.filas.forEach(f2 => { if (f2[0] !== fk && efe(cu, m, f2[0]) === fk) v += propio(cu, m, f2[0]); }); return v; };
         const filas = b.filas.map(([k, t, cats]) => ({ k, t, cats, v: meses.map(m => mvR(sel.reduce((s, cu) => s + fv(cu, m, k), 0))) }));
