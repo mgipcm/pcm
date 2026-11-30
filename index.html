@@ -20079,7 +20079,7 @@ ${cont.innerHTML}
       { k: 'ivac', tit: '2. Movimiento del IVA en compras por mes', sub: 'Cuentas de la sumaria AH', sum: ['AH'], nat: 'db', saldos: true, def: n => /iva|i\.v\.a/i.test(n) && !/retenc/i.test(n),
         filas: [['mov', 'IVA en compras', ['normal', 'nc', 'provision', 'reverso']], ['cie', 'Cierre de impuestos', ['cierre']], ['aj', 'Ajustes', ['ajuste']]] },
       { k: 'ret', tit: '3. Movimiento de retenciones de IVA recibidas por mes', sub: 'Cuentas de la sumaria AH', sum: ['AH'], nat: 'db', saldos: true, def: n => /retenc/i.test(n) && /iva|i\.v\.a/i.test(n),
-        filas: [['mov', 'Retenciones de IVA recibidas', ['normal', 'nc', 'provision', 'reverso']], ['cie', 'Cierre de impuestos', ['cierre']], ['aj', 'Ajustes', ['ajuste']]] },
+        filas: [['mov', 'Retenciones de IVA recibidas', ['normal', 'nc', 'provision', 'reverso', 'ajuste']], ['cie', 'Cierre de impuestos', ['cierre']]] },
       { k: 'ivav', tit: '4. Movimiento del IVA en ventas por mes', sub: 'Cuentas de la sumaria PH', sum: ['PH'], nat: 'cr', saldos: true, def: n => /iva|i\.v\.a/i.test(n) && !/retenc/i.test(n),
         filas: [['mov', 'IVA en ventas, neto de notas de crédito', ['normal', 'nc', 'provision', 'reverso']], ['cie', 'Cierre de impuestos', ['cierre']], ['aj', 'Ajustes', ['ajuste']]] }
     ];
