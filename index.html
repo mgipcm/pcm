@@ -20073,7 +20073,7 @@ ${cont.innerHTML}
     // ===== Movimientos mensuales de impuestos (ingresos, IVA en compras, retenciones de IVA recibidas e IVA en ventas) =====
     // Cada cuadro toma las cuentas que el auditor marca con un check (salen de las sumarias del balance) y clasifica los movimientos del mayor mes por mes.
     const MV_BLQ = [
-      { k: 'ing', tit: '1. Movimiento de ingresos por mes', sub: 'Cuentas de ingresos de las sumarias RA y RF', sum: ['RA', 'RF'], nat: 'cr', saldos: false, defBC: true,
+      { k: 'ing', tit: '1. Movimiento de ingresos por mes', sub: 'Cuentas de ingresos de las sumarias RA y RF', sum: ['RA', 'RF'], nat: 'cr', saldos: false, defBC: true, mayor: true, defMy: n => /por facturar|provisi/i.test(n),
         filas: [['fac', 'Ingresos por facturación, compensada con las notas de crédito', ['normal', 'nc']], ['pro', 'Provisiones de ingresos', ['provision']], ['rev', 'Reversiones', ['reverso']], ['aj', 'Ajustes y otros', ['ajuste', 'cierre']]], tot: 'Total ingresos del mes' },
       { k: 'ivac', tit: '2. Movimiento del IVA en compras por mes', sub: 'Cuentas de la sumaria AH', sum: ['AH'], nat: 'db', saldos: true, def: n => /iva|i\.v\.a/i.test(n) && !/retenc/i.test(n),
         filas: [['mov', 'IVA en compras', ['normal', 'nc', 'provision', 'reverso']], ['cie', 'Cierre de impuestos', ['cierre']], ['aj', 'Ajustes', ['ajuste']]] },
@@ -20119,8 +20119,9 @@ ${cont.innerHTML}
     function mvCands(b) {
       const S = nmE.mv, out = [], vistos = new Set(), pref = [];
       S.bc.filter(r => b.sum.includes(String(r.sumaria || '').trim())).forEach(r => { const c = String(r.codigo).trim(); if (vistos.has(c)) return; vistos.add(c); out.push({ c, nombre: r.cuenta || (S.ctas[c] || {}).nombre || '', bc: true, saldo: Number(r.saldo) || 0 }); pref.push(c.slice(0, Math.max(4, c.length - 2))); });
-      const P = [...new Set(pref)];
-      S.lista.forEach(c => { if (vistos.has(c) || !P.some(p => c.startsWith(p))) return; vistos.add(c); out.push({ c, nombre: S.ctas[c].nombre, bc: false, saldo: null }); });
+      const P = [...new Set(pref)], P2 = b.mayor ? [...new Set(out.map(x => x.c.slice(0, 2)))] : [];
+      // En ingresos también se ofrecen las cuentas del mayor de la misma clase (p. ej. provisiones que terminan el año en cero y no salen en el balance)
+      S.lista.forEach(c => { if (vistos.has(c) || !(P.some(p => c.startsWith(p)) || P2.some(p => c.startsWith(p)))) return; vistos.add(c); out.push({ c, nombre: S.ctas[c].nombre, bc: false, saldo: null }); });
       ((S.mapeo['mv_' + b.k]) || []).forEach(c => { if (vistos.has(c)) return; vistos.add(c); out.push({ c, nombre: (S.ctas[c] || {}).nombre || '(no está en el mayor)', bc: false, saldo: null, man: true }); });
       return out;
     }
@@ -20128,7 +20129,7 @@ ${cont.innerHTML}
       const S = nmE.mv, g = S.mapeo['mv_' + b.k];
       if (g) return g.filter(c => c);
       const cd = mvCands(b);
-      return cd.filter(x => b.defBC ? x.bc : (b.def ? b.def(x.nombre) : false)).map(x => x.c);
+      return cd.filter(x => b.defBC ? (x.bc || (b.defMy ? b.defMy(x.nombre) : false)) : (b.def ? b.def(x.nombre) : false)).map(x => x.c);
     }
     // El mayor se recorre por tandas de partes (todas las cuentas marcadas a la vez) y el resultado queda guardado: la segunda vez es inmediato
     async function mvCalcular(tok) {
