@@ -19736,12 +19736,14 @@ ${cont.innerHTML}
     }
     // Calcula las 12 filas del cuadre con lo que dice el mayor
     function f104FilasX() {
-      const F = nmE.f104, out = [];
+      const F = nmE.f104, out = [], MVD = f104DeMov();
       for (let m = 1; m <= 12; m++) {
         const e = f104Ent(m), g = k => Number(e[k]) || 0, dec = F.dec[m] || {}, p = out[m - 2], has = x => x !== undefined && x !== null;
-        const B = g('c1'), E = g('c4'), G = f104Tarifa(m), H = e.c7 !== undefined ? g('c7') : f104R(Math.max(B - E, 0) * G);
-        const b1 = G ? Math.min(Math.max(B - E, 0), f104R(H / G)) : 0, b0 = f104R(Math.max(B - E - b1, 0));
-        const ini = m === 1 ? g('t0') : p.fin, compras = e.c14 !== undefined ? g('c14') : g('tdb'), apl = g('tcr');
+        let B = g('c1'), E = g('c4'), G = f104Tarifa(m), H = e.c7 !== undefined ? g('c7') : f104R(Math.max(B - E, 0) * G);
+        let b1 = G ? Math.min(Math.max(B - E, 0), f104R(H / G)) : 0, b0 = f104R(Math.max(B - E - b1, 0));
+        let ini = m === 1 ? g('t0') : p.fin, compras = e.c14 !== undefined ? g('c14') : g('tdb'), apl = g('tcr');
+        // Ventas gravadas = «Ingresos para declaración» y IVA en compras salen de Movimientos mensuales; el IVA generado es esa venta por la tarifa del mes
+        if (MVD) { b1 = MVD.grav[m - 1]; H = f104R(b1 * G); compras = MVD.comp[m - 1]; B = f104R(b1 + E + b0); }
         const fin = f104R(ini + g('tdb') - apl), caus = f104R(Math.max(H - compras, 0));
         const dY = dec[419], dZ = dec[615], dA = dec[601], dG = dec[429], suma = ks => ks.some(k => has(dec[k])) ? f104R(ks.reduce((t, k) => t + (Number(dec[k]) || 0), 0)) : undefined, d1 = suma(['411', '412', '435']), d0 = suma(['413', '414', '415', '416']);
         const r = { m, B, E, G, H, b1, b0, ini, compras, apl, fin, caus, Y: dY, Z: dZ, AA: dA, GG: dG, D1: d1, D0: d0,
@@ -20002,6 +20004,9 @@ ${cont.innerHTML}
       if (F.error) { c.innerHTML = '<p class="text-xs text-red-600 font-bold p-4">No se pudo cargar: ' + e(F.error) + '</p>'; return; }
       const sc = c.scrollTop, hs = c.scrollLeft, RCOL = '#b42318', TOL = (typeof NMC_TOL !== 'undefined' ? NMC_TOL : 1);
       const abMap = (document.getElementById('f104-map') || {}).open, abPeg = (document.getElementById('f104-peg') || {}).open;
+      const llaveMv = nmE.cliente + '|' + Number(nmE.anio) + '|' + nmE.visita;
+      if (!nmE.mv || nmE.mv.key !== llaveMv) mvCargar();
+      const mvListo = !!f104DeMov();
       const FILAS = f104FilasX();
       const n = x => (x === null || x === undefined) ? '<span style="color:#d4d4cd">—</span>' : (x === 0 ? '<span style="color:#c4c4bd">0,00</span>' : f104Fm(x));
       const pc = x => (Math.round(x * 10000) / 100).toString().replace('.', ',') + '%';
@@ -20060,6 +20065,7 @@ ${cont.innerHTML}
       const mesOpt = F104_MESES.map((nm, i) => '<option value="' + (i + 1) + '"' + ((F.mesPeg || 1) === i + 1 ? ' selected' : '') + '>' + nm + '</option>').join('');
       c.innerHTML = '<style>.f104{border-collapse:collapse;font-size:12px;color:#2b2b27;width:100%}.f104 th{background:#f4f4f1;border:1px solid #dfdfdb;padding:4px 6px;font-weight:700;font-size:10.5px;text-align:center;vertical-align:middle;line-height:1.25}.f104 th.g{background:#ecece8;font-size:11px}.f104 td{border:1px solid #ececE8;padding:2px 6px;white-space:nowrap}.f104 td.n{text-align:right}.f104 td.mes,.f104 th.mes{text-align:left;font-weight:600;position:sticky;left:0;background:#fff;z-index:1;min-width:84px}.f104 th.mes{background:#ecece8}.f104 td.fx{background:#faf9f6}.f104 tr.tot td{font-weight:700;border-top:1px solid #cfcfc8;background:#faf9f6}.f104 tr.tot td.mes{background:#faf9f6}.f104 td.d{min-width:96px;background:#fcfcfa}.f104 td.d input{width:100%;text-align:right;border:0;background:transparent;font-size:12px;padding:2px 0;outline:none}.f104 td.d input:focus{background:#fff;box-shadow:inset 0 0 0 1px #c9c9c0;border-radius:3px}.f104 td.d.dif{background:#fdf0ee}.f104 td.d.dif input{color:' + RCOL + ';font-weight:700}.f104 td.tf input{border:0;background:transparent;text-align:right;font-size:12px;padding:0;outline:none}.f104 td.tf input:focus{background:#fff;box-shadow:inset 0 0 0 1px #c9c9c0;border-radius:3px}.f104-av{margin:10px 14px;padding:8px 12px;border:1px dashed #d97706;background:#fffbeb;border-radius:8px;font-size:12px;color:#8a5a00}.f104-btn{font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:4px 10px;background:#fff}.f104-btn:hover{background:#f4f4f1}.f104-det{margin:8px 14px;border:1px solid #dfdfdb;border-radius:10px;background:#faf9f6}.f104-det>summary{cursor:pointer;padding:7px 12px;font-size:12px;font-weight:700;color:#4a4a44}.f104-h{padding:10px 14px 4px;font-size:13px;font-weight:800;color:#2b2b27}</style>'
         + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Anexo de IVA y retenciones de IVA · libros contra declaraciones</div><div style="font-size:12px;color:#6b6b63;margin-top:2px">Cuadre sencillo armado solo con las cuentas del mayor contable (basado en el Anexo No. 4 del informe de cumplimiento tributario). Los valores «según declaraciones» son los casilleros del formulario 104. Las celdas de fondo claro son cálculos del cuadro.</div></div>'
+        + ((mvListo || (nmE.mv && nmE.mv.cargado && !nmE.mv.ids.length)) ? '' : '<div class="f104-av">Calculando los movimientos mensuales de los que salen las ventas gravadas y el IVA en compras (solo la primera vez). Si el cuadro de Movimientos mensuales no tiene cuentas marcadas, estas columnas quedan en cero.</div>')
         + aviso + (F.avisoForm ? '<div class="f104-av">' + e(F.avisoForm) + '</div>' : '')
         + '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 14px"><span style="font-size:12px">' + estado + '</span></div>'
         + '<div class="f104-h">Cuadre del IVA: libros contra declaraciones</div>'
@@ -20172,6 +20178,7 @@ ${cont.innerHTML}
       } catch (er) { S.errores = (S.errores || []).concat([(er && er.message) || String(er)]); }
       S.busy = false; S.total = 0;
       if (tok === nmE.mvTok && nmE.tab === 'movs') mvPintar(true);
+      if (tok === nmE.mvTok && nmE.tab === 'f104') f104Pintar(true);
     }
     async function mvGuardar(b, cuentas) {
       const S = nmE.mv; if (!S) return;
@@ -20210,6 +20217,28 @@ ${cont.innerHTML}
     }
     function mvQuitarRe(k, i) { const b = MV_BLQ.find(x => x.k === k), l = mvRe(b); l.splice(i, 1); mvGuardarRe(b, l); }
     function mvOjo(k) { const S = nmE.mv; if (!S) return; if (S.ab.has(k)) S.ab.delete(k); else S.ab.add(k); mvPintar(true); }
+    // En ingresos las reversiones son solo las de cuentas de provisión (regla compartida por el cuadro y por el anexo del formulario 104)
+    function mvDefRe(b, cu, fk) { const S = nmE.mv; return (b.k === 'ing' && fk === 'rev' && !/provisi|por facturar/i.test(((S && S.ctas[cu]) || {}).nombre || '')) ? 'fac' : null; }
+    // Valores mensuales (enero a diciembre) de cada fila de un cuadro de Movimientos mensuales, con las mismas reasignaciones que se ven en pantalla
+    function mvValores(bk) {
+      const S = nmE.mv, b = MV_BLQ.find(x => x.k === bk); if (!S || !b) return null;
+      const sel = mvSel(b), REs = mvRe(b), nat = b.nat, ym = m => nmE.anio + '-' + String(m).padStart(2, '0');
+      const net = (cu, m, cats) => (S.cache[cu] || []).filter(r => r.anio_mes === ym(m) && cats.includes(r.cat)).reduce((t, r) => t + (nat === 'cr' ? Number(r.creditos) - Number(r.debitos) : Number(r.debitos) - Number(r.creditos)), 0);
+      const efe = (cu, m, fk) => (REs.find(r => r.c === cu && r.m === m && r.f === fk) || REs.find(r => r.c === cu && r.m === 0 && r.f === fk) || {}).t || mvDefRe(b, cu, fk);
+      const propio = (cu, m, fk) => net(cu, m, b.filas.find(x => x[0] === fk)[2]);
+      const fv = (cu, m, fk) => { let v = efe(cu, m, fk) ? 0 : propio(cu, m, fk); b.filas.forEach(f2 => { if (f2[0] !== fk && efe(cu, m, f2[0]) === fk) v += propio(cu, m, f2[0]); }); return v; };
+      const out = {}; b.filas.forEach(([k]) => { out[k] = Array.from({ length: 12 }, (_, i) => mvR(sel.reduce((t, cu) => t + fv(cu, i + 1, k), 0))); });
+      return out;
+    }
+    // Lo que el anexo del formulario 104 toma de Movimientos mensuales (null mientras se calcula)
+    function f104DeMov() {
+      const S = nmE.mv; if (!S || !S.cargado || S.error || S.busy || !S.ids.length) return null;
+      if (S.key !== nmE.cliente + '|' + Number(nmE.anio) + '|' + nmE.visita) return null;
+      const bi = MV_BLQ.find(x => x.k === 'ing'), bc = MV_BLQ.find(x => x.k === 'ivac');
+      if ([].concat(mvSel(bi), mvSel(bc)).some(cu => !(cu in S.cache))) return null;
+      const vi = mvValores('ing'), vc = mvValores('ivac');
+      return { grav: vi.fac.map((x, i) => mvR(x + vi.aj[i])), comp: vc.mov };
+    }
     function mvPintar(mantener) {
       const c = $im('nm-panel'), e = escapeHtml;
       if (!nmE.cliente) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Selecciona el cliente para comenzar.</p>'; return; }
@@ -20242,7 +20271,7 @@ ${cont.innerHTML}
         // valores por fila y mes
         const REs = mvRe(b);
         // En ingresos las reversiones son solo las de las cuentas de provisión; el reverso de una cuenta de ventas es un ajuste que se netea con los ingresos facturados
-        const defRe = (cu, fk) => (b.k === 'ing' && fk === 'rev' && !/provisi|por facturar/i.test((S.ctas[cu] || {}).nombre || '')) ? 'fac' : null;
+        const defRe = (cu, fk) => mvDefRe(b, cu, fk);
         const efe = (cu, m, fk) => (REs.find(r => r.c === cu && r.m === m && r.f === fk) || REs.find(r => r.c === cu && r.m === 0 && r.f === fk) || {}).t || defRe(cu, fk);
         const propio = (cu, m, fk) => net(cu, m, b.filas.find(x => x[0] === fk)[2], nat);
         const fv = (cu, m, fk) => { let v = efe(cu, m, fk) ? 0 : propio(cu, m, fk); b.filas.forEach(f2 => { if (f2[0] !== fk && efe(cu, m, f2[0]) === fk) v += propio(cu, m, f2[0]); }); return v; };
