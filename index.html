@@ -20604,8 +20604,8 @@ ${cont.innerHTML}
     }
     // ===== Cruce factura por factura: reporte del cliente contra el mayor (explica las diferencias del cuadre) =====
     const AC_CFG = { ventas: { blk: 'ing', tipo: 'V', tit: 'Ventas (ingresos)', val: 'base de ventas' }, compras: { blk: 'ivac', tipo: 'C', tit: 'IVA en compras', val: 'IVA' } };
-    const AC_CAUSAS = [['sr', 'Está en el reporte y no en libros'], ['sl', 'Está en libros y no en el reporte'], ['mo', 'Distinto valor'], ['me', 'Distinto mes'], ['ta', 'Tarifa distinta (15% / 0%)'], ['sn', 'En libros sin número de comprobante']];
-    const AC_AYUDA = { sr: 'La factura figura en el reporte del cliente pero no se encontró en las cuentas marcadas del mayor (puede estar en otra cuenta, sin número o sin contabilizar).', sl: 'La factura figura en el mayor pero no en el reporte del cliente (puede ser un ajuste, una factura anulada o de otro período).', mo: 'La factura está en los dos lados pero con distinto valor.', me: 'La factura está en los dos lados con el mismo valor pero en meses distintos: no cambia el total del año, solo el mes.', ta: 'Mismo valor y mes, pero en el reporte va con una tarifa (15% o 0%) y en libros con otra: no cambia el total, cambia entre columnas.', sn: 'Líneas del mayor sin número de comprobante (asientos de diario, ajustes); no se pueden cruzar una por una.' };
+    const AC_CAUSAS = [['sr', 'Está en el reporte y no en libros'], ['sl', 'Está en libros y no en el reporte'], ['mo', 'Distinto valor'], ['me', 'Distinto mes'], ['ta', 'Tarifa distinta (15% / 0%)'], ['sn', 'En libros sin número de comprobante'], ['rx', 'Reclasificación en libros sin número (misma cifra que una factura del reporte)'], ['rb', 'Rebates registrados en libros sin factura']];
+    const AC_AYUDA = { rx: 'La factura del reporte no está por su número en el mayor, pero hay un asiento de reclasificación o ajuste sin número de comprobante, del mismo valor, en el mismo mes. Es muy probable que sea la misma venta contabilizada por reclasificación: el total cuadra, falta el número en el asiento.', rb: 'Asiento de rebates (descuentos o bonificaciones recibidos o dados) sin número de factura. Está en libros y no en el reporte de ventas; explica la diferencia por el valor del asiento.', sr: 'La factura figura en el reporte del cliente pero no se encontró en las cuentas marcadas del mayor (puede estar en otra cuenta, sin número o sin contabilizar).', sl: 'La factura figura en el mayor pero no en el reporte del cliente (puede ser un ajuste, una factura anulada o de otro período).', mo: 'La factura está en los dos lados pero con distinto valor.', me: 'La factura está en los dos lados con el mismo valor pero en meses distintos: no cambia el total del año, solo el mes.', ta: 'Mismo valor y mes, pero en el reporte va con una tarifa (15% o 0%) y en libros con otra: no cambia el total, cambia entre columnas.', sn: 'Líneas del mayor sin número de comprobante (asientos de diario, ajustes); no se pueden cruzar una por una.' };
     async function atsCruceCalcular(clave) {
       const cfg = AC_CFG[clave], b = MV_BLQ.find(x => x.k === cfg.blk), anio = Number(nmE.anio);
       let S = nmE.mv;
@@ -20627,14 +20627,16 @@ ${cont.innerHTML}
       const efe = (cu, m, fk) => (REs.find(r => r.c === cu && r.m === m && r.f === fk) || REs.find(r => r.c === cu && r.m === 0 && r.f === fk) || {}).t || mvDefRe(b, cu, fk);
       const GR = clave === 'ventas' ? { fac: 'g', aj: 'g', fac0: 'z', aj0: 'z', fac0s: 'z', aj0s: 'z' } : { mov: 'g' };
       const L = {};
+      let nSin = 0;
       sel.forEach(cu => (S.lin[cu] || []).forEach(x => {
         if (String(x.m).slice(0, 4) !== String(anio)) return;
         const mm = Number(String(x.m).slice(5, 7)), base = b.filas.find(f => f[2].includes(x.cat)); if (!base) return;
+        const cmp = (x.comp && !/^0{3}-0{3}-0+$/.test(x.comp)) ? x.comp : null;
         let fin = efe(cu, mm, base[0]) || base[0];
-        if (x.comp) { const li = LIs.find(r => r.c === cu && r.m === mm && r.comp === x.comp && r.f === fin); if (li) fin = li.t; }
+        if (cmp) { const li = LIs.find(r => r.c === cu && r.m === mm && r.comp === cmp && r.f === fin); if (li) fin = li.t; }
         const gr = GR[fin]; if (!gr) return;
         const v = b.nat === 'cr' ? Number(x.cr) - Number(x.db) : Number(x.db) - Number(x.cr);
-        const key = x.comp || ('sin|' + cu + '|' + mm), q = L[key] || (L[key] = { c: x.comp || null, cu, tot: 0, g: 0, z: 0, ms: {}, t: x.t, d: x.d });
+        const key = cmp || ('sin|' + cu + '|' + mm + '|' + (++nSin)), q = L[key] || (L[key] = { c: cmp, cu, tot: 0, g: 0, z: 0, ms: {}, t: x.t, d: x.d });
         q[gr] += v; q.tot += v; q.ms[mm] = (q.ms[mm] || 0) + v;
       }));
       const R = {};
@@ -20645,11 +20647,20 @@ ${cont.innerHTML}
       });
       const dom = ms => { let mk = 0, mv = -1; Object.keys(ms).forEach(k => { if (Math.abs(ms[k]) > mv) { mv = Math.abs(ms[k]); mk = Number(k); } }); return mk; };
       const TOL = 0.05, filas = [], mat = {};
-      const suma = (m, causa, v) => { const q = mat[m] || (mat[m] = { sr: 0, sl: 0, mo: 0, me: 0, sn: 0, ta: 0, nta: 0, tot: 0 }); q[causa] += v; if (causa !== 'ta') q.tot += v; };
+      const suma = (m, causa, v) => { const q = mat[m] || (mat[m] = { sr: 0, sl: 0, mo: 0, me: 0, sn: 0, rx: 0, rb: 0, ta: 0, nta: 0, tot: 0 }); q[causa] += v; if (causa !== 'ta') q.tot += v; };
+      // Emparejar facturas del reporte que no están por número con asientos sin número del mismo valor y mes (reclasificaciones)
+      const par = {};
+      Object.keys(R).filter(k => !L[k]).forEach(k => {
+        const r = R[k], mR = dom(r.ms); if (Math.abs(r.tot) <= TOL) return;
+        const kl = Object.keys(L).find(j => !R[j] && !par[j] && !L[j].c && Math.abs(L[j].tot - r.tot) <= TOL && dom(L[j].ms) === mR);
+        if (kl) { par[k] = kl; par[kl] = k; }
+      });
       Object.keys(Object.assign({}, R, L)).forEach(k => {
         const r = R[k], l = L[k]; let causa = null;
         const mR = r ? dom(r.ms) : 0, mL = l ? dom(l.ms) : 0;
-        if (r && !l) causa = 'sr'; else if (l && !r) causa = l.c ? 'sl' : 'sn';
+        if (par[k] && r && !l) return;
+        if (par[k] && l && !r) { const rr = R[par[k]]; causa = 'rx'; const mA = dom(rr.ms), mB = dom(l.ms); filas.push({ c: rr.c + ' ↔ asiento sin número', causa, mR: mA, mL: mB, r: mvR(rr.tot), l: mvR(l.tot), d: mvR(rr.tot - l.tot), gR: Math.abs(rr.g) >= Math.abs(rr.z) ? '15%' : '0%', gL: Math.abs(l.g) >= Math.abs(l.z) ? '15%' : '0%', t: l.t || '', cu: l.cu }); suma(mA, 'rx', rr.tot); suma(mB, 'rx', -l.tot); return; }
+        if (r && !l) causa = 'sr'; else if (l && !r) causa = l.c ? 'sl' : (/rebate/i.test(l.t || '') ? 'rb' : 'sn');
         else if (Math.abs(r.tot - l.tot) > TOL) causa = 'mo';
         else if (clave === 'ventas' && Math.abs(r.tot) > TOL && ((Math.abs(r.g) >= Math.abs(r.z)) !== (Math.abs(l.g) >= Math.abs(l.z)))) causa = 'ta';
         else if (mR !== mL) causa = 'me';
