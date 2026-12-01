@@ -20623,7 +20623,7 @@ ${cont.innerHTML}
     async function atsCruceAbrir(clave) {
       if (!nmE.cliente) return;
       nmE.atsC = { clave, est: nmE.atsC && nmE.atsC.key === nmE.cliente + '|' + nmE.anio + '|' + nmE.visita ? nmE.atsC.est : {}, key: nmE.cliente + '|' + nmE.anio + '|' + nmE.visita, f: { mes: 0, causa: '' } };
-      const S = nmE.atsC; atsCrucePintar();
+      const S = nmE.atsC; atsCrucePintar(); atsPedLeer(clave);
       if (!S.est[clave]) {
         S.est[clave] = { cargando: true };
         try { S.est[clave] = { datos: await atsCruceCalcular(clave) }; } catch (x) { S.est[clave] = { error: (x && x.message) || String(x) }; }
@@ -20641,21 +20641,28 @@ ${cont.innerHTML}
       });
       return h + (lista ? '</ul>' : '');
     }
-    async function atsCruceClaude() {
-      const S = nmE.atsC; if (!S) return; const st = S.est[S.clave]; if (!st || !st.datos) return;
-      S.cl = S.cl || {}; if (S.cl[S.clave] && S.cl[S.clave].cargando) return;
-      S.cl[S.clave] = { cargando: true }; atsCrucePintar();
-      const D = st.datos, F = n => mvR(n).toFixed(2), nom = c => (AC_CAUSAS.find(x => x[0] === c) || [, c])[1];
-      const meses = Object.keys(D.mat).map(Number).sort((a, b) => a - b);
-      const resumen = meses.map(m => { const q = D.mat[m]; return F104_MESES[m - 1] + ': ' + AC_CAUSAS.filter(c => c[0] !== 'ta' && Math.abs(q[c[0]]) >= 0.005).map(c => nom(c[0]) + ' ' + F(q[c[0]])).join('; ') + (Math.abs(q.ta) >= 0.005 ? '; facturas con tarifa distinta por ' + F(q.ta) + ' (' + q.nta + ')' : '') + ' => diferencia total ' + F(q.tot); }).join('\n');
-      const filas = D.filas.slice(0, 45).map(x => [x.c, nom(x.causa), 'mes reporte ' + (x.mR ? F104_MESES[x.mR - 1] : '-'), 'mes libros ' + (x.mL ? F104_MESES[x.mL - 1] : '-'), 'reporte ' + (x.r === null ? '-' : F(x.r)), 'libros ' + (x.l === null ? '-' : F(x.l)), 'dif ' + F(x.d), 'tarifa ' + (x.gR || '-') + '/' + (x.gL || '-')].join(' | ')).join('\n');
+    // Pedido a Claude (con el plan, no con la API): queda en la tabla analisis_diferencias y lo procesa la tarea programada
+    async function atsPedLeer(clave) {
+      const S = nmE.atsC; if (!S) return; S.ped = S.ped || {};
       try {
-        const cli = (typeof listaClientesCache !== 'undefined' && listaClientesCache.find && listaClientesCache.find(c => c.cliente_id === nmE.cliente)) || null;
-        const r = await supabaseClient.functions.invoke('explicar-diferencias', { body: { cliente: cli ? (cli.nombre_corto || cli.nombre_completo || nmE.cliente) : nmE.cliente, anio: nmE.anio, bloque: AC_CFG[S.clave].tit, resumen, filas } });
-        if (r.error) throw r.error; if (r.data && r.data.error) throw new Error(r.data.error);
-        S.cl[S.clave] = { texto: r.data.texto };
-      } catch (x) { S.cl[S.clave] = { error: (x && x.message) || String(x) }; }
+        const r = await supabaseClient.from('analisis_diferencias').select('id,estado,created_at,hecho_at,resultado,detenido_motivo,progreso_texto,solicitado_por').eq('cliente_id', nmE.cliente).eq('anio', Number(nmE.anio)).eq('visita', nmE.visita).eq('bloque', clave).order('created_at', { ascending: false }).limit(1);
+        if (r.error) throw r.error; S.ped[clave] = { fila: (r.data || [])[0] || null };
+      } catch (x) { S.ped[clave] = { error: (x && x.message) || String(x) }; }
       if (nmE.atsC === S) atsCrucePintar();
+    }
+    async function atsCruceEnviar() {
+      const S = nmE.atsC; if (!S) return; const st = S.est[S.clave]; if (!st || !st.datos) return;
+      const cargo = usuarioActivo ? String(usuarioActivo.cargo || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, '').toLowerCase() : '';
+      S.ped = S.ped || {};
+      if (cargo !== 'socio' && cargo !== 'supervisor') { S.ped[S.clave] = Object.assign({}, S.ped[S.clave], { aviso: 'Solo el Socio o un Supervisor puede pedir este análisis a Claude.' }); atsCrucePintar(); return; }
+      S.ped[S.clave] = Object.assign({}, S.ped[S.clave], { enviando: true, aviso: '' }); atsCrucePintar();
+      const D = st.datos, filas = D.filas.slice(0, 800).map(x => ({ c: x.c, causa: x.causa, mR: x.mR, mL: x.mL, r: x.r, l: x.l, d: x.d, gR: x.gR, gL: x.gL, t: String(x.t || '').slice(0, 70), cu: x.cu }));
+      const datos = { bloque: S.clave, nReporte: D.nRep, nLibros: D.nLib, resumen: D.mat, filas, totalFilas: D.filas.length, generado: new Date().toISOString() };
+      try {
+        const r = await supabaseClient.from('analisis_diferencias').insert({ cliente_id: nmE.cliente, anio: Number(nmE.anio), visita: nmE.visita, bloque: S.clave, datos, estado: 'autorizado', solicitado_por: usuarioActivo ? (usuarioActivo.nombre || usuarioActivo.email || null) : null, solicitado_email: usuarioActivo ? (usuarioActivo.email || null) : null });
+        if (r.error) throw r.error;
+      } catch (x) { S.ped[S.clave] = Object.assign({}, S.ped[S.clave], { enviando: false, aviso: 'No se pudo enviar el pedido: ' + ((x && x.message) || x) }); atsCrucePintar(); return; }
+      await atsPedLeer(S.clave);
     }
     function atsCruceCerrar() { const bx = document.getElementById('ats-cruce-modal'); if (bx) bx.remove(); }
     function atsCruceTab(c) { if (nmE.atsC) { nmE.atsC.f = { mes: 0, causa: '' }; atsCruceAbrir(c); } }
@@ -20678,8 +20685,14 @@ ${cont.innerHTML}
         const vis = D.filas.filter(x => (!F.mes || x.mL === F.mes || x.mR === F.mes) && (!F.causa || x.causa === F.causa));
         const nomC = c => (AC_CAUSAS.find(x => x[0] === c) || [, c])[1];
         const det = vis.slice(0, 400).map(x => '<tr style="border-bottom:1px solid #ecece8"><td style="padding:2px 6px;white-space:nowrap">' + e(x.c) + '</td><td style="padding:2px 6px">' + e(nomC(x.causa)) + '</td><td style="padding:2px 6px">' + (x.mR ? F104_MESES[x.mR - 1] : '—') + '</td><td style="padding:2px 6px">' + (x.mL ? F104_MESES[x.mL - 1] : '—') + '</td><td style="padding:2px 6px;text-align:right">' + (x.r === null ? '—' : fmt(x.r)) + '</td><td style="padding:2px 6px;text-align:right">' + (x.l === null ? '—' : fmt(x.l)) + '</td><td style="padding:2px 6px;text-align:right;font-weight:700">' + fmt(x.d) + '</td>' + (S.clave === 'ventas' ? '<td style="padding:2px 6px;text-align:center">' + e(x.gR || '—') + ' / ' + e(x.gL || '—') + '</td>' : '') + '<td style="padding:2px 6px;color:#6b6b63;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + e((x.cu ? x.cu + ' · ' : '') + x.t) + '">' + e(String(x.t || '').slice(0, 60)) + '</td></tr>').join('');
-        const cl = (S.cl || {})[S.clave];
-        const bloqueCl = '<div style="margin:8px 0;padding:8px 10px;border:1px solid #e3e3de;border-radius:8px;background:#faf9f6"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button type="button" onclick="atsCruceClaude()"' + (cl && cl.cargando ? ' disabled' : '') + ' style="font-size:12px;font-weight:600;border:1px solid #2b2b27;border-radius:6px;padding:3px 12px;background:#2b2b27;color:#fff">' + (cl && cl.cargando ? 'Claude está redactando…' : (cl && cl.texto ? 'Volver a pedir la explicación a Claude' : 'Que Claude explique estas diferencias')) + '</button><span style="font-size:11px;color:#8a8a82">Claude solo recibe este resumen y las facturas de mayor diferencia; lo que dice son hipótesis para que usted las confirme.</span></div>' + (cl && cl.error ? '<div style="font-size:12px;color:#b42318;padding-top:6px">' + e(cl.error) + '</div>' : '') + (cl && cl.texto ? '<div style="font-size:12px;color:#2b2b27;line-height:1.5;padding-top:6px">' + atsMdHtml(cl.texto) + '</div>' : '') + '</div>';
+        const pd = (S.ped || {})[S.clave] || {}, fl = pd.fila, fh = x => x ? new Date(x).toLocaleString('es-EC', { day: '2-digit', month: '2-digit', hour: 'numeric', minute: '2-digit' }) : '';
+        const btnC = (txt, off) => '<button type="button" onclick="atsCruceEnviar()"' + (off ? ' disabled' : '') + ' style="font-size:12px;font-weight:600;border:1px solid #2b2b27;border-radius:6px;padding:3px 12px;background:#2b2b27;color:#fff">' + txt + '</button>';
+        let estC = '';
+        if (pd.error) estC = '<span style="font-size:12px;color:#b42318">' + e(pd.error) + '</span>';
+        else if (!fl) estC = btnC(pd.enviando ? 'Enviando…' : 'Pedir a Claude que analice estas diferencias', pd.enviando) + '<span style="font-size:11px;color:#8a8a82">Claude lo trabaja con los datos completos y con su plan, en la próxima revisión (cada hora, de 7:00 a 23:00). No tiene costo por uso.</span>';
+        else if (fl.estado === 'hecho') estC = btnC('Pedir un análisis nuevo (por ejemplo, después de reclasificar)', pd.enviando) + '<span style="font-size:11px;color:#8a8a82">Análisis hecho el ' + fh(fl.hecho_at) + '</span>';
+        else estC = '<span style="font-size:12px;color:#55554f">Pedido enviado el ' + fh(fl.created_at) + (fl.detenido_motivo ? '' : '. Claude lo procesa en la próxima revisión (cada hora, de 7:00 a 23:00)' + (fl.progreso_texto ? ': ' + e(fl.progreso_texto) : '') + '.') + '</span><button type="button" onclick="atsPedLeer(\'' + S.clave + '\')" style="font-size:12px;border:1px solid #cfcfc8;border-radius:6px;padding:3px 10px;background:#fff">Actualizar</button>';
+        const bloqueCl = '<div style="margin:8px 0;padding:8px 10px;border:1px solid #e3e3de;border-radius:8px;background:#faf9f6"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">' + estC + '</div>' + (pd.aviso ? '<div style="font-size:12px;color:#b42318;padding-top:6px">' + e(pd.aviso) + '</div>' : '') + (fl && fl.detenido_motivo && fl.estado !== 'hecho' ? '<div style="font-size:12px;color:#8a5a00;padding-top:6px"><b>Claude necesita algo más:</b> ' + e(fl.detenido_motivo) + '</div>' : '') + (fl && fl.estado === 'hecho' && fl.resultado ? '<div style="font-size:12px;color:#2b2b27;line-height:1.5;padding-top:6px">' + atsMdHtml(fl.resultado) + '</div>' : '') + '</div>';
         cuerpo = bloqueCl + '<div style="font-size:12px;color:#55554f;padding:6px 0;line-height:1.5">Se compararon ' + D.nRep + ' comprobantes del reporte con ' + D.nLib + ' del mayor (cuentas marcadas en Movimientos mensuales, con las reclasificaciones ya hechas). Cada cifra es «reporte menos libros» de ' + e(cfg.val) + '. Pulse una cifra para ver las facturas.</div>'
           + '<div style="overflow:auto;border:1px solid #e3e3de;border-radius:6px"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:#f4f4f1"><th style="padding:3px 6px;text-align:left">Mes</th>' + cols.map(c => '<th style="padding:3px 6px;text-align:right" title="' + e(AC_AYUDA[c[0]]) + '">' + e(c[1]) + '</th>').join('') + '<th style="padding:3px 6px;text-align:right">Diferencia total</th></tr></thead><tbody>' + (tr || '<tr><td colspan="8" style="padding:10px;color:#6b6b63">No hay diferencias entre el reporte y el mayor.</td></tr>') + totF + '</tbody></table></div>'
           + '<div style="font-size:11px;color:#8a8a82;padding:3px 0">' + (S.clave === 'ventas' ? 'La columna «Tarifa distinta» no suma a la diferencia total: indica facturas que están en 15% en un lado y en 0% en el otro. ' : '') + 'Pase el cursor sobre el título de cada causa para ver qué significa.</div>'
