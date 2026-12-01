@@ -20017,6 +20017,47 @@ ${cont.innerHTML}
       const t = document.getElementById('f104m-' + clave), m = document.getElementById('f104o-' + clave);
       f104GuardarMapeo(clave, t ? t.value : '', m ? m.value : '');
     }
+    function f104ExAbrir(k, t, m) { nmE.f104Ex = { k, t, m }; f104Pintar(true); setTimeout(() => { const el = document.getElementById('f104-ex-aud'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 50); }
+    function f104ExCerrar() { nmE.f104Ex = null; f104Pintar(true); }
+    function f104ExLeer() { const a = document.getElementById('f104-ex-aud'), c = document.getElementById('f104-ex-con'); return { aud: a ? a.value.trim() : '', cont: c ? c.value.trim() : '' }; }
+    async function f104ExGuardar(silencio) {
+      const X = nmE.f104Ex; if (!X) return false;
+      const quien = nombreUsuarioActivo(); if (!quien) { alert('Ingresa con tu usuario para guardar el comentario.'); return false; }
+      if (!nmE.conc || !nmE.conc.cargado) { alert('Aún se están cargando las conclusiones de esta cuenta. Intenta de nuevo en un momento.'); return false; }
+      const key = X.k + '|' + X.t + '|' + X.m, tx = f104ExLeer(), info = (nmE.f104Montos || {})[key] || {};
+      const ok = await nmConcGuardar(d => { d.dif = d.dif || {}; d.dif[key] = { ...(d.dif[key] || {}), aud: tx.aud, cont: tx.cont, concepto: info.concepto || '', tipo: info.tipo || '', mes: info.mes || '', monto: info.monto, por: quien, at: new Date().toISOString() }; });
+      if (ok && !silencio) { f104Pintar(true); const el = document.getElementById('f104-ex-msg'); if (el) el.textContent = 'Comentario guardado.'; }
+      return ok;
+    }
+    async function f104ExEnviar(dest) {
+      const X = nmE.f104Ex; if (!X) return;
+      const tx = f104ExLeer(); if (!tx.aud && !tx.cont) { alert('Escriba primero el comentario del auditor o del contador.'); return; }
+      const quien = nombreUsuarioActivo(); if (!quien) { alert('Ingresa con tu usuario para enviar el punto.'); return; }
+      const key = X.k + '|' + X.t + '|' + X.m, info = (nmE.f104Montos || {})[key] || {};
+      const texto = 'Cuadre del 104 · ' + info.concepto + ' · ' + info.tipo + ' · ' + info.mes + ' (diferencia ' + f104Fm(info.monto) + '). ' + (tx.aud ? 'Auditor: ' + tx.aud + ' ' : '') + (tx.cont ? 'Contador: ' + tx.cont : '');
+      const DN = { todo: 'To/Do', quicklett: 'Quick Lett', opinion: 'Opinión' };
+      if (!await confirmarApp('¿Enviar este punto a ' + DN[dest] + '?\n\n' + texto.trim() + '\n\nSe verá en el consolidado «To/Do - Quick Lett - Opinión» y en las conclusiones de la cuenta (' + nmE.anio + ').')) return;
+      if (!await f104ExGuardar(true)) return;
+      const cli = nmE.cliente, anio = Number(nmE.anio), vis = nmE.visita, cu = NM_CUENTA_K();
+      const { data: ex, error: e1 } = await supabaseClient.from('criterio_auditor_cuentas').select('*').eq('cliente_id', cli).eq('anio', anio).eq('cuenta', cu).eq('visita', vis).maybeSingle();
+      if (e1) { alert('No se pudo leer el consolidado: ' + (e1.message || e1)); return; }
+      const linea = '• [' + DN[dest] + '] ' + texto.trim();
+      const previo = String((ex && ex.criterio) || '').trim();
+      const marcas = String((ex && ex.conclusion) || '').split(SEP_CONCLUSION).map(m => m.trim()).filter(Boolean);
+      if (!marcas.includes(DN[dest])) marcas.push(DN[dest]);
+      const fila = { cliente_id: cli, anio, cuenta: cu, visita: vis, conclusion: marcas.join(SEP_CONCLUSION), criterio: previo.includes(linea) ? previo : (previo ? previo + '\n' : '') + linea, auditor: (ex && ex.auditor) || quien, actualizado_por: quien, updated_at: new Date().toISOString() };
+      const r = await upsertConFallbackActualizado('criterio_auditor_cuentas', fila);
+      if (r.error) { alert('No se pudo enviar: ' + (r.error.message || r.error)); return; }
+      const idE = 'dif_' + key.replace(/[^\w.-]/g, '_') + '_' + dest;
+      const ok = await nmConcGuardar(d => {
+        d.dif = d.dif || {}; const n = d.dif[key] = d.dif[key] || {}; n.envios = { ...(n.envios || {}), [dest]: { por: quien, cuando: new Date().toISOString() } };
+        d.envExtra = (d.envExtra || []).filter(z => z.id !== idE).concat([{ id: idE, origen: 'Cuadre del 104', sugerido: dest, ref: info.concepto, texto: texto.trim(), por: quien }]);
+        d.envios = { ...(d.envios || {}), [idE]: { destino: dest, por: quien, cuando: new Date().toISOString() } };
+      });
+      if (!ok) { alert('Se envió a ' + DN[dest] + ', pero no se pudo marcar como enviado en esta lista.'); return; }
+      bitacoraClaude('Envió una diferencia del cuadre del 104 a ' + DN[dest], texto.slice(0, 120), cli, String(anio));
+      f104Pintar(true);
+    }
     async function f104GuardarBq(k, txt) {
       const F = nmE.f104; if (!F) return;
       const cuentas = [...new Set(String(txt || '').split(/[,;\s]+/).map(x => x.replace(/\D/g, '')).filter(x => x.length === 3))];
@@ -20108,6 +20149,34 @@ ${cont.innerHTML}
       const atsMes = (m, t) => !!(ATSR && ATSR.find(r => r.mes === m && r.tipo === t));
       const MV0 = mvListo ? f104DeMov() : null;
       const my = fn => MV0 ? fn(MV0) : null;
+      // ===== Explicar diferencias: comentario del auditor y del contador, con envío a To/Do, Quick Lett u Opinión =====
+      const EXT = { dm: 'Dif. 104 − mayor', da: 'Dif. 104 − anexo', ma: 'Dif. mayor − anexo' };
+      const EXD = ((nmE.conc && nmE.conc.cargado && nmE.conc.datos && nmE.conc.datos.dif) || {});
+      nmE.f104Montos = {};
+      const exKey = (k, t, m) => k + '|' + t + '|' + m;
+      const exBtn = (b, t, m, v) => {
+        if (v === null || v === undefined) return '';
+        const key = exKey(b.k, t, m), nota = EXD[key], hay = !!(nota && (nota.aud || nota.cont)), env = nota && nota.envios ? Object.keys(nota.envios).length : 0;
+        nmE.f104Montos[key] = { monto: v, concepto: b.t, tipo: EXT[t], mes: m ? F104_MESES[m - 1] : 'Total del año' };
+        if (!hay && Math.abs(v) <= TOL) return '';
+        const col = hay ? '#2f7a4d' : RCOL;
+        return ' <a href="#" onclick="f104ExAbrir(\'' + b.k + '\',\'' + t + '\',' + m + ');return false" title="' + (hay ? 'Ver o editar la explicación' : 'Explicar esta diferencia') + '" style="font-size:11px;font-weight:700;color:' + col + ';text-decoration:none;white-space:nowrap">' + (hay ? '✎' + (env ? ' ' + env : '') : '✎ Explicar') + '</a>';
+      };
+      const exPanel = b => {
+        const X = nmE.f104Ex; if (!X || X.k !== b.k) return '';
+        const key = exKey(X.k, X.t, X.m), info = nmE.f104Montos[key] || { monto: 0, concepto: b.t, tipo: EXT[X.t], mes: X.m ? F104_MESES[X.m - 1] : 'Total del año' };
+        const nota = EXD[key] || {}, INP = 'width:100%;border:1px solid #dcdcd6;border-radius:8px;padding:6px 8px;font-size:12px;background:#fff;font-family:inherit;line-height:1.4';
+        const DN = { todo: 'To/Do', quicklett: 'Quick Lett', opinion: 'Opinión' };
+        const envs = nota.envios || {};
+        const bd = d => '<button type="button" onclick="f104ExEnviar(\'' + d + '\')" class="f104-btn"' + (envs[d] ? ' title="Ya enviado: ' + e((envs[d].por || '') + ' · ' + String(envs[d].cuando || '').slice(0, 10)) + '. Pulse para volver a enviarlo con el texto actual."' : '') + '>' + DN[d] + (envs[d] ? ' ✓' : '') + '</button>';
+        return '<div style="margin:0 14px 12px;padding:10px 12px;border:1px solid #dfdfdb;border-radius:10px;background:#faf9f6">'
+          + '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><div style="font-size:12px;font-weight:800;color:#2b2b27">Explicar la diferencia · ' + e(info.concepto) + ' · ' + e(info.tipo) + ' · ' + e(info.mes) + ': <span style="color:' + RCOL + '">' + f104Fm(info.monto) + '</span></div><a href="#" onclick="f104ExCerrar();return false" style="font-size:11px;color:#6b6b63">Cerrar ✕</a></div>'
+          + '<div style="font-size:11px;color:#6b6b63;margin:4px 0 6px">Escriba qué explica la diferencia. Al enviarla a To/Do, Quick Lett u Opinión pasa al consolidado «To/Do - Quick Lett - Opinión» y a las conclusiones de la cuenta, con la leyenda de dónde salió.</div>'
+          + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px">'
+          + '<div><div style="font-size:11px;font-weight:700;color:#55554f;margin-bottom:2px">Comentario del auditor</div><textarea id="f104-ex-aud" rows="3" style="' + INP + '" placeholder="Qué se revisó y por qué se origina la diferencia">' + e(nota.aud || '') + '</textarea></div>'
+          + '<div><div style="font-size:11px;font-weight:700;color:#55554f;margin-bottom:2px">Comentario del contador del cliente</div><textarea id="f104-ex-con" rows="3" style="' + INP + '" placeholder="Explicación o respaldo que dio el contador">' + e(nota.cont || '') + '</textarea></div></div>'
+          + '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px"><button type="button" onclick="f104ExGuardar()" class="f104-btn">Guardar comentario</button><span style="font-size:11px;color:#6b6b63">Enviar a:</span>' + bd('todo') + bd('quicklett') + bd('opinion') + '<span id="f104-ex-msg" style="font-size:11px;color:#6b6b63">' + (nota.por ? 'Guardado por ' + e(nombreMostrado(nota.por)) + (nota.at ? ' · ' + e(String(nota.at).slice(0, 10)) : '') : '') + '</span></div></div>';
+      };
       const BQ = [
         { k: 'v15', t: 'Base de ventas con tarifa 15%', c: ['411', '412', '435'], my: m => my(M0 => M0.grav[m - 1]), ir: ['s', 'aj'], an: m => atsX(m, 'V', 'base_grav'), btn: 'ventas' },
         { k: 'v0c', t: 'Base de ventas con tarifa 0% con derecho a crédito tributario', c: ['415', '416'], my: m => my(M0 => M0.cd[m - 1]), ir: ['s', 'aj0'], an: m => atsX(m, 'V', 'base_0'), nota: 'El reporte del cliente no separa el 0% con y sin derecho a crédito tributario: todo el 0% del reporte se muestra en este cuadro. Para comparar sin esa división vea el cuadro «0% (suma)».' },
@@ -20140,14 +20209,14 @@ ${cont.innerHTML}
           const dm = d2(f, my0), da = d2(f, an), ma = d2(my0, an);
           [dm, da].forEach(x => { if (x !== null && Math.abs(x) > TOL) nDifs++; }); ac('dm', dm); ac('da', da); ac('ma', ma);
           const myTxt = my0 === null ? n(null) : (b.ir ? lkMv(n(my0), b.ir[0], b.ir[1], m) : n(my0));
-          return '<tr><td class="mes">' + F104_MESES[m - 1] + '</td><td class="n">' + n(f) + '</td><td class="n fx">' + myTxt + '</td><td class="n fx">' + n(an) + '</td><td class="n">' + dif(dm) + '</td><td class="n">' + dif(da) + '</td><td class="n">' + dif(ma) + '</td></tr>';
+          return '<tr><td class="mes">' + F104_MESES[m - 1] + '</td><td class="n">' + n(f) + '</td><td class="n fx">' + myTxt + '</td><td class="n fx">' + n(an) + '</td><td class="n">' + dif(dm) + exBtn(b, 'dm', m, dm) + '</td><td class="n">' + dif(da) + exBtn(b, 'da', m, da) + '</td><td class="n">' + dif(ma) + exBtn(b, 'ma', m, ma) + '</td></tr>';
         }).join('');
         const sm = fn => { let any = false, t = 0; for (let m = 1; m <= 12; m++) { const v = fn(m); if (v !== null && v !== undefined) { any = true; t += v; } } return any ? f104R(t) : null; };
         const tF = sm(f4), tM = sm(b.my), tA = sm(b.an);
-        const tot = '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + n(tF) + '</td><td class="n">' + n(tM) + '</td><td class="n">' + n(tA) + '</td><td class="n">' + dif(sd0.dm) + '</td><td class="n">' + dif(sd0.da) + '</td><td class="n">' + dif(sd0.ma) + '</td></tr>';
+        const tot = '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + n(tF) + '</td><td class="n">' + n(tM) + '</td><td class="n">' + n(tA) + '</td><td class="n">' + dif(sd0.dm) + exBtn(b, 'dm', 0, sd0.dm) + '</td><td class="n">' + dif(sd0.da) + exBtn(b, 'da', 0, sd0.da) + '</td><td class="n">' + dif(sd0.ma) + exBtn(b, 'ma', 0, sd0.ma) + '</td></tr>';
         const btn = b.btn ? '<button type="button" class="f104-btn" onclick="atsCruceAbrir(\'' + b.btn + '\')" title="Cruza el reporte del cliente con el mayor, factura por factura">' + (b.btn === 'ventas' ? 'Explicar diferencias de ventas' : 'Explicar diferencias de IVA en compras') + '</button>' : '';
         return '<div class="f104-h">' + e(b.t) + '</div><div style="padding:0 14px 6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:11px;color:#6b6b63"><span>Casilleros del 104 que se suman: <input type="text" value="' + e(cfg.join(', ')) + '" placeholder="ej. 510, 511" onchange="f104GuardarBq(\'' + b.k + '\',this.value)" style="width:150px;border:1px solid #dcdcd6;border-radius:6px;padding:1px 6px;font-size:12px;background:#fff"></span>' + btn + (b.nota ? '<span>' + e(b.nota) + '</span>' : '') + (!cfg.length ? '<span style="color:' + RCOL + '">Indique los casilleros del formulario 104 de este concepto.</span>' : '') + '</div>'
-          + '<div class="overflow-x-auto" style="overflow-x:auto;padding:0 10px 10px"><table class="f104" style="min-width:760px"><thead><tr><th class="mes">Mes</th><th>Formulario 104</th><th>Mayor contable</th><th>Anexo (reportes del cliente)</th><th>Dif. 104 − mayor</th><th>Dif. 104 − anexo</th><th>Dif. mayor − anexo</th></tr></thead><tbody>' + filas + tot + '</tbody></table></div>';
+          + '<div class="overflow-x-auto" style="overflow-x:auto;padding:0 10px 10px"><table class="f104" style="min-width:760px"><thead><tr><th class="mes">Mes</th><th>Formulario 104</th><th>Mayor contable</th><th>Anexo (reportes del cliente)</th><th>Dif. 104 − mayor</th><th>Dif. 104 − anexo</th><th>Dif. mayor − anexo</th></tr></thead><tbody>' + filas + tot + '</tbody></table></div>' + exPanel(b);
       }).join('');
       // Conciliación de retenciones de IVA
       const RL = ['10%', '20%', '30%', '50%', '70%', '100%'], RC = ['721', '723', '725', '727', '729', '731'];
@@ -24037,6 +24106,7 @@ ${cont.innerHTML}
       if (id !== nmE.concId) return;
       nmE.conc = { cargado: true, error: r.error ? (r.error.message || String(r.error)) : '', datos: (r.data && r.data.datos) || {}, id: r.data ? r.data.id : null };
       if (nmE.tab === 'conclusiones') nmConcPintar(); else pcConcPintarBadges();
+      if (nmE.tab === 'f104' && NM_CTX.hoja === 'impuestos' && nmE.f104 && typeof f104Pintar === 'function') { try { f104Pintar(true); } catch (x) { } }
     }
     // Aplica un cambio a una copia de los datos del auditor y lo guarda; devuelve true si quedó guardado
     async function nmConcGuardar(mut) {
