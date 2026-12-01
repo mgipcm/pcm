@@ -20133,16 +20133,17 @@ ${cont.innerHTML}
       const bqHtml = BQ.map(b => {
         const cfg = (F.mapeo['bq:' + b.k] && F.mapeo['bq:' + b.k].cuentas && F.mapeo['bq:' + b.k].cuentas.length) ? F.mapeo['bq:' + b.k].cuentas : b.c;
         const f4 = m => { const d = F.dec[m] || {}; return cfg.some(k => d[k] !== undefined && d[k] !== null) ? f104R(cfg.reduce((t, k) => t + (Number(d[k]) || 0), 0)) : null; };
+        const sd0 = { dm: null, da: null, ma: null }, ac = (k, x) => { if (x !== null) sd0[k] = f104R((sd0[k] || 0) + x); };
         const filas = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(m => {
           const f = f4(m), my0 = b.my(m), an = b.an(m);
           const dm = d2(f, my0), da = d2(f, an), ma = d2(my0, an);
-          [dm, da].forEach(x => { if (x !== null && Math.abs(x) > TOL) nDifs++; });
+          [dm, da].forEach(x => { if (x !== null && Math.abs(x) > TOL) nDifs++; }); ac('dm', dm); ac('da', da); ac('ma', ma);
           const myTxt = my0 === null ? n(null) : (b.ir ? lkMv(n(my0), b.ir[0], b.ir[1], m) : n(my0));
           return '<tr><td class="mes">' + F104_MESES[m - 1] + '</td><td class="n">' + n(f) + '</td><td class="n fx">' + myTxt + '</td><td class="n fx">' + n(an) + '</td><td class="n">' + dif(dm) + '</td><td class="n">' + dif(da) + '</td><td class="n">' + dif(ma) + '</td></tr>';
         }).join('');
         const sm = fn => { let any = false, t = 0; for (let m = 1; m <= 12; m++) { const v = fn(m); if (v !== null && v !== undefined) { any = true; t += v; } } return any ? f104R(t) : null; };
         const tF = sm(f4), tM = sm(b.my), tA = sm(b.an);
-        const tot = '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + n(tF) + '</td><td class="n">' + n(tM) + '</td><td class="n">' + n(tA) + '</td><td class="n">' + dif(d2(tF, tM)) + '</td><td class="n">' + dif(d2(tF, tA)) + '</td><td class="n">' + dif(d2(tM, tA)) + '</td></tr>';
+        const tot = '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + n(tF) + '</td><td class="n">' + n(tM) + '</td><td class="n">' + n(tA) + '</td><td class="n">' + dif(sd0.dm) + '</td><td class="n">' + dif(sd0.da) + '</td><td class="n">' + dif(sd0.ma) + '</td></tr>';
         const btn = b.btn ? '<button type="button" class="f104-btn" onclick="atsCruceAbrir(\'' + b.btn + '\')" title="Cruza el reporte del cliente con el mayor, factura por factura">' + (b.btn === 'ventas' ? 'Explicar diferencias de ventas' : 'Explicar diferencias de IVA en compras') + '</button>' : '';
         return '<div class="f104-h">' + e(b.t) + '</div><div style="padding:0 14px 6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:11px;color:#6b6b63"><span>Casilleros del 104 que se suman: <input type="text" value="' + e(cfg.join(', ')) + '" placeholder="ej. 510, 511" onchange="f104GuardarBq(\'' + b.k + '\',this.value)" style="width:150px;border:1px solid #dcdcd6;border-radius:6px;padding:1px 6px;font-size:12px;background:#fff"></span>' + btn + (b.nota ? '<span>' + e(b.nota) + '</span>' : '') + (!cfg.length ? '<span style="color:' + RCOL + '">Indique los casilleros del formulario 104 de este concepto.</span>' : '') + '</div>'
           + '<div class="overflow-x-auto" style="overflow-x:auto;padding:0 10px 10px"><table class="f104" style="min-width:760px"><thead><tr><th class="mes">Mes</th><th>Formulario 104</th><th>Mayor contable</th><th>Anexo (reportes del cliente)</th><th>Dif. 104 − mayor</th><th>Dif. 104 − anexo</th><th>Dif. mayor − anexo</th></tr></thead><tbody>' + filas + tot + '</tbody></table></div>';
