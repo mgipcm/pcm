@@ -20060,6 +20060,8 @@ ${cont.innerHTML}
       const sum = (arr, k) => f104R(arr.reduce((t, r) => t + (Number(r[k]) || 0), 0));
       const sumN = (arr, k) => arr.some(r => r[k] !== null && r[k] !== undefined) ? f104R(arr.reduce((t, r) => t + (Number(r[k]) || 0), 0)) : null;
       const SV = '<td class="n"><span style="color:#d4d4cd">—</span></td>'; // columnas nuevas: se configuran luego desde Movimientos mensuales
+      // Qué se compara en cada diferencia: d = celdas declaradas, l = celdas de libros (números de columna dentro de la fila)
+      const CMP = ['d:15|l:1-4', 'd:16|l:1', 'd:17|l:2-3', 'd:18|l:6', 'd:19|l:10', 'd:20|l:13'];
       let cuerpo = '';
       FILAS.forEach(r => {
         if ([r.Y, r.Z, r.AA, r.GG].some(x => x !== undefined && x !== null)) nDecl++;
@@ -20070,11 +20072,11 @@ ${cont.innerHTML}
           + '<td class="n tf"><input type="text" value="' + pc(r.G).replace('%', '') + '" onchange="f104Tarifa1(' + r.m + ',this.value)" title="Tarifa de IVA vigente del mes (%)" style="width:48px">%</td>'
           + '<td class="n">' + n(r.H) + '</td><td class="n">' + n(r.compras) + '</td>' + '<td class="n fx">' + (r.fh ? (Math.round(r.fh * 10000) / 10000).toFixed(4).replace('.', ',') : '<span style="color:#c4c4bd">0,0000</span>') + '</td><td class="n fx">' + n(r.fi) + '</td><td class="n fx">' + n(r.fj) + '</td>' + (r.m === 1 ? '<td class="n d"><input type="text" value="' + e(f104Fm(r.ini)) + '" onchange="f104GuardarK0(this.value)" onfocus="this.select()" title="Saldo del crédito tributario del mes anterior (diciembre del año anterior): se digita solo en enero"></td>' : '<td class="n fx">' + n(r.ini) + '</td>') + '<td class="n">' + n(r.apl) + '</td><td class="n fx">' + n(r.fin) + '</td><td class="n fx">' + n(r.fn) + '</td>'
           + dc('419', r.Y, r.AB) + '<td class="n d' + (r.A1 !== null && Math.abs(r.A1) > TOL ? ' dif' : '') + '">' + n(r.D1) + '</td><td class="n d' + (r.A0 !== null && Math.abs(r.A0) > TOL ? ' dif' : '') + '">' + n(r.D0) + '</td>' + dc('429', r.GG, r.AE) + dc('601', r.AA, r.AD) + dc('615', r.Z, r.AC)
-          + '<td class="n">' + dif(r.AB) + '</td><td class="n">' + dif(r.A1) + '</td><td class="n">' + dif(r.A0) + '</td><td class="n">' + dif(r.AE) + '</td><td class="n">' + dif(r.AD) + '</td><td class="n">' + dif(r.AC) + '</td></tr>';
+          + [r.AB, r.A1, r.A0, r.AE, r.AD, r.AC].map((x, i) => '<td class="n" data-cmp="' + CMP[i] + '">' + dif(x) + '</td>').join('') + '</tr>';
       });
       const tot = '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + n(sum(FILAS, 'b1')) + '</td><td class="n">' + n(sum(FILAS, 'bb')) + '</td><td class="n">' + n(sum(FILAS, 'b0')) + '</td><td class="n">' + n(sum(FILAS, 'E')) + '</td><td></td>'
         + ['H', 'compras'].map(k => '<td class="n">' + n(sum(FILAS, k)) + '</td>').join('') + '<td></td><td class="n">' + n(sum(FILAS, 'fi')) + '</td><td class="n">' + n(sum(FILAS, 'fj')) + '</td><td></td><td class="n">' + n(sum(FILAS, 'apl')) + '</td><td></td><td class="n">' + n(sum(FILAS, 'fn')) + '</td>'
-        + ['Y', 'D1', 'D0', 'GG', 'AA'].map(k => '<td class="n">' + n(sumN(FILAS, k)) + '</td>').join('') + '<td></td>' + ['AB', 'A1', 'A0', 'AE', 'AD', 'AC'].map(k => '<td class="n">' + dif(sumN(FILAS, k)) + '</td>').join('') + '</tr>';
+        + ['Y', 'D1', 'D0', 'GG', 'AA'].map(k => '<td class="n">' + n(sumN(FILAS, k)) + '</td>').join('') + '<td></td>' + ['AB', 'A1', 'A0', 'AE', 'AD', 'AC'].map((k, i) => '<td class="n" data-cmp="' + CMP[i] + '">' + dif(sumN(FILAS, k)) + '</td>').join('') + '</tr>';
       const H1 = '<tr><th rowspan="2" class="mes">Mes</th><th colspan="14" class="g">Cuadre según los libros contables (mayor contable)</th><th colspan="6" class="g">Según las declaraciones de IVA</th><th colspan="6" class="g">Diferencias (declarado − libros)</th></tr>'
         + '<tr>' + ['(a) Ventas netas gravadas con tarifa 15%', '(b) Ventas netas con tarifa 0% con derecho a crédito tributario', '(c) Ventas netas con tarifa 0% sin derecho a crédito tributario', '(d) Exportaciones de bienes y/o servicios', '(e) Tarifa de IVA', '(f) IVA generado en ventas', '(g) IVA en compras', '(h) Factor de proporcionalidad', '(i) Crédito tributario en compras', '(j) Saldo de crédito tributario / Impuesto causado', '(k) Saldo del crédito tributario del mes anterior', '(l) Retenciones en la fuente de IVA recibidas', '(m) Saldo de crédito tributario para el mes siguiente', '(n) Impuesto a pagar', 'Total ventas netas (419)', 'Ventas tarifa ≠ 0% (411+412+435)', 'Ventas tarifa 0% (413 a 416)', 'IVA generado (429)', 'Impuesto causado (601)', 'Crédito tributario por compras, próximo mes (615)', 'En total ventas', 'En ventas ≠ 0%', 'En ventas 0%', 'En IVA generado', 'En impuesto causado', 'En crédito tributario'].map(t => '<th>' + e(t) + '</th>').join('') + '</tr>';
       // Conciliación de retenciones de IVA
@@ -20084,12 +20086,12 @@ ${cont.innerHTML}
         r.ret.dif.concat([r.ret.difT]).forEach(x => { if (x !== null && Math.abs(x) > TOL) nDifR++; });
         cuerpoR += '<tr><td class="mes">' + F104_MESES[r.m - 1] + '</td>' + r.ret.l.map(x => '<td class="n">' + n(x) + '</td>').join('') + '<td class="n fx">' + n(r.ret.tot) + '</td>'
           + RC.map((k, i) => '<td class="n d' + (r.ret.dif[i] !== null && Math.abs(r.ret.dif[i]) > TOL ? ' dif' : '') + '">' + inp(r.m, k, r.ret.d[i]) + '</td>').join('') + '<td class="n d' + (r.ret.difT !== null && Math.abs(r.ret.difT) > TOL ? ' dif' : '') + '">' + inp(r.m, '799', r.ret.dt) + '</td>'
-          + r.ret.dif.map(x => '<td class="n">' + dif(x) + '</td>').join('') + '<td class="n">' + dif(r.ret.difT) + '</td></tr>';
+          + r.ret.dif.map((x, i) => '<td class="n" data-cmp="d:' + (8 + i) + '|l:' + (1 + i) + '">' + dif(x) + '</td>').join('') + '<td class="n" data-cmp="d:14|l:7">' + dif(r.ret.difT) + '</td></tr>';
       });
       const sR = fn => f104R(FILAS.reduce((t, r) => t + (Number(fn(r)) || 0), 0)), sRN = fn => FILAS.some(r => fn(r) !== null && fn(r) !== undefined) ? sR(fn) : null;
       const totR = '<tr class="tot"><td class="mes">TOTAL</td>' + [0, 1, 2, 3, 4, 5].map(i => '<td class="n">' + n(sR(r => r.ret.l[i])) + '</td>').join('') + '<td class="n">' + n(sR(r => r.ret.tot)) + '</td>'
         + [0, 1, 2, 3, 4, 5].map(i => '<td class="n">' + n(sRN(r => r.ret.d[i])) + '</td>').join('') + '<td class="n">' + n(sRN(r => r.ret.dt)) + '</td>'
-        + [0, 1, 2, 3, 4, 5].map(i => '<td class="n">' + dif(sRN(r => r.ret.dif[i])) + '</td>').join('') + '<td class="n">' + dif(sRN(r => r.ret.difT)) + '</td></tr>';
+        + [0, 1, 2, 3, 4, 5].map(i => '<td class="n" data-cmp="d:' + (8 + i) + '|l:' + (1 + i) + '">' + dif(sRN(r => r.ret.dif[i])) + '</td>').join('') + '<td class="n" data-cmp="d:14|l:7">' + dif(sRN(r => r.ret.difT)) + '</td></tr>';
       const HR = '<tr><th rowspan="2" class="mes">Mes</th><th colspan="7" class="g">Según los libros contables (mayor contable)</th><th colspan="7" class="g">Según las declaraciones de IVA</th><th colspan="7" class="g">Diferencias</th></tr><tr>'
         + RL.map(t => '<th>Retención del ' + t + '</th>').join('') + '<th>Total retenciones de IVA</th>' + RC.map((k, i) => '<th>Retención del ' + RL[i] + ' (' + k + ')</th>').join('') + '<th>Total IVA retenido (799)</th>' + RL.map(t => '<th>Dif. retención del ' + t + '</th>').join('') + '<th>Total diferencias</th></tr>';
       // Panel de cuentas
@@ -20108,7 +20110,7 @@ ${cont.innerHTML}
       const estado = nDecl === 0 ? '<span style="color:#8a8a82">Aún no hay declaraciones cargadas (digite en las celdas «Según declaraciones» o péguelas abajo)</span>' : ((nDifs + nDifR) ? '<b style="color:' + RCOL + '">⚠ ' + nDifs + ' diferencia(s) en IVA y ' + nDifR + ' en retenciones</b>' : '<b style="color:#2f7a4d">✓ Libros y declaraciones coinciden</b>');
       const mesOpt = F104_MESES.map((nm, i) => '<option value="' + (i + 1) + '"' + ((F.mesPeg || 1) === i + 1 ? ' selected' : '') + '>' + nm + '</option>').join('');
       c.innerHTML = '<style>.f104{border-collapse:collapse;font-size:12px;color:#2b2b27;width:100%}.f104 th{background:#f4f4f1;border:1px solid #dfdfdb;padding:4px 6px;font-weight:700;font-size:10.5px;text-align:center;vertical-align:middle;line-height:1.25}.f104 th.g{background:#ecece8;font-size:11px}.f104 td{border:1px solid #ececE8;padding:2px 6px;white-space:nowrap}.f104 td.n{text-align:right}.f104 td.mes,.f104 th.mes{text-align:left;font-weight:600;position:sticky;left:0;background:#fff;z-index:1;min-width:84px}.f104 th.mes{background:#ecece8}.f104 td.fx{background:#faf9f6}.f104 tr.tot td{font-weight:700;border-top:1px solid #cfcfc8;background:#faf9f6}.f104 tr.tot td.mes{background:#faf9f6}.f104 td.d{min-width:96px;background:#fcfcfa}.f104 td.d input{width:100%;text-align:right;border:0;background:transparent;font-size:12px;padding:2px 0;outline:none}.f104 td.d input:focus{background:#fff;box-shadow:inset 0 0 0 1px #c9c9c0;border-radius:3px}.f104 td.d.dif{background:#fdf0ee}.f104 td.d.dif input{color:' + RCOL + ';font-weight:700}.f104 td.tf input{border:0;background:transparent;text-align:right;font-size:12px;padding:0;outline:none}.f104 td.tf input:focus{background:#fff;box-shadow:inset 0 0 0 1px #c9c9c0;border-radius:3px}.f104-av{margin:10px 14px;padding:8px 12px;border:1px dashed #d97706;background:#fffbeb;border-radius:8px;font-size:12px;color:#8a5a00}.f104-btn{font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:4px 10px;background:#fff}.f104-btn:hover{background:#f4f4f1}.f104-det{margin:8px 14px;border:1px solid #dfdfdb;border-radius:10px;background:#faf9f6}.f104-det>summary{cursor:pointer;padding:7px 12px;font-size:12px;font-weight:700;color:#4a4a44}.f104-h{padding:10px 14px 4px;font-size:13px;font-weight:800;color:#2b2b27}</style>'
-        + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Anexo de IVA y retenciones de IVA · libros contra declaraciones</div><div style="font-size:12px;color:#6b6b63;margin-top:2px">Cuadre sencillo armado solo con las cuentas del mayor contable (basado en el Anexo No. 4 del informe de cumplimiento tributario). Los valores «según declaraciones» son los casilleros del formulario 104. Las celdas de fondo claro son cálculos del cuadro.</div></div>'
+        + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Anexo de IVA y retenciones de IVA · libros contra declaraciones</div><div style="font-size:12px;color:#6b6b63;margin-top:2px">Cuadre sencillo armado solo con las cuentas del mayor contable (basado en el Anexo No. 4 del informe de cumplimiento tributario). Los valores «según declaraciones» son los casilleros del formulario 104. Las celdas de fondo claro son cálculos del cuadro. Pase el cursor sobre una diferencia para ver, con líneas finas, qué cifras se comparan.</div></div>'
         + ((mvListo || (nmE.mv && nmE.mv.cargado && !nmE.mv.ids.length)) ? '' : '<div class="f104-av">Calculando los movimientos mensuales de los que salen las ventas gravadas y el IVA en compras (solo la primera vez). Si el cuadro de Movimientos mensuales no tiene cuentas marcadas, estas columnas quedan en cero.</div>')
         + aviso + (F.avisoForm ? '<div class="f104-av">' + e(F.avisoForm) + '</div>' : '')
         + '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 14px"><span style="font-size:12px">' + estado + '</span></div>'
@@ -20118,7 +20120,33 @@ ${cont.innerHTML}
         + '<div class="f104-h">Conciliación de retenciones en la fuente del IVA declaradas contra libros</div>'
         + '<div class="overflow-x-auto" style="overflow-x:auto;padding:0 10px 12px"><table class="f104" style="min-width:1700px"><thead>' + HR + '</thead><tbody>' + cuerpoR + totR + '</tbody></table></div>'
         + '<div style="padding:0 14px 14px;font-size:11px;color:#6b6b63;line-height:1.55"><b>Cómo se arma.</b> Todo sale del mayor contable. Ventas netas = cuentas de ingresos por ventas. Ventas con tarifa ≠ 0% = IVA generado ÷ tarifa del mes; el resto de las ventas va como tarifa 0% y exentas. Impuesto causado = IVA generado − IVA en compras del mes. Crédito tributario final = saldo inicial + débitos − créditos de la cuenta de crédito tributario de IVA. La tarifa del mes se puede cambiar (por defecto 15% desde 2025). Se considera diferencia cuando supera ' + f104Fm(TOL) + '. Toda diferencia debe explicarse al pie de este cuadro y en las recomendaciones.</div>';
+      c.querySelectorAll('td[data-cmp]').forEach(td => { td.addEventListener('mouseenter', () => f104Lineas(td, true)); td.addEventListener('mouseleave', () => f104Lineas(td, false)); });
       c.scrollTop = sc; c.scrollLeft = hs;
+    }
+    // Al pasar el cursor por una diferencia se dibujan líneas muy finas hacia las dos cifras que se comparan (declarado y libros)
+    function f104Lineas(td, on) {
+      const wrap = td.closest('.overflow-x-auto'); if (!wrap) return;
+      const previo = wrap.querySelector('svg.f104-lin'); if (previo) previo.remove();
+      if (!on) return;
+      const spec = td.getAttribute('data-cmp'); if (!spec) return;
+      const cells = td.parentElement.children, W = wrap.getBoundingClientRect(); wrap.style.position = 'relative';
+      const rel = el => { const r = el.getBoundingClientRect(); return { l: r.left - W.left + wrap.scrollLeft, r: r.right - W.left + wrap.scrollLeft, t: r.top - W.top + wrap.scrollTop, b: r.bottom - W.top + wrap.scrollTop }; };
+      const R0 = rel(td), NS = 'http://www.w3.org/2000/svg', COL = '#6b6b63';
+      const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'f104-lin'); svg.setAttribute('width', wrap.scrollWidth); svg.setAttribute('height', wrap.scrollHeight);
+      svg.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;z-index:6;overflow:visible';
+      const mk = (tag, at) => { const x = document.createElementNS(NS, tag); Object.keys(at).forEach(k => x.setAttribute(k, at[k])); svg.appendChild(x); return x; };
+      mk('rect', { x: R0.l + 0.5, y: R0.t + 0.5, width: R0.r - R0.l - 1, height: R0.b - R0.t - 1, fill: 'none', stroke: COL, 'stroke-width': 0.8, opacity: 0.9 });
+      spec.split('|').forEach((g, k) => {
+        const p = g.split(':'), rg = p[1].split('-').map(Number), a = rg[0], b = rg[1] || rg[0], rs = [];
+        for (let i = a; i <= b; i++) if (cells[i]) rs.push(rel(cells[i]));
+        if (!rs.length) return;
+        const l = Math.min.apply(null, rs.map(x => x.l)), r = Math.max.apply(null, rs.map(x => x.r)), y = R0.t + 4 + k * 4, x0 = (R0.l + R0.r) / 2, x1 = (l + r) / 2;
+        mk('rect', { x: l + 0.5, y: R0.t + 0.5, width: r - l - 1, height: R0.b - R0.t - 1, fill: 'none', stroke: COL, 'stroke-width': 0.8, 'stroke-dasharray': '2 2', opacity: 0.8 });
+        mk('path', { d: 'M' + x0 + ',' + (R0.t + 0.5) + ' V' + y + ' H' + x1 + ' V' + (R0.t + 0.5), fill: 'none', stroke: COL, 'stroke-width': 0.7, opacity: 0.8 });
+        mk('circle', { cx: x1, cy: y, r: 1.6, fill: COL, opacity: 0.9 });
+        const tx = mk('text', { x: l + 3, y: R0.b - 3, 'font-size': 8, fill: COL, opacity: 0.85 }); tx.textContent = p[0] === 'd' ? 'declarado' : 'libros';
+      });
+      wrap.appendChild(svg);
     }
     // ===== Movimientos mensuales de impuestos (ingresos, IVA en compras, retenciones de IVA recibidas e IVA en ventas) =====
     // Cada cuadro toma las cuentas que el auditor marca con un check (salen de las sumarias del balance) y clasifica los movimientos del mayor mes por mes.
