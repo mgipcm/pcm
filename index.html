@@ -1307,13 +1307,6 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         </div>
       </div>
       <div id="pc-resumen" class="flex flex-wrap gap-2"></div>
-      <details id="pc-uso" class="hidden border border-slate-200 rounded-xl bg-white" ontoggle="if(this.open) pcUsoPintar()">
-        <summary class="px-4 py-2 text-xs font-bold text-slate-700 cursor-pointer">Uso de Claude (cuántos análisis se piden, cuánto tardan y cuánta documentación se sube)</summary>
-        <div class="px-4 pb-4 space-y-2">
-          <p class="text-[11px] text-slate-500">Sirve para calcular cuánto cuesta ofrecer el análisis con Claude. La aplicación mide pedidos, tiempo y documentación; el gasto real en dinero se ve en la cuenta de Claude.</p>
-          <div id="pc-uso-cont" class="overflow-x-auto text-[11px] text-slate-500">Cargando…</div>
-        </div>
-      </details>
       <div class="overflow-x-auto border border-slate-200 rounded-xl shadow-sm bg-white">
         <table class="w-full text-left text-xs text-slate-700 border-collapse">
           <thead class="bg-slate-100 text-slate-600 text-[10px] font-bold border-b border-slate-200">
@@ -5207,10 +5200,10 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       }).join('');
     }
     // Uso de Claude: pedidos, tiempo y documentación por mes y por cliente (para calcular el costo de ofrecer el análisis con Claude)
-    async function pcUsoPintar() {
-      const cont = document.getElementById('pc-uso-cont'); if (!cont) return;
+    async function pcUsoHtml() {
       try {
-        const peds = (pedidosClaude || []).filter(p => p.estado === 'autorizado' || p.estado === 'hecho');
+        const rp = await supabaseClient.from('pedidos_claude').select('id,estado,cliente_id,created_at,autorizado_at,hecho_at').order('created_at', { ascending: false }).limit(2000);
+        const peds = ((rp && rp.data) || []).filter(p => p.estado === 'autorizado' || p.estado === 'hecho');
         const mb = {};
         for (let i = 0; i < peds.length; i += 100) {
           const ids = peds.slice(i, i + 100).map(p => p.id);
@@ -5234,12 +5227,11 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         const nomCli = id => { const c = buscarClienteNombre(id); return c ? (c.nombre_corto || c.nombre_completo || id) : id; };
         const porMes = agr(p => String(p.created_at || '').slice(0, 7) || 's/f');
         const porCli = agr(p => nomCli(p.cliente_id));
-        cont.innerHTML = tabla('Mes', porMes, (a, b) => b.localeCompare(a)) + tabla('Cliente', porCli, (a, b) => porCli[b].n - porCli[a].n) + '<p class="text-[11px] text-slate-400">Se cuentan los pedidos autorizados o procesados (no los cancelados ni rechazados). El tiempo va desde que se autoriza hasta que Claude termina. La documentación sumada incluye archivos ya eliminados.</p>';
-      } catch (e) { cont.textContent = 'No se pudo calcular el uso: ' + (e.message || e); }
+        return tabla('Mes', porMes, (a, b) => b.localeCompare(a)) + tabla('Cliente', porCli, (a, b) => porCli[b].n - porCli[a].n) + '<p class="text-[11px] text-slate-400">Se cuentan los pedidos autorizados o procesados (no los cancelados ni rechazados). El tiempo va desde que se autoriza hasta que Claude termina. La documentación sumada incluye archivos ya eliminados.</p>';
+      } catch (e) { return '<p class="text-xs text-red-700 py-2">No se pudo calcular el uso: ' + escapeHtml(e.message || String(e)) + '</p>'; }
     }
     function pintarPedidosClaude() {
       pintarMisPedidos();
-      try { const d = document.getElementById('pc-uso'); if (d) { d.classList.toggle('hidden', cargoUsuarioNorm() !== 'socio'); if (d.open && cargoUsuarioNorm() === 'socio') pcUsoPintar(); } } catch (e) { }
       const f = valorAnalisis('pc-f-estado'), fcli = valorAnalisis('pc-f-cliente'), n = e => pedidosClaude.filter(p => p.estado === e).length + revInformeAprob.filter(p => p.estado === e).length;
       document.getElementById('pc-resumen').innerHTML = '<span class="pill-origen mod">Por autorizar: ' + n('solicitado') + '</span><span class="pill-origen">Autorizados, esperan a Claude: ' + n('autorizado') + '</span><span class="pill-origen rev">Procesados por Claude: ' + n('hecho') + '</span>' + (puedeAutorizarPedidos() && n('solicitado') > 1 ? ' <button type="button" onclick="autorizarTodosPendientes()" class="px-3 py-1 text-[11px] rounded-lg bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold">Autorizar todos los pendientes (' + n('solicitado') + ')</button>' : '');
       const lista = pedidosClaude.filter(p => (!f || p.estado === f) && (!fcli || fcli === '__todos__' || p.cliente_id === fcli)), tb = document.getElementById('pc-filas');
@@ -16874,6 +16866,9 @@ ${cont.innerHTML}
       tarjetas += _tarjetaUso('Claude API (inteligencia artificial)', ENLACES_USO.claude,
         `<div class="py-2 text-xs text-slate-700">Crédito de prueba: <b>US$${CREDITO_CLAUDE.monto}</b> · vence el <b>4 de enero de 2027</b> · faltan <b style="color:${colCred}">${diasCred > 0 ? diasCred + ' días' : 'ya venció'}</b>${diasCred > 0 && diasCred <= 60 ? ' · conviene aprovecharlo antes de que se pierda' : ''}</div>` + usosIA +
         `<p class="text-[10px] text-slate-500 mt-1">Anthropic no permite ver el saldo restante desde la aplicación: míralo en el panel (botón «Abrir panel»). Cuando se acabe o venza el crédito, las herramientas con inteligencia artificial dejan de responder.</p>`);
+
+      // Pedidos a Claude: cuántos análisis se piden, cuánto tardan y cuánta documentación se sube
+      tarjetas += '<div class="lg:col-span-2">' + _tarjetaUso('Análisis de cuentas con Claude (pedidos)', ENLACES_USO.claude, '<p class="text-[11px] text-slate-500 mb-2">Sirve para calcular cuánto cuesta ofrecer el análisis con Claude. Aquí se mide el volumen de trabajo; el gasto en dinero se ve en el panel de Claude (botón «Abrir panel»).</p>' + await pcUsoHtml()) + '</div>';
 
       // AssemblyAI (transcripción de audios de reuniones)
       const audios = sb ? `<p class="text-xs text-slate-700 py-1">Audios enviados a transcribir: <b>${Number(sb.audios_mes || 0)}</b> este mes · <b>${Number(sb.audios_total || 0)}</b> en total.</p>` : '';
