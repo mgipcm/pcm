@@ -19782,16 +19782,16 @@ ${cont.innerHTML}
       for (let m = 1; m <= 12; m++) {
         const e = f104Ent(m), g = k => Number(e[k]) || 0, dec = F.dec[m] || {}, p = out[m - 2], has = x => x !== undefined && x !== null;
         let B = g('c1'), E = g('c4'), G = f104Tarifa(m), H = e.c7 !== undefined ? g('c7') : f104R(Math.max(B - E, 0) * G);
-        let b1 = G ? Math.min(Math.max(B - E, 0), f104R(H / G)) : 0, b0 = f104R(Math.max(B - E - b1, 0));
+        let b1 = G ? Math.min(Math.max(B - E, 0), f104R(H / G)) : 0, b0 = f104R(Math.max(B - E - b1, 0)), bb = 0;
         let ini = m === 1 ? f104K0() : p.fin, compras = e.c14 !== undefined ? g('c14') : g('tdb'), apl = MVD ? MVD.ret[m - 1] : g('tcr');
         // Ventas gravadas = «Ingresos para declaración» y IVA en compras salen de Movimientos mensuales; el IVA generado es esa venta por la tarifa del mes
-        if (MVD) { b1 = MVD.grav[m - 1]; H = f104R(b1 * G); compras = MVD.comp[m - 1]; B = f104R(b1 + E + b0); }
+        if (MVD) { b1 = MVD.grav[m - 1]; bb = MVD.cd[m - 1]; b0 = MVD.sd[m - 1]; H = f104R(b1 * G); compras = MVD.comp[m - 1]; B = f104R(b1 + bb + b0 + E); }
         // Cálculo del formulario: (h) factor, (i) crédito en compras, (j) impuesto causado o saldo de crédito, (n) impuesto a pagar y (m) saldo para el mes siguiente
-        const bb = 0, den = f104R(b1 + bb + b0 + E), fh = den ? (b1 + bb + E) / den : 0, fi = f104R(compras * fh), fj = f104R(H - fi), neto = f104R(fj - ini - apl);
+        const den = f104R(b1 + bb + b0 + E), fh = den ? (b1 + bb + E) / den : 0, fi = f104R(compras * fh), fj = f104R(H - fi), neto = f104R(fj - ini - apl);
         const fn = Math.max(neto, 0), fin = Math.max(f104R(-neto), 0), caus = Math.max(fj, 0);
         const dY = dec[419], dZ = dec[615], dA = dec[601], dG = dec[429], suma = ks => ks.some(k => has(dec[k])) ? f104R(ks.reduce((t, k) => t + (Number(dec[k]) || 0), 0)) : undefined, d1 = suma(['411', '412', '435']), d0 = suma(['413', '414', '415', '416']);
         const r = { m, B, E, G, H, b1, b0, bb, fh, fi, fj, fn, ini, compras, apl, fin, caus, Y: dY, Z: dZ, AA: dA, GG: dG, D1: d1, D0: d0,
-          AB: has(dY) ? f104R(dY - B) : null, AC: has(dZ) ? f104R(dZ - fin) : null, AD: has(dA) ? f104R(dA - caus) : null, AE: has(dG) ? f104R(dG - H) : null, A1: has(d1) ? f104R(d1 - b1) : null, A0: has(d0) ? f104R(d0 - b0) : null };
+          AB: has(dY) ? f104R(dY - B) : null, AC: has(dZ) ? f104R(dZ - fin) : null, AD: has(dA) ? f104R(dA - caus) : null, AE: has(dG) ? f104R(dG - H) : null, A1: has(d1) ? f104R(d1 - b1) : null, A0: has(d0) ? f104R(d0 - bb - b0) : null };
         const rl = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'].map(k => g(k)), rd = ['721', '723', '725', '727', '729', '731'].map(k => dec[k]);
         r.ret = { l: rl, tot: f104R(rl.reduce((t, x) => t + x, 0) + g('rt')), d: rd, dt: dec[799], dif: rl.map((x, i) => has(rd[i]) ? f104R(rd[i] - x) : null) };
         r.ret.difT = has(r.ret.dt) ? f104R(r.ret.dt - r.ret.tot) : null;
@@ -20066,7 +20066,7 @@ ${cont.innerHTML}
         [r.AB, r.AC, r.AD, r.AE, r.A1, r.A0].forEach(x => { if (x !== null && Math.abs(x) > TOL) nDifs++; });
         const dc = (k, v, d) => '<td class="n d' + (d !== null && Math.abs(d) > TOL ? ' dif' : '') + '">' + inp(r.m, k, v) + '</td>';
         cuerpo += '<tr><td class="mes">' + F104_MESES[r.m - 1] + '</td>'
-          + '<td class="n fx">' + n(r.b1) + '</td><td class="n">' + n(r.bb) + '</td><td class="n fx">' + n(r.b0) + '</td><td class="n">' + n(r.E) + '</td>'
+          + '<td class="n fx">' + n(r.b1) + '</td><td class="n fx">' + n(r.bb) + '</td><td class="n fx">' + n(r.b0) + '</td><td class="n">' + n(r.E) + '</td>'
           + '<td class="n tf"><input type="text" value="' + pc(r.G).replace('%', '') + '" onchange="f104Tarifa1(' + r.m + ',this.value)" title="Tarifa de IVA vigente del mes (%)" style="width:48px">%</td>'
           + '<td class="n">' + n(r.H) + '</td><td class="n">' + n(r.compras) + '</td>' + '<td class="n fx">' + (r.fh ? (Math.round(r.fh * 10000) / 10000).toFixed(4).replace('.', ',') : '<span style="color:#c4c4bd">0,0000</span>') + '</td><td class="n fx">' + n(r.fi) + '</td><td class="n fx">' + n(r.fj) + '</td>' + (r.m === 1 ? '<td class="n d"><input type="text" value="' + e(f104Fm(r.ini)) + '" onchange="f104GuardarK0(this.value)" onfocus="this.select()" title="Saldo del crédito tributario del mes anterior (diciembre del año anterior): se digita solo en enero"></td>' : '<td class="n fx">' + n(r.ini) + '</td>') + '<td class="n">' + n(r.apl) + '</td><td class="n fx">' + n(r.fin) + '</td><td class="n fx">' + n(r.fn) + '</td>'
           + dc('419', r.Y, r.AB) + '<td class="n d' + (r.A1 !== null && Math.abs(r.A1) > TOL ? ' dif' : '') + '">' + n(r.D1) + '</td><td class="n d' + (r.A0 !== null && Math.abs(r.A0) > TOL ? ' dif' : '') + '">' + n(r.D0) + '</td>' + dc('429', r.GG, r.AE) + dc('601', r.AA, r.AD) + dc('615', r.Z, r.AC)
@@ -20371,7 +20371,7 @@ ${cont.innerHTML}
       const bi = MV_BLQ.find(x => x.k === 'ing'), bc = MV_BLQ.find(x => x.k === 'ivac'), br = MV_BLQ.find(x => x.k === 'ret');
       if ([].concat(mvSel(bi), mvSel(bc), mvSel(br)).some(cu => !(cu in S.cache))) return null;
       const vi = mvValores('ing'), vc = mvValores('ivac'), vr = mvValores('ret');
-      return { grav: vi.fac.map((x, i) => mvR(x + vi.aj[i])), comp: vc.mov, ret: vr.mov };
+      return { grav: vi.fac.map((x, i) => mvR(x + vi.aj[i])), cd: vi.fac0.map((x, i) => mvR(x + vi.aj0[i])), sd: vi.fac0s.map((x, i) => mvR(x + vi.aj0s[i])), comp: vc.mov, ret: vr.mov };
     }
     function mvPintar(mantener) {
       const c = $im('nm-panel'), e = escapeHtml;
