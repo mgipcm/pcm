@@ -19789,9 +19789,9 @@ ${cont.innerHTML}
         // Cálculo del formulario: (h) factor, (i) crédito en compras, (j) impuesto causado o saldo de crédito, (n) impuesto a pagar y (m) saldo para el mes siguiente
         const den = f104R(b1 + bb + b0 + E), fh = den ? (b1 + bb + E) / den : 0, fi = f104R(compras * fh), fj = f104R(H - fi), neto = f104R(fj - ini - apl);
         const fn = Math.max(neto, 0), fin = Math.max(f104R(-neto), 0), caus = Math.max(fj, 0);
-        const dY = dec[419], dZ = dec[615], dA = dec[601], dG = dec[429], suma = ks => ks.some(k => has(dec[k])) ? f104R(ks.reduce((t, k) => t + (Number(dec[k]) || 0), 0)) : undefined, d1 = suma(['411', '412', '435']), d0 = suma(['413', '414', '415', '416']);
-        const r = { m, B, E, G, H, b1, b0, bb, fh, fi, fj, fn, ini, compras, apl, fin, caus, Y: dY, Z: dZ, AA: dA, GG: dG, D1: d1, D0: d0,
-          AB: has(dY) ? f104R(dY - B) : null, AC: has(dZ) ? f104R(dZ - fin) : null, AD: has(dA) ? f104R(dA - caus) : null, AE: has(dG) ? f104R(dG - H) : null, A1: has(d1) ? f104R(d1 - b1) : null, A0: has(d0) ? f104R(d0 - bb - b0) : null };
+        const dY = dec[419], dZ = dec[615], dZ7 = dec[617], dA = dec[601], dG = dec[429], suma = ks => ks.some(k => has(dec[k])) ? f104R(ks.reduce((t, k) => t + (Number(dec[k]) || 0), 0)) : undefined, d1 = suma(['411', '412', '435']), d0 = suma(['413', '414', '415', '416']);
+        const r = { m, B, E, G, H, b1, b0, bb, fh, fi, fj, fn, ini, compras, apl, fin, caus, Y: dY, Z: dZ, Z7: dZ7, AA: dA, GG: dG, D1: d1, D0: d0,
+          AB: has(dY) ? f104R(dY - B) : null, AC: (has(dZ) || has(dZ7)) ? f104R((Number(dZ) || 0) + (Number(dZ7) || 0) - fin) : null, AD: has(dA) ? f104R(dA - caus) : null, AE: has(dG) ? f104R(dG - H) : null, A1: has(d1) ? f104R(d1 - b1) : null, A0: has(d0) ? f104R(d0 - bb - b0) : null };
         const rl = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'].map(k => g(k)), rd = ['721', '723', '725', '727', '729', '731'].map(k => dec[k]);
         r.ret = { l: rl, tot: f104R(rl.reduce((t, x) => t + x, 0) + g('rt')), d: rd, dt: dec[799], dif: rl.map((x, i) => has(rd[i]) ? f104R(rd[i] - x) : null) };
         r.ret.difT = has(r.ret.dt) ? f104R(r.ret.dt - r.ret.tot) : null;
@@ -20061,24 +20061,24 @@ ${cont.innerHTML}
       const sumN = (arr, k) => arr.some(r => r[k] !== null && r[k] !== undefined) ? f104R(arr.reduce((t, r) => t + (Number(r[k]) || 0), 0)) : null;
       const SV = '<td class="n"><span style="color:#d4d4cd">—</span></td>'; // columnas nuevas: se configuran luego desde Movimientos mensuales
       // Qué se compara en cada diferencia: d = celdas declaradas, l = celdas de libros (números de columna dentro de la fila)
-      const CMP = ['d:15|l:1-4', 'd:16|l:1', 'd:17|l:2-3', 'd:18|l:6', 'd:19|l:10', 'd:20|l:13'];
+      const CMP = ['d:15|l:1-4', 'd:16|l:1', 'd:17|l:2-3', 'd:18|l:6', 'd:19|l:10', 'd:20-21|l:13'];
       let cuerpo = '';
       FILAS.forEach(r => {
-        if ([r.Y, r.Z, r.AA, r.GG].some(x => x !== undefined && x !== null)) nDecl++;
+        if ([r.Y, r.Z, r.Z7, r.AA, r.GG].some(x => x !== undefined && x !== null)) nDecl++;
         [r.AB, r.AC, r.AD, r.AE, r.A1, r.A0].forEach(x => { if (x !== null && Math.abs(x) > TOL) nDifs++; });
         const dc = (k, v, d) => '<td class="n d' + (d !== null && Math.abs(d) > TOL ? ' dif' : '') + '">' + inp(r.m, k, v) + '</td>';
         cuerpo += '<tr><td class="mes">' + F104_MESES[r.m - 1] + '</td>'
           + '<td class="n fx">' + n(r.b1) + '</td><td class="n fx">' + n(r.bb) + '</td><td class="n fx">' + n(r.b0) + '</td><td class="n">' + n(r.E) + '</td>'
           + '<td class="n tf"><input type="text" value="' + pc(r.G).replace('%', '') + '" onchange="f104Tarifa1(' + r.m + ',this.value)" title="Tarifa de IVA vigente del mes (%)" style="width:48px">%</td>'
           + '<td class="n">' + n(r.H) + '</td><td class="n">' + n(r.compras) + '</td>' + '<td class="n fx">' + (r.fh ? (Math.round(r.fh * 10000) / 10000).toFixed(4).replace('.', ',') : '<span style="color:#c4c4bd">0,0000</span>') + '</td><td class="n fx">' + n(r.fi) + '</td><td class="n fx">' + n(r.fj) + '</td>' + (r.m === 1 ? '<td class="n d"><input type="text" value="' + e(f104Fm(r.ini)) + '" onchange="f104GuardarK0(this.value)" onfocus="this.select()" title="Saldo del crédito tributario del mes anterior (diciembre del año anterior): se digita solo en enero"></td>' : '<td class="n fx">' + n(r.ini) + '</td>') + '<td class="n">' + n(r.apl) + '</td><td class="n fx">' + n(r.fin) + '</td><td class="n fx">' + n(r.fn) + '</td>'
-          + dc('419', r.Y, r.AB) + '<td class="n d' + (r.A1 !== null && Math.abs(r.A1) > TOL ? ' dif' : '') + '">' + n(r.D1) + '</td><td class="n d' + (r.A0 !== null && Math.abs(r.A0) > TOL ? ' dif' : '') + '">' + n(r.D0) + '</td>' + dc('429', r.GG, r.AE) + dc('601', r.AA, r.AD) + dc('615', r.Z, r.AC)
+          + dc('419', r.Y, r.AB) + '<td class="n d' + (r.A1 !== null && Math.abs(r.A1) > TOL ? ' dif' : '') + '">' + n(r.D1) + '</td><td class="n d' + (r.A0 !== null && Math.abs(r.A0) > TOL ? ' dif' : '') + '">' + n(r.D0) + '</td>' + dc('429', r.GG, r.AE) + dc('601', r.AA, r.AD) + dc('615', r.Z, r.AC) + dc('617', r.Z7, r.AC)
           + [r.AB, r.A1, r.A0, r.AE, r.AD, r.AC].map((x, i) => '<td class="n" data-cmp="' + CMP[i] + '">' + dif(x) + '</td>').join('') + '</tr>';
       });
       const tot = '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + n(sum(FILAS, 'b1')) + '</td><td class="n">' + n(sum(FILAS, 'bb')) + '</td><td class="n">' + n(sum(FILAS, 'b0')) + '</td><td class="n">' + n(sum(FILAS, 'E')) + '</td><td></td>'
         + ['H', 'compras'].map(k => '<td class="n">' + n(sum(FILAS, k)) + '</td>').join('') + '<td></td><td class="n">' + n(sum(FILAS, 'fi')) + '</td><td class="n">' + n(sum(FILAS, 'fj')) + '</td><td></td><td class="n">' + n(sum(FILAS, 'apl')) + '</td><td></td><td class="n">' + n(sum(FILAS, 'fn')) + '</td>'
-        + ['Y', 'D1', 'D0', 'GG', 'AA'].map(k => '<td class="n">' + n(sumN(FILAS, k)) + '</td>').join('') + '<td></td>' + ['AB', 'A1', 'A0', 'AE', 'AD', 'AC'].map((k, i) => '<td class="n" data-cmp="' + CMP[i] + '">' + dif(sumN(FILAS, k)) + '</td>').join('') + '</tr>';
-      const H1 = '<tr><th rowspan="2" class="mes">Mes</th><th colspan="14" class="g">Cuadre según los libros contables (mayor contable)</th><th colspan="6" class="g">Según las declaraciones de IVA</th><th colspan="6" class="g">Diferencias (declarado − libros)</th></tr>'
-        + '<tr>' + ['(a) Ventas netas gravadas con tarifa 15%', '(b) Ventas netas con tarifa 0% con derecho a crédito tributario', '(c) Ventas netas con tarifa 0% sin derecho a crédito tributario', '(d) Exportaciones de bienes y/o servicios', '(e) Tarifa de IVA', '(f) IVA generado en ventas', '(g) IVA en compras', '(h) Factor de proporcionalidad', '(i) Crédito tributario en compras', '(j) Saldo de crédito tributario / Impuesto causado', '(k) Saldo del crédito tributario del mes anterior', '(l) Retenciones en la fuente de IVA recibidas', '(m) Saldo de crédito tributario para el mes siguiente', '(n) Impuesto a pagar', 'Total ventas netas (419)', 'Ventas tarifa ≠ 0% (411+412+435)', 'Ventas tarifa 0% (413 a 416)', 'IVA generado (429)', 'Impuesto causado (601)', 'Crédito tributario por compras, próximo mes (615)', 'En total ventas', 'En ventas ≠ 0%', 'En ventas 0%', 'En IVA generado', 'En impuesto causado', 'En crédito tributario'].map(t => '<th>' + e(t) + '</th>').join('') + '</tr>';
+        + ['Y', 'D1', 'D0', 'GG', 'AA'].map(k => '<td class="n">' + n(sumN(FILAS, k)) + '</td>').join('') + '<td></td><td></td>' + ['AB', 'A1', 'A0', 'AE', 'AD', 'AC'].map((k, i) => '<td class="n" data-cmp="' + CMP[i] + '">' + dif(sumN(FILAS, k)) + '</td>').join('') + '</tr>';
+      const H1 = '<tr><th rowspan="2" class="mes">Mes</th><th colspan="14" class="g">Cuadre según los libros contables (mayor contable)</th><th colspan="7" class="g">Según las declaraciones de IVA</th><th colspan="6" class="g">Diferencias (declarado − libros)</th></tr>'
+        + '<tr>' + ['(a) Ventas netas gravadas con tarifa 15%', '(b) Ventas netas con tarifa 0% con derecho a crédito tributario', '(c) Ventas netas con tarifa 0% sin derecho a crédito tributario', '(d) Exportaciones de bienes y/o servicios', '(e) Tarifa de IVA', '(f) IVA generado en ventas', '(g) IVA en compras', '(h) Factor de proporcionalidad', '(i) Crédito tributario en compras', '(j) Saldo de crédito tributario / Impuesto causado', '(k) Saldo del crédito tributario del mes anterior', '(l) Retenciones en la fuente de IVA recibidas', '(m) Saldo de crédito tributario para el mes siguiente', '(n) Impuesto a pagar', 'Total ventas netas (419)', 'Ventas tarifa ≠ 0% (411+412+435)', 'Ventas tarifa 0% (413 a 416)', 'IVA generado (429)', 'Impuesto causado (601)', 'Crédito tributario por compras, próximo mes (615)', 'Crédito tributario por retenciones, próximo mes (617)', 'En total ventas', 'En ventas ≠ 0%', 'En ventas 0%', 'En IVA generado', 'En impuesto causado', 'En crédito tributario (615 + 617)'].map(t => '<th>' + e(t) + '</th>').join('') + '</tr>';
       // Conciliación de retenciones de IVA
       const RL = ['10%', '20%', '30%', '50%', '70%', '100%'], RC = ['721', '723', '725', '727', '729', '731'];
       let cuerpoR = '', nDifR = 0;
@@ -20115,7 +20115,7 @@ ${cont.innerHTML}
         + aviso + (F.avisoForm ? '<div class="f104-av">' + e(F.avisoForm) + '</div>' : '')
         + '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 14px"><span style="font-size:12px">' + estado + '</span></div>'
         + '<div class="f104-h">Cuadre del IVA: libros contra declaraciones</div>'
-        + '<div class="overflow-x-auto" style="overflow-x:auto;padding:0 10px 10px"><table class="f104" style="min-width:2300px"><thead>' + H1 + '</thead><tbody>' + cuerpo + tot + '</tbody></table></div>'
+        + '<div class="overflow-x-auto" style="overflow-x:auto;padding:0 10px 10px"><table class="f104" style="min-width:2400px"><thead>' + H1 + '</thead><tbody>' + cuerpo + tot + '</tbody></table></div>'
         + f104Detalle(FILAS)
         + '<div class="f104-h">Conciliación de retenciones en la fuente del IVA declaradas contra libros</div>'
         + '<div class="overflow-x-auto" style="overflow-x:auto;padding:0 10px 12px"><table class="f104" style="min-width:1700px"><thead>' + HR + '</thead><tbody>' + cuerpoR + totR + '</tbody></table></div>'
