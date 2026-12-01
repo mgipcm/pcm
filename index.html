@@ -1307,7 +1307,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         </div>
       </div>
       <div id="pc-resumen" class="flex flex-wrap gap-2"></div>
-      <details id="pc-uso" class="border border-slate-200 rounded-xl bg-white" ontoggle="if(this.open) pcUsoPintar()">
+      <details id="pc-uso" class="hidden border border-slate-200 rounded-xl bg-white" ontoggle="if(this.open) pcUsoPintar()">
         <summary class="px-4 py-2 text-xs font-bold text-slate-700 cursor-pointer">Uso de Claude (cuántos análisis se piden, cuánto tardan y cuánta documentación se sube)</summary>
         <div class="px-4 pb-4 space-y-2">
           <p class="text-[11px] text-slate-500">Sirve para calcular cuánto cuesta ofrecer el análisis con Claude. La aplicación mide pedidos, tiempo y documentación; el gasto real en dinero se ve en la cuenta de Claude.</p>
@@ -5239,7 +5239,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
     }
     function pintarPedidosClaude() {
       pintarMisPedidos();
-      try { const d = document.getElementById('pc-uso'); if (d && d.open) pcUsoPintar(); } catch (e) { }
+      try { const d = document.getElementById('pc-uso'); if (d) { d.classList.toggle('hidden', cargoUsuarioNorm() !== 'socio'); if (d.open && cargoUsuarioNorm() === 'socio') pcUsoPintar(); } } catch (e) { }
       const f = valorAnalisis('pc-f-estado'), fcli = valorAnalisis('pc-f-cliente'), n = e => pedidosClaude.filter(p => p.estado === e).length + revInformeAprob.filter(p => p.estado === e).length;
       document.getElementById('pc-resumen').innerHTML = '<span class="pill-origen mod">Por autorizar: ' + n('solicitado') + '</span><span class="pill-origen">Autorizados, esperan a Claude: ' + n('autorizado') + '</span><span class="pill-origen rev">Procesados por Claude: ' + n('hecho') + '</span>' + (puedeAutorizarPedidos() && n('solicitado') > 1 ? ' <button type="button" onclick="autorizarTodosPendientes()" class="px-3 py-1 text-[11px] rounded-lg bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold">Autorizar todos los pendientes (' + n('solicitado') + ')</button>' : '');
       const lista = pedidosClaude.filter(p => (!f || p.estado === f) && (!fcli || fcli === '__todos__' || p.cliente_id === fcli)), tb = document.getElementById('pc-filas');
