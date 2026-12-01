@@ -20618,7 +20618,11 @@ ${cont.innerHTML}
       const rp = await supabaseClient.rpc('ats_facturas_app', { p_cliente: nmE.cliente, p_anio: anio, p_visita: nmE.visita, p_tipo: cfg.tipo });
       if (rp.error) throw rp.error;
       const rep = rp.data || [];
-      if (!rep.length) throw new Error('Todavía no hay reportes de ' + (clave === 'ventas' ? 'ventas' : 'compras') + ' guardados. Súbalos primero en la pestaña «Ventas y compras (reportes)».');
+      if (!rep.length) {
+        let otros = '';
+        try { const o = await supabaseClient.from('ats_comprobantes').select('anio,visita').eq('cliente_id', nmE.cliente).limit(5000); const set = {}; ((o && o.data) || []).forEach(x => { set[x.anio + ' · ' + x.visita] = 1; }); const ks = Object.keys(set).sort(); if (ks.length) otros = ' Para este cliente sí hay reportes en: ' + ks.join('; ') + '. Cambie el año o la visita arriba.'; } catch (x) { }
+        throw new Error('No hay reportes de ' + (clave === 'ventas' ? 'ventas' : 'compras') + ' guardados para ' + nmE.cliente + ' · ' + nmE.anio + ' · ' + nmE.visita + '.' + (otros || ' Súbalos primero en la pestaña «Ventas y compras (reportes)», con este mismo cliente, año y visita.'));
+      }
       const REs = mvRe(b), LIs = mvLi(b);
       const efe = (cu, m, fk) => (REs.find(r => r.c === cu && r.m === m && r.f === fk) || REs.find(r => r.c === cu && r.m === 0 && r.f === fk) || {}).t || mvDefRe(b, cu, fk);
       const GR = clave === 'ventas' ? { fac: 'g', aj: 'g', fac0: 'z', aj0: 'z', fac0s: 'z', aj0s: 'z' } : { mov: 'g' };
