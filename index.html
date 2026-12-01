@@ -20017,6 +20017,13 @@ ${cont.innerHTML}
       const t = document.getElementById('f104m-' + clave), m = document.getElementById('f104o-' + clave);
       f104GuardarMapeo(clave, t ? t.value : '', m ? m.value : '');
     }
+    async function f104GuardarBq(k, txt) {
+      const F = nmE.f104; if (!F) return;
+      const cuentas = [...new Set(String(txt || '').split(/[,;\s]+/).map(x => x.replace(/\D/g, '')).filter(x => x.length === 3))];
+      const r = await supabaseClient.from('f104_mapeo').upsert({ cliente_id: nmE.cliente, clave: 'bq:' + k, cuentas, modo: null, updated_at: new Date().toISOString() }, { onConflict: 'cliente_id,clave' });
+      if (r.error) { alert('No se pudo guardar: ' + r.error.message); return; }
+      F.mapeo['bq:' + k] = { cuentas, modo: '' }; f104Pintar(true);
+    }
     async function f104Tarifa1(m, txt) {
       const F = nmE.f104; if (!F) return;
       let v = f104Num(txt); if (v !== null && v > 1) v = v / 100;
@@ -20094,31 +20101,59 @@ ${cont.innerHTML}
       const SV = '<td class="n"><span style="color:#d4d4cd">—</span></td>'; // columnas nuevas: se configuran luego desde Movimientos mensuales
       // Qué se compara en cada diferencia: d = celdas declaradas, l = celdas de libros (números de columna dentro de la fila)
       const lkMv = (txt, blk, fila, m) => mvListo ? '<a href="#" onclick="mvIr(\'' + blk + '\',\'' + fila + '\',' + m + ');return false" title="Clic para ir a Movimientos mensuales y ver de dónde sale este valor" style="color:inherit;text-decoration:none;border-bottom:1px dotted #8a8a82">' + txt + '</a>' : txt;
-      const CMP = ['d:15|l:1-4', 'd:16|l:1', 'd:17|l:2-3', 'd:18|l:6', 'd:19|l:10', 'd:20-21|l:13'];
-      let cuerpo = '';
-      FILAS.forEach(r => {
-        if ([r.Y, r.Z, r.Z7, r.AA, r.GG].some(x => x !== undefined && x !== null)) nDecl++;
-        [r.AB, r.AC, r.AD, r.AE, r.A1, r.A0].forEach(x => { if (x !== null && Math.abs(x) > TOL) nDifs++; });
-        const dc = (k, v, d) => '<td class="n d' + (d !== null && Math.abs(d) > TOL ? ' dif' : '') + '">' + inp(r.m, k, v) + '</td>';
-        cuerpo += '<tr><td class="mes">' + F104_MESES[r.m - 1] + '</td>'
-          + '<td class="n fx">' + lkMv(n(r.b1), 's', 'aj', r.m) + '</td><td class="n fx">' + lkMv(n(r.bb), 's', 'aj0', r.m) + '</td><td class="n fx">' + lkMv(n(r.b0), 's', 'aj0s', r.m) + '</td><td class="n">' + n(r.E) + '</td>'
-          + '<td class="n tf"><input type="text" value="' + pc(r.G).replace('%', '') + '" onchange="f104Tarifa1(' + r.m + ',this.value)" title="Tarifa de IVA vigente del mes (%)" style="width:48px">%</td>'
-          + '<td class="n">' + n(r.H) + '</td><td class="n">' + lkMv(n(r.compras), 'ivac', 'mov', r.m) + '</td>' + '<td class="n fx">' + (r.fh ? (Math.round(r.fh * 10000) / 10000).toFixed(4).replace('.', ',') : '<span style="color:#c4c4bd">0,0000</span>') + '</td><td class="n fx">' + n(r.fi) + '</td><td class="n fx">' + n(r.fj) + '</td>' + (r.m === 1 ? '<td class="n d"><input type="text" value="' + e(f104Fm(r.ini)) + '" onchange="f104GuardarK0(this.value)" onfocus="this.select()" title="Saldo del crédito tributario del mes anterior (diciembre del año anterior): se digita solo en enero"></td>' : '<td class="n fx">' + n(r.ini) + '</td>') + '<td class="n">' + lkMv(n(r.apl), 'ret', 'mov', r.m) + '</td><td class="n fx">' + n(r.fin) + '</td><td class="n fx">' + n(r.fn) + '</td>'
-          + dc('419', r.Y, r.AB) + '<td class="n d' + (r.A1 !== null && Math.abs(r.A1) > TOL ? ' dif' : '') + '">' + n(r.D1) + '</td><td class="n d' + (r.A0 !== null && Math.abs(r.A0) > TOL ? ' dif' : '') + '">' + n(r.D0) + '</td>' + dc('429', r.GG, r.AE) + dc('601', r.AA, r.AD) + dc('615', r.Z, r.AC) + dc('617', r.Z7, r.AC)
-          + [r.AB, r.A1, r.A0, r.AE, r.AD, r.AC].map((x, i) => '<td class="n" data-cmp="' + CMP[i] + '">' + dif(x) + '</td>').join('') + '</tr>';
-      });
-      const tot = '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + n(sum(FILAS, 'b1')) + '</td><td class="n">' + n(sum(FILAS, 'bb')) + '</td><td class="n">' + n(sum(FILAS, 'b0')) + '</td><td class="n">' + n(sum(FILAS, 'E')) + '</td><td></td>'
-        + ['H', 'compras'].map(k => '<td class="n">' + n(sum(FILAS, k)) + '</td>').join('') + '<td></td><td class="n">' + n(sum(FILAS, 'fi')) + '</td><td class="n">' + n(sum(FILAS, 'fj')) + '</td><td></td><td class="n">' + n(sum(FILAS, 'apl')) + '</td><td></td><td class="n">' + n(sum(FILAS, 'fn')) + '</td>'
-        + ['Y', 'D1', 'D0', 'GG', 'AA'].map(k => '<td class="n">' + n(sumN(FILAS, k)) + '</td>').join('') + '<td></td><td></td>' + ['AB', 'A1', 'A0', 'AE', 'AD', 'AC'].map((k, i) => '<td class="n" data-cmp="' + CMP[i] + '">' + dif(sumN(FILAS, k)) + '</td>').join('') + '</tr>';
-      const H1 = '<tr><th rowspan="2" class="mes">Mes</th><th colspan="14" class="g">Cuadre según los libros contables (mayor contable)</th><th colspan="7" class="g">Según las declaraciones de IVA</th><th colspan="6" class="g">Diferencias (declarado − libros)</th></tr>'
-        + '<tr>' + ['(a) Ventas netas gravadas con tarifa 15%', '(b) Ventas netas con tarifa 0% con derecho a crédito tributario', '(c) Ventas netas con tarifa 0% sin derecho a crédito tributario', '(d) Exportaciones de bienes y/o servicios', '(e) Tarifa de IVA', '(f) IVA generado en ventas', '(g) IVA en compras', '(h) Factor de proporcionalidad', '(i) Crédito tributario en compras', '(j) Saldo de crédito tributario / Impuesto causado', '(k) Saldo del crédito tributario del mes anterior', '(l) Retenciones en la fuente de IVA recibidas', '(m) Saldo de crédito tributario para el mes siguiente', '(n) Impuesto a pagar', 'Total ventas netas (419)', 'Ventas tarifa 15% (411+412+435)', 'Ventas tarifa 0% (413 a 416)', 'IVA generado (429)', 'Impuesto causado (601)', 'Crédito tributario por compras, próximo mes (615)', 'Crédito tributario por retenciones, próximo mes (617)', 'En total ventas', 'En ventas 15%', 'En ventas 0%', 'En IVA generado', 'En impuesto causado', 'En crédito tributario (615 + 617)'].map(t => '<th>' + e(t) + '</th>').join('') + '</tr>';
+      // ===== Nuevo cuadre: primero lo declarado en el 104; luego un cuadro por concepto (104, mayor contable, anexo del cliente y diferencias) =====
+      const llaveAts = llaveMv; if (!nmE.ats || nmE.ats.key !== llaveAts) atsCargar();
+      const ATSR = (nmE.ats && nmE.ats.key === llaveAts && nmE.ats.cargado) ? nmE.ats.res : null;
+      const atsX = (m, t, k) => { if (!ATSR) return null; const x = ATSR.find(r => r.mes === m && r.tipo === t); return x ? f104R(Number(x[k]) || 0) : null; };
+      const atsMes = (m, t) => !!(ATSR && ATSR.find(r => r.mes === m && r.tipo === t));
+      const MV0 = mvListo ? f104DeMov() : null;
+      const my = fn => MV0 ? fn(MV0) : null;
+      const BQ = [
+        { k: 'v15', t: 'Base de ventas con tarifa 15%', c: ['411', '412', '435'], my: m => my(M0 => M0.grav[m - 1]), ir: ['s', 'aj'], an: m => atsX(m, 'V', 'base_grav'), btn: 'ventas' },
+        { k: 'v0c', t: 'Base de ventas con tarifa 0% con derecho a crédito tributario', c: ['415', '416'], my: m => my(M0 => M0.cd[m - 1]), ir: ['s', 'aj0'], an: m => atsX(m, 'V', 'base_0'), nota: 'El reporte del cliente no separa el 0% con y sin derecho a crédito tributario: todo el 0% del reporte se muestra en este cuadro. Para comparar sin esa división vea el cuadro «0% (suma)».' },
+        { k: 'v0s', t: 'Base de ventas con tarifa 0% sin derecho a crédito tributario', c: ['413', '414'], my: m => my(M0 => M0.sd[m - 1]), ir: ['s', 'aj0s'], an: m => atsMes(m, 'V') ? 0 : null },
+        { k: 'v0t', t: 'Base de ventas con tarifa 0% (suma de con y sin derecho)', c: ['413', '414', '415', '416'], my: m => my(M0 => f104R(M0.cd[m - 1] + M0.sd[m - 1])), ir: ['s', 'aj0'], an: m => atsX(m, 'V', 'base_0') },
+        { k: 'cmp', t: 'Compras con derecho a crédito tributario (base)', c: [], my: () => null, an: m => atsX(m, 'C', 'base_grav') },
+        { k: 'ivv', t: 'IVA generado en ventas', c: ['429'], my: m => my(M0 => M0.ivv ? M0.ivv[m - 1] : null), ir: ['ivav', 'mov'], an: m => atsX(m, 'V', 'iva') },
+        { k: 'ivc', t: 'IVA en compras', c: [], my: m => my(M0 => M0.comp[m - 1]), ir: ['ivac', 'mov'], an: m => atsX(m, 'C', 'iva'), btn: 'compras' },
+        { k: 'ret', t: 'Retenciones de IVA recibidas', c: ['609'], my: m => my(M0 => M0.ret[m - 1]), ir: ['ret', 'mov'], an: m => atsX(m, 'V', 'ret_iva') }
+      ];
+      const d2 = (x, y) => (x === null || x === undefined || y === null || y === undefined) ? null : f104R(x - y);
+      const CNOM = { '419': 'Total ventas netas', '429': 'IVA generado en ventas', '483': 'Saldo del crédito del mes anterior', '601': 'Impuesto causado', '609': 'Retenciones de IVA recibidas en el mes', '615': 'Crédito tributario por compras, mes siguiente', '617': 'Crédito tributario por retenciones, mes siguiente', '721': 'IVA retenido 10%', '723': 'IVA retenido 20%', '725': 'IVA retenido 30%', '727': 'IVA retenido 50%', '729': 'IVA retenido 70%', '731': 'IVA retenido 100%', '799': 'Total IVA retenido' };
+      for (let m = 1; m <= 12; m++) if (Object.keys(F.dec[m] || {}).some(k => F.dec[m][k] !== null && F.dec[m][k] !== undefined)) nDecl++;
+      // 1) Lo declarado en el formulario 104 (todos los casilleros, tal como se declararon)
+      const todas = [...new Set(F104_CASILLAS.concat([].concat(...Object.keys(F.dec).map(m => Object.keys(F.dec[m] || {})))))].sort((p, q) => Number(p) - Number(q));
+      const cDec = todas.filter(k => k !== '799' && !['721', '723', '725', '727', '729', '731'].includes(k)).concat(['721', '723', '725', '727', '729', '731', '799'].filter(k => todas.includes(k)));
+      const declFilas = FILAS.map(r => '<tr><td class="mes">' + F104_MESES[r.m - 1] + '</td>' + cDec.map(k => '<td class="n d">' + inp(r.m, k, (F.dec[r.m] || {})[k]) + '</td>').join('') + '</tr>').join('');
+      const declTot = '<tr class="tot"><td class="mes">TOTAL</td>' + cDec.map(k => { const v = FILAS.some(r => (F.dec[r.m] || {})[k] !== undefined && (F.dec[r.m] || {})[k] !== null) ? f104R(FILAS.reduce((t, r) => t + (Number((F.dec[r.m] || {})[k]) || 0), 0)) : null; return '<td class="n">' + n(v) + '</td>'; }).join('') + '</tr>';
+      const declH = '<tr><th class="mes">Mes</th>' + cDec.map(k => '<th title="' + e(CNOM[k] || 'Casillero ' + k) + '">' + k + (CNOM[k] ? '<div style="font-weight:400;font-size:9.5px;color:#6b6b63;white-space:normal;min-width:78px">' + e(CNOM[k]) + '</div>' : '') + '</th>').join('') + '</tr>';
+      const declHtml = '<div class="f104-h">Formulario 104: lo declarado, mes por mes</div><div style="padding:0 14px 6px;font-size:11px;color:#6b6b63">Digite o pegue aquí lo que dice cada casillero del formulario. Es la única fuente de «lo declarado»: los cuadros de abajo lo toman de esta tabla y cada mes se compara solo, sin arrastre de un mes al siguiente.</div>'
+        + '<div class="overflow-x-auto" style="overflow-x:auto;padding:0 10px 10px"><table class="f104" style="min-width:' + (140 + cDec.length * 96) + 'px"><thead>' + declH + '</thead><tbody>' + declFilas + declTot + '</tbody></table></div>';
+      // 2) Un cuadro por concepto
+      const bqHtml = BQ.map(b => {
+        const cfg = (F.mapeo['bq:' + b.k] && F.mapeo['bq:' + b.k].cuentas && F.mapeo['bq:' + b.k].cuentas.length) ? F.mapeo['bq:' + b.k].cuentas : b.c;
+        const f4 = m => { const d = F.dec[m] || {}; return cfg.some(k => d[k] !== undefined && d[k] !== null) ? f104R(cfg.reduce((t, k) => t + (Number(d[k]) || 0), 0)) : null; };
+        const filas = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(m => {
+          const f = f4(m), my0 = b.my(m), an = b.an(m);
+          const dm = d2(f, my0), da = d2(f, an), ma = d2(my0, an);
+          [dm, da].forEach(x => { if (x !== null && Math.abs(x) > TOL) nDifs++; });
+          const myTxt = my0 === null ? n(null) : (b.ir ? lkMv(n(my0), b.ir[0], b.ir[1], m) : n(my0));
+          return '<tr><td class="mes">' + F104_MESES[m - 1] + '</td><td class="n">' + n(f) + '</td><td class="n fx">' + myTxt + '</td><td class="n fx">' + n(an) + '</td><td class="n">' + dif(dm) + '</td><td class="n">' + dif(da) + '</td><td class="n">' + dif(ma) + '</td></tr>';
+        }).join('');
+        const sm = fn => { let any = false, t = 0; for (let m = 1; m <= 12; m++) { const v = fn(m); if (v !== null && v !== undefined) { any = true; t += v; } } return any ? f104R(t) : null; };
+        const tF = sm(f4), tM = sm(b.my), tA = sm(b.an);
+        const tot = '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + n(tF) + '</td><td class="n">' + n(tM) + '</td><td class="n">' + n(tA) + '</td><td class="n">' + dif(d2(tF, tM)) + '</td><td class="n">' + dif(d2(tF, tA)) + '</td><td class="n">' + dif(d2(tM, tA)) + '</td></tr>';
+        const btn = b.btn ? '<button type="button" class="f104-btn" onclick="atsCruceAbrir(\'' + b.btn + '\')" title="Cruza el reporte del cliente con el mayor, factura por factura">' + (b.btn === 'ventas' ? 'Explicar diferencias de ventas' : 'Explicar diferencias de IVA en compras') + '</button>' : '';
+        return '<div class="f104-h">' + e(b.t) + '</div><div style="padding:0 14px 6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:11px;color:#6b6b63"><span>Casilleros del 104 que se suman: <input type="text" value="' + e(cfg.join(', ')) + '" placeholder="ej. 510, 511" onchange="f104GuardarBq(\'' + b.k + '\',this.value)" style="width:150px;border:1px solid #dcdcd6;border-radius:6px;padding:1px 6px;font-size:12px;background:#fff"></span>' + btn + (b.nota ? '<span>' + e(b.nota) + '</span>' : '') + (!cfg.length ? '<span style="color:' + RCOL + '">Indique los casilleros del formulario 104 de este concepto.</span>' : '') + '</div>'
+          + '<div class="overflow-x-auto" style="overflow-x:auto;padding:0 10px 10px"><table class="f104" style="min-width:760px"><thead><tr><th class="mes">Mes</th><th>Formulario 104</th><th>Mayor contable</th><th>Anexo (reportes del cliente)</th><th>Dif. 104 − mayor</th><th>Dif. 104 − anexo</th><th>Dif. mayor − anexo</th></tr></thead><tbody>' + filas + tot + '</tbody></table></div>';
+      }).join('');
       // Conciliación de retenciones de IVA
       const RL = ['10%', '20%', '30%', '50%', '70%', '100%'], RC = ['721', '723', '725', '727', '729', '731'];
       let cuerpoR = '', nDifR = 0;
       FILAS.forEach(r => {
         r.ret.dif.concat([r.ret.difT]).forEach(x => { if (x !== null && Math.abs(x) > TOL) nDifR++; });
         cuerpoR += '<tr><td class="mes">' + F104_MESES[r.m - 1] + '</td>' + r.ret.l.map(x => '<td class="n">' + n(x) + '</td>').join('') + '<td class="n fx">' + n(r.ret.tot) + '</td>'
-          + RC.map((k, i) => '<td class="n d' + (r.ret.dif[i] !== null && Math.abs(r.ret.dif[i]) > TOL ? ' dif' : '') + '">' + inp(r.m, k, r.ret.d[i]) + '</td>').join('') + '<td class="n d' + (r.ret.difT !== null && Math.abs(r.ret.difT) > TOL ? ' dif' : '') + '">' + inp(r.m, '799', r.ret.dt) + '</td>'
+          + RC.map((k, i) => '<td class="n">' + n(r.ret.d[i]) + '</td>').join('') + '<td class="n">' + n(r.ret.dt) + '</td>'
           + r.ret.dif.map((x, i) => '<td class="n" data-cmp="d:' + (8 + i) + '|l:' + (1 + i) + '">' + dif(x) + '</td>').join('') + '<td class="n" data-cmp="d:14|l:7">' + dif(r.ret.difT) + '</td></tr>';
       });
       const sR = fn => f104R(FILAS.reduce((t, r) => t + (Number(fn(r)) || 0), 0)), sRN = fn => FILAS.some(r => fn(r) !== null && fn(r) !== undefined) ? sR(fn) : null;
@@ -20138,18 +20173,16 @@ ${cont.innerHTML}
           + '<input id="f104a-' + cl.k + '" list="f104-cuentas" type="text" placeholder="+ Agregar cuenta (escriba código o nombre y elija)" onchange="f104AgregarCta(\'' + cl.k + '\',this)" style="width:100%;border:1px solid #dcdcd6;border-radius:6px;padding:3px 6px;font-size:12px;background:#fff"></td>'
           + '<td><select id="f104o-' + cl.k + '" onchange="f104MapeoCambio(\'' + cl.k + '\')" style="border:1px solid #dcdcd6;border-radius:6px;padding:3px 4px;font-size:11px;background:#fff">' + MODOS.map(m => '<option value="' + m[0] + '"' + (modo === m[0] ? ' selected' : '') + '>' + m[1] + '</option>').join('') + '</select></td></tr>';
       }).join('');
-      const nMap = Object.keys(F.mapeo).filter(k => !k.startsWith('tarifa:') && F.mapeo[k].cuentas && F.mapeo[k].cuentas.length).length;
+      const nMap = Object.keys(F.mapeo).filter(k => !k.startsWith('tarifa:') && !k.startsWith('bq:') && !k.startsWith('k0:') && F.mapeo[k].cuentas && F.mapeo[k].cuentas.length).length;
       const aviso = !F.hayMayor ? '<div class="f104-av">No hay un mayor contable completo ya resumido para este cliente, año y visita. Súbalo en la pantalla «Mayor contable» y espere a que termine de leerse.</div>' : (nMap === 0 ? '<div class="f104-av">Falta indicar qué cuentas del mayor alimentan cada columna. Abra «Cuentas del mayor por columna» y use «Sugerir cuentas por nombre» o asígnelas a mano. Se guarda por cliente.</div>' : '');
       const estado = nDecl === 0 ? '<span style="color:#8a8a82">Aún no hay declaraciones cargadas (digite en las celdas «Según declaraciones» o péguelas abajo)</span>' : ((nDifs + nDifR) ? '<b style="color:' + RCOL + '">⚠ ' + nDifs + ' diferencia(s) en IVA y ' + nDifR + ' en retenciones</b>' : '<b style="color:#2f7a4d">✓ Libros y declaraciones coinciden</b>');
       const mesOpt = F104_MESES.map((nm, i) => '<option value="' + (i + 1) + '"' + ((F.mesPeg || 1) === i + 1 ? ' selected' : '') + '>' + nm + '</option>').join('');
       c.innerHTML = '<style>.f104{border-collapse:collapse;font-size:12px;color:#2b2b27;width:100%}.f104 th{background:#f4f4f1;border:1px solid #dfdfdb;padding:4px 6px;font-weight:700;font-size:10.5px;text-align:center;vertical-align:middle;line-height:1.25}.f104 th.g{background:#ecece8;font-size:11px}.f104 td{border:1px solid #ececE8;padding:2px 6px;white-space:nowrap}.f104 td.n{text-align:right}.f104 td.mes,.f104 th.mes{text-align:left;font-weight:600;position:sticky;left:0;background:#fff;z-index:1;min-width:84px}.f104 th.mes{background:#ecece8}.f104 td.fx{background:#faf9f6}.f104 tr.tot td{font-weight:700;border-top:1px solid #cfcfc8;background:#faf9f6}.f104 tr.tot td.mes{background:#faf9f6}.f104 td.d{min-width:96px;background:#fcfcfa}.f104 td.d input{width:100%;text-align:right;border:0;background:transparent;font-size:12px;padding:2px 0;outline:none}.f104 td.d input:focus{background:#fff;box-shadow:inset 0 0 0 1px #c9c9c0;border-radius:3px}.f104 td.d.dif{background:#fdf0ee}.f104 td.d.dif input{color:' + RCOL + ';font-weight:700}.f104 td.tf input{border:0;background:transparent;text-align:right;font-size:12px;padding:0;outline:none}.f104 td.tf input:focus{background:#fff;box-shadow:inset 0 0 0 1px #c9c9c0;border-radius:3px}.f104-av{margin:10px 14px;padding:8px 12px;border:1px dashed #d97706;background:#fffbeb;border-radius:8px;font-size:12px;color:#8a5a00}.f104-btn{font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:4px 10px;background:#fff}.f104-btn:hover{background:#f4f4f1}.f104-det{margin:8px 14px;border:1px solid #dfdfdb;border-radius:10px;background:#faf9f6}.f104-det>summary{cursor:pointer;padding:7px 12px;font-size:12px;font-weight:700;color:#4a4a44}.f104-h{padding:10px 14px 4px;font-size:13px;font-weight:800;color:#2b2b27}</style>'
-        + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Anexo de IVA y retenciones de IVA · libros contra declaraciones</div><div style="font-size:12px;color:#6b6b63;margin-top:2px">Cuadre sencillo armado solo con las cuentas del mayor contable (basado en el Anexo No. 4 del informe de cumplimiento tributario). Los valores «según declaraciones» son los casilleros del formulario 104. Las celdas de fondo claro son cálculos del cuadro. Pase el cursor sobre una diferencia para ver, con líneas finas, qué cifras se comparan.</div></div>'
+        + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Anexo de IVA y retenciones de IVA · libros contra declaraciones</div><div style="font-size:12px;color:#6b6b63;margin-top:2px">Primero se registra lo declarado en el formulario 104 y luego, concepto por concepto, se compara con el mayor contable y con los reportes de ventas y compras del cliente. Cada mes se compara solo: una diferencia en un mes no se arrastra a los siguientes. Pulse una cifra del mayor para ir a Movimientos mensuales y ver de dónde sale.</div></div>'
         + ((mvListo || (nmE.mv && nmE.mv.cargado && !nmE.mv.ids.length)) ? '' : '<div class="f104-av">Calculando los movimientos mensuales de los que salen las ventas gravadas y el IVA en compras (solo la primera vez). Si el cuadro de Movimientos mensuales no tiene cuentas marcadas, estas columnas quedan en cero.</div>')
         + aviso + (F.avisoForm ? '<div class="f104-av">' + e(F.avisoForm) + '</div>' : '')
         + '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 14px"><span style="font-size:12px">' + estado + '</span></div>'
-        + '<div class="f104-h">Cuadre del IVA: libros contra declaraciones</div>'
-        + '<div style="padding:0 14px 6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button type="button" class="f104-btn" onclick="atsCruceAbrir(\'ventas\')" title="Cruza el reporte de ventas del cliente con el mayor, factura por factura">Explicar diferencias de ventas</button><button type="button" class="f104-btn" onclick="atsCruceAbrir(\'compras\')" title="Cruza el reporte de compras del cliente con el IVA en compras del mayor">Explicar diferencias de IVA en compras</button><span style="font-size:11px;color:#8a8a82">Usa los reportes de la pestaña «Ventas y compras (reportes)»</span></div>'
-        + '<div class="overflow-x-auto" style="overflow-x:auto;padding:0 10px 10px"><table class="f104" style="min-width:2400px"><thead>' + H1 + '</thead><tbody>' + cuerpo + tot + '</tbody></table></div>'
+        + declHtml + bqHtml
         + f104Detalle(FILAS)
         + '<div class="f104-h">Conciliación de retenciones en la fuente del IVA declaradas contra libros</div>'
         + '<div class="overflow-x-auto" style="overflow-x:auto;padding:0 10px 12px"><table class="f104" style="min-width:1700px"><thead>' + HR + '</thead><tbody>' + cuerpoR + totR + '</tbody></table></div>'
@@ -20453,7 +20486,8 @@ ${cont.innerHTML}
       const bi = MV_BLQ.find(x => x.k === 'ing'), bc = MV_BLQ.find(x => x.k === 'ivac'), br = MV_BLQ.find(x => x.k === 'ret');
       if ([].concat(mvSel(bi), mvSel(bc), mvSel(br)).some(cu => !(cu in S.cache))) return null;
       const vi = mvValores('ing'), vc = mvValores('ivac'), vr = mvValores('ret');
-      return { grav: vi.fac.map((x, i) => mvR(x + vi.aj[i])), cd: vi.fac0.map((x, i) => mvR(x + vi.aj0[i])), sd: vi.fac0s.map((x, i) => mvR(x + vi.aj0s[i])), comp: vc.mov, ret: vr.mov };
+      const bv = MV_BLQ.find(x => x.k === 'ivav'); let ivv = null; try { if (bv && mvSel(bv).every(cu => cu in S.cache)) ivv = mvValores('ivav').mov; } catch (x) { }
+      return { grav: vi.fac.map((x, i) => mvR(x + vi.aj[i])), cd: vi.fac0.map((x, i) => mvR(x + vi.aj0[i])), sd: vi.fac0s.map((x, i) => mvR(x + vi.aj0s[i])), comp: vc.mov, ret: vr.mov, ivv };
     }
     // ===== Reportes de ventas y compras (ATS) por mes: se leen del Excel del cliente, se guardan factura por factura y se cuadran contra los libros =====
     const ATS_SIN = s => String(s === null || s === undefined ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -20534,7 +20568,7 @@ ${cont.innerHTML}
           if (ks.length) S.otros = ks.sort();
         }
       } catch (x) { S.msg = 'No se pudo leer lo guardado: ' + (x.message || x); }
-      S.cargado = true; if (nmE.tab === 'ats' && nmE.ats === S) atsPintar();
+      S.cargado = true; if (nmE.tab === 'ats' && nmE.ats === S) atsPintar(); else if (nmE.tab === 'f104' && nmE.ats === S && typeof f104Pintar === 'function') f104Pintar(true);
     }
     async function atsSubir(inp) {
       const S = nmE.ats; const files = [].slice.call(inp.files || []); inp.value = ''; if (!S || !files.length) return;
