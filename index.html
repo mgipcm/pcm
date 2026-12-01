@@ -20141,10 +20141,8 @@ ${cont.innerHTML}
         const p = g.split(':'), rg = p[1].split('-').map(Number), a = rg[0], b = rg[1] || rg[0], rs = [];
         for (let i = a; i <= b; i++) if (cells[i]) rs.push(rel(cells[i]));
         if (!rs.length) return;
-        const l = Math.min.apply(null, rs.map(x => x.l)), r = Math.max.apply(null, rs.map(x => x.r)), y = R0.t + 4 + k * 4, x0 = (R0.l + R0.r) / 2, x1 = (l + r) / 2;
+        const l = Math.min.apply(null, rs.map(x => x.l)), r = Math.max.apply(null, rs.map(x => x.r));
         mk('rect', { x: l + 0.5, y: R0.t + 0.5, width: r - l - 1, height: R0.b - R0.t - 1, fill: 'none', stroke: COL, 'stroke-width': 0.8, 'stroke-dasharray': '2 2', opacity: 0.8 });
-        mk('path', { d: 'M' + x0 + ',' + (R0.t + 0.5) + ' V' + y + ' H' + x1 + ' V' + (R0.t + 0.5), fill: 'none', stroke: COL, 'stroke-width': 0.7, opacity: 0.8 });
-        mk('circle', { cx: x1, cy: y, r: 1.6, fill: COL, opacity: 0.9 });
         const tx = mk('text', { x: l + 3, y: R0.b - 3, 'font-size': 8, fill: COL, opacity: 0.85 }); tx.textContent = p[0] === 'd' ? 'declarado' : 'libros';
       });
       wrap.appendChild(svg);
