@@ -20132,7 +20132,7 @@ ${cont.innerHTML}
       // 2) Un cuadro por concepto
       const bqHtml = BQ.map(b => {
         const cfg = (F.mapeo['bq:' + b.k] && F.mapeo['bq:' + b.k].cuentas && F.mapeo['bq:' + b.k].cuentas.length) ? F.mapeo['bq:' + b.k].cuentas : b.c;
-        const dvs = (cfg === b.c && b.div) ? b.div : 1;
+        const dvs = (b.div && cfg.length === b.c.length && cfg.every((k, i) => k === b.c[i])) ? b.div : 1;
         const f4 = m => { const d = F.dec[m] || {}; return cfg.some(k => d[k] !== undefined && d[k] !== null) ? f104R(cfg.reduce((t, k) => t + (Number(d[k]) || 0), 0) / dvs) : null; };
         const sd0 = { dm: null, da: null, ma: null }, ac = (k, x) => { if (x !== null) sd0[k] = f104R((sd0[k] || 0) + x); };
         const filas = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(m => {
