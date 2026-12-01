@@ -20061,6 +20061,7 @@ ${cont.innerHTML}
       const sumN = (arr, k) => arr.some(r => r[k] !== null && r[k] !== undefined) ? f104R(arr.reduce((t, r) => t + (Number(r[k]) || 0), 0)) : null;
       const SV = '<td class="n"><span style="color:#d4d4cd">—</span></td>'; // columnas nuevas: se configuran luego desde Movimientos mensuales
       // Qué se compara en cada diferencia: d = celdas declaradas, l = celdas de libros (números de columna dentro de la fila)
+      const lkMv = (txt, blk, fila, m) => mvListo ? '<a href="#" onclick="mvIr(\'' + blk + '\',\'' + fila + '\',' + m + ');return false" title="Clic para ir a Movimientos mensuales y ver de dónde sale este valor" style="color:inherit;text-decoration:none;border-bottom:1px dotted #8a8a82">' + txt + '</a>' : txt;
       const CMP = ['d:15|l:1-4', 'd:16|l:1', 'd:17|l:2-3', 'd:18|l:6', 'd:19|l:10', 'd:20-21|l:13'];
       let cuerpo = '';
       FILAS.forEach(r => {
@@ -20068,9 +20069,9 @@ ${cont.innerHTML}
         [r.AB, r.AC, r.AD, r.AE, r.A1, r.A0].forEach(x => { if (x !== null && Math.abs(x) > TOL) nDifs++; });
         const dc = (k, v, d) => '<td class="n d' + (d !== null && Math.abs(d) > TOL ? ' dif' : '') + '">' + inp(r.m, k, v) + '</td>';
         cuerpo += '<tr><td class="mes">' + F104_MESES[r.m - 1] + '</td>'
-          + '<td class="n fx">' + n(r.b1) + '</td><td class="n fx">' + n(r.bb) + '</td><td class="n fx">' + n(r.b0) + '</td><td class="n">' + n(r.E) + '</td>'
+          + '<td class="n fx">' + lkMv(n(r.b1), 's', 'aj', r.m) + '</td><td class="n fx">' + lkMv(n(r.bb), 's', 'aj0', r.m) + '</td><td class="n fx">' + lkMv(n(r.b0), 's', 'aj0s', r.m) + '</td><td class="n">' + n(r.E) + '</td>'
           + '<td class="n tf"><input type="text" value="' + pc(r.G).replace('%', '') + '" onchange="f104Tarifa1(' + r.m + ',this.value)" title="Tarifa de IVA vigente del mes (%)" style="width:48px">%</td>'
-          + '<td class="n">' + n(r.H) + '</td><td class="n">' + n(r.compras) + '</td>' + '<td class="n fx">' + (r.fh ? (Math.round(r.fh * 10000) / 10000).toFixed(4).replace('.', ',') : '<span style="color:#c4c4bd">0,0000</span>') + '</td><td class="n fx">' + n(r.fi) + '</td><td class="n fx">' + n(r.fj) + '</td>' + (r.m === 1 ? '<td class="n d"><input type="text" value="' + e(f104Fm(r.ini)) + '" onchange="f104GuardarK0(this.value)" onfocus="this.select()" title="Saldo del crédito tributario del mes anterior (diciembre del año anterior): se digita solo en enero"></td>' : '<td class="n fx">' + n(r.ini) + '</td>') + '<td class="n">' + n(r.apl) + '</td><td class="n fx">' + n(r.fin) + '</td><td class="n fx">' + n(r.fn) + '</td>'
+          + '<td class="n">' + n(r.H) + '</td><td class="n">' + lkMv(n(r.compras), 'ivac', 'mov', r.m) + '</td>' + '<td class="n fx">' + (r.fh ? (Math.round(r.fh * 10000) / 10000).toFixed(4).replace('.', ',') : '<span style="color:#c4c4bd">0,0000</span>') + '</td><td class="n fx">' + n(r.fi) + '</td><td class="n fx">' + n(r.fj) + '</td>' + (r.m === 1 ? '<td class="n d"><input type="text" value="' + e(f104Fm(r.ini)) + '" onchange="f104GuardarK0(this.value)" onfocus="this.select()" title="Saldo del crédito tributario del mes anterior (diciembre del año anterior): se digita solo en enero"></td>' : '<td class="n fx">' + n(r.ini) + '</td>') + '<td class="n">' + lkMv(n(r.apl), 'ret', 'mov', r.m) + '</td><td class="n fx">' + n(r.fin) + '</td><td class="n fx">' + n(r.fn) + '</td>'
           + dc('419', r.Y, r.AB) + '<td class="n d' + (r.A1 !== null && Math.abs(r.A1) > TOL ? ' dif' : '') + '">' + n(r.D1) + '</td><td class="n d' + (r.A0 !== null && Math.abs(r.A0) > TOL ? ' dif' : '') + '">' + n(r.D0) + '</td>' + dc('429', r.GG, r.AE) + dc('601', r.AA, r.AD) + dc('615', r.Z, r.AC) + dc('617', r.Z7, r.AC)
           + [r.AB, r.A1, r.A0, r.AE, r.AD, r.AC].map((x, i) => '<td class="n" data-cmp="' + CMP[i] + '">' + dif(x) + '</td>').join('') + '</tr>';
       });
@@ -20421,6 +20422,19 @@ ${cont.innerHTML}
       const vi = mvValores('ing'), vc = mvValores('ivac'), vr = mvValores('ret');
       return { grav: vi.fac.map((x, i) => mvR(x + vi.aj[i])), cd: vi.fac0.map((x, i) => mvR(x + vi.aj0[i])), sd: vi.fac0s.map((x, i) => mvR(x + vi.aj0s[i])), comp: vc.mov, ret: vr.mov };
     }
+    // Desde el cuadro del IVA: ir al renglón de Movimientos mensuales del que sale el valor y resaltar el mes
+    function mvIr(blk, fila, m) {
+      const id = 'mv-' + (fila === 'aj' || fila === 'aj0' || fila === 'aj0s' ? 's' : 'r') + '-' + (blk === 's' ? 'ing' : blk) + '-' + fila;
+      nmE.tab = 'movs'; nmPintar();
+      let n = 0; const t = setInterval(() => {
+        const el = document.getElementById(id); n++;
+        if (!el && n < 60) return; clearInterval(t); if (!el) return;
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const cs = [].slice.call(el.querySelectorAll('td')); cs.forEach(x => { x.style.transition = 'background-color .6s'; x.style.backgroundColor = '#f1efe6'; });
+        if (cs[m]) cs[m].style.backgroundColor = '#fde9a8';
+        setTimeout(() => cs.forEach(x => { x.style.backgroundColor = ''; }), 3500);
+      }, 100);
+    }
     function mvPintar(mantener) {
       const c = $im('nm-panel'), e = escapeHtml;
       if (!nmE.cliente) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Selecciona el cliente para comenzar.</p>'; return; }
@@ -20491,7 +20505,7 @@ ${cont.innerHTML}
         if (b.saldos) {
           cuerpo.push('<tr><td class="l">' + ojo('ini') + 'Saldo inicial</td>' + celdas(ini) + '<td class="n">' + mvF(ini[0]) + '</td></tr>' + detalle('ini', (cu, m) => m === 1 ? si0(cu, nat) : saldoRun(cu, m - 1)));
         }
-        filas.forEach(f => { (b.titulos || []).filter(q => q.antes === f.k).forEach(q => cuerpo.push('<tr class="sh"><td class="l" colspan="' + (meses.length + 2) + '">' + e(q.t) + '</td></tr>')); cuerpo.push('<tr><td class="l">' + ojo(f.k) + e(f.t) + '</td>' + celdas(f.v) + '<td class="n">' + mvF(sumF(f.v)) + '</td></tr>' + detalle(f.k, (cu, m) => fv(cu, m, f.k), f.k)); (b.subt || []).filter(q => q.tras === f.k).forEach(q => { const v = meses.map((m, i) => mvR(filas.filter(x => q.ks.includes(x.k)).reduce((t, x) => t + x.v[i], 0))); cuerpo.push('<tr class="st"><td class="l">' + e(q.t) + '</td>' + celdas(v) + '<td class="n">' + mvF(sumF(v)) + '</td></tr>'); }); });
+        filas.forEach(f => { (b.titulos || []).filter(q => q.antes === f.k).forEach(q => cuerpo.push('<tr class="sh"><td class="l" colspan="' + (meses.length + 2) + '">' + e(q.t) + '</td></tr>')); cuerpo.push('<tr id="mv-r-' + b.k + '-' + f.k + '"><td class="l">' + ojo(f.k) + e(f.t) + '</td>' + celdas(f.v) + '<td class="n">' + mvF(sumF(f.v)) + '</td></tr>' + detalle(f.k, (cu, m) => fv(cu, m, f.k), f.k)); (b.subt || []).filter(q => q.tras === f.k).forEach(q => { const v = meses.map((m, i) => mvR(filas.filter(x => q.ks.includes(x.k)).reduce((t, x) => t + x.v[i], 0))); cuerpo.push('<tr class="st" id="mv-s-' + b.k + '-' + q.tras + '"><td class="l">' + e(q.t) + '</td>' + celdas(v) + '<td class="n">' + mvF(sumF(v)) + '</td></tr>'); }); });
         let chk = '';
         if (b.saldos) {
           cuerpo.push('<tr class="tot"><td class="l">' + ojo('fin') + 'Saldo final</td>' + celdas(fin) + '<td class="n">' + mvF(fin[fin.length - 1]) + '</td></tr>' + detalle('fin', (cu, m) => saldoRun(cu, m)));
