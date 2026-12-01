@@ -21635,6 +21635,25 @@ ${cont.innerHTML}
       return '<button type="button" class="ob-b" onclick="ppLeerSubido()"' + (ppE.leyendo ? ' disabled style="opacity:.5"' : '') + ' title="Lee de nuevo el archivo ' + e(a.nombre) + ' subido en Subir información">' + (nuevo ? 'Leer «' + e(a.nombre) + '» (archivo subido en «Subir información»)' : '↻ Volver a leer el anexo subido') + '</button>';
     }
     // Pestaña «Anexos y cálculos»: registro de activos fijos
+    // Revisión automática del anexo: datos que casi seguro están mal digitados (fechas imposibles, vida útil en cero, etc.)
+    function ppAvisoAnexo() {
+      if (!ppE.filas.length) return '';
+      const Yc = ppE.cierre ? +ppE.cierre.slice(0, 4) : 0, vistos = {}, dup = new Set(), L = {};
+      const add = (k, f, i) => { (L[k] = L[k] || []).push(String(f.cod || ('fila ' + (i + 1))).trim()); };
+      const anioMal = d => { const x = obFecha(d); if (!x) return false; const y = +x.slice(0, 4); return y < 1980 || (Yc && y > Yc); };
+      ppE.filas.forEach((f, i) => {
+        const k = String(f.cod || '').trim(); if (k) { if (vistos[k]) dup.add(k); vistos[k] = 1; } else add('Sin código de activo', f, i);
+        if (!String(f.cla || '').trim()) add('Sin clasificación', f, i);
+        if (anioMal(f.fcm) || anioMal(f.fid) || anioMal(f.frv)) add('Fecha con año imposible (anterior a 1980 o posterior al cierre)', f, i);
+        const a = obFecha(f.fcm), b = obFecha(f.fid); if (a && b && b < a && (new Date(a) - new Date(b)) / 86400000 > 31) add('Inicio de depreciación más de un mes antes de la compra', f, i);
+        if (ppN(f.cmp) <= 0 && ppN(f.rev) <= 0) add('Valor de compra en cero o negativo', f, i);
+        if (ppN(f.vid) <= 0 && !/terreno/i.test(String(f.cla || ''))) add('Meses de vida útil en cero', f, i);
+        if (ppN(f.res) > (ppN(f.rev) > 0 ? ppN(f.rev) : ppN(f.cmp)) + 0.005) add('Valor residual mayor que el costo', f, i);
+      });
+      dup.forEach(k => { (L['Código de activo repetido'] = L['Código de activo repetido'] || []).push(k); });
+      const ks = Object.keys(L); if (!ks.length) return '<div style="margin:0 14px 10px;font-size:12px;color:#4d7a5c">✓ Revisión del anexo: sin fechas imposibles, códigos repetidos ni datos en cero.</div>';
+      return '<div style="margin:0 14px 10px;padding:6px 10px;border:1px solid #e8d9a8;background:#fbf6e4;border-radius:8px;font-size:12px;color:#6b5a1c;line-height:1.5"><b>Revisión del anexo:</b> conviene corregir estos datos antes de confiar en el recálculo.' + ks.map(k => '<div>• ' + escapeHtml(k) + ' (' + L[k].length + '): ' + escapeHtml(L[k].slice(0, 8).join(', ')) + (L[k].length > 8 ? '…' : '') + '</div>').join('') + '</div>';
+    }
     function ppPintar() {
       const c = $im('nm-panel'), e = escapeHtml, M = obM; if (!c) return;
       if (!nmE.cliente) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Selecciona el cliente para comenzar.</p>'; return; }
@@ -21658,6 +21677,7 @@ ${cont.innerHTML}
         + '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:4px 14px 12px"><label style="font-size:12px;color:#4a4a44">Fecha de cierre <input type="date" value="' + e(ppE.cierre) + '" onchange="ppCab(this.value)" style="border:1px solid #dcdcd6;border-radius:6px;padding:2px 6px;font-size:12px"></label>' + '<span title="La depreciación se calcula en línea recta por meses completos; el primer mes se prorratea por los días que faltan sobre un mes de 30 días." style="font-size:12px;color:#4a4a44;border:1px solid #dcdcd6;border-radius:6px;padding:2px 8px;background:#fafaf8">Base de cálculo: <b>año de 360 días</b> (12 meses de 30 días)</span>'
         + ppAnexoBoton() + '<button type="button" class="ob-b" onclick="ppPlantilla()">Descargar plantilla</button><button type="button" class="ob-b" onclick="ppAgregar()">＋ Agregar activo</button>' + (ppE.filas.length ? '<button type="button" class="ob-b" onclick="ppVaciar()">Vaciar</button>' : '') + '<span id="pp-msg" style="font-size:11px;color:#6b6b63">' + e(ppE.msg || (ppE.archivo ? 'Archivo: ' + ppE.archivo : '')) + '</span>'
         + '<button type="button" onclick="ppExcel()" style="margin-left:auto;padding:6px 4px;font-size:12px;font-weight:700;background:transparent;border:0;color:#449964;cursor:pointer">⬇ Descargar Excel</button></div>'
+        + ppAvisoAnexo()
         + (ppE.filas.length ? '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:0 14px 10px;font-size:12px;color:#4a4a44"><input id="pp-q" placeholder="Buscar por código, nombre o estado" value="' + e(ppE.filtro) + '" oninput="ppFiltro(\'filtro\',this.value)" style="border:1px solid #dcdcd6;border-radius:6px;padding:3px 8px;font-size:12px;width:260px">' + sel + '<span>' + idx.length + ' de ' + ppE.filas.length + ' activos</span><button type="button" class="ob-b" onclick="ppPag(-1)"' + (ppE.pag ? '' : ' disabled style="opacity:.4"') + '>‹</button><span>Página ' + (ppE.pag + 1) + ' de ' + tp + '</span><button type="button" class="ob-b" onclick="ppPag(1)"' + (ppE.pag + 1 < tp ? '' : ' disabled style="opacity:.4"') + '>›</button></div>' : '')
         + '<div style="overflow-x:auto;padding:6px 10px 16px"><table class="ob"><thead><tr><th colspan="14" style="background:transparent;border:0"></th><th colspan="4">Recálculo Auditoría (herramienta)</th><th colspan="3" style="background:transparent;border:0"></th></tr><tr>' + TH.map((x, i) => i === 19 ? '<th style="color:#b42318">' + x + '</th>' : '<th>' + x + '</th>').join('') + '</tr></thead><tbody>' + (rows || '<tr><td colspan="21" style="padding:14px;color:#9a9a92;white-space:normal">Aún no hay activos. Sube el anexo del cliente en «Subir información» (caja «Anexo de activos fijos») o agrega filas.</td></tr>') + '</tbody></table></div></div>';
       c.scrollTop = sc; c.scrollLeft = hs;
