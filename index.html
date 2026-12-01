@@ -19696,7 +19696,7 @@ ${cont.innerHTML}
         { n: 'Retenciones en la fuente de renta (formulario 103 o comprobantes del SRI)', req: false, et: ['Formulario 103 (retenciones en la fuente)', 'Comprobantes de retención recibidos (SRI)'] },
         { n: 'Impuesto a la renta (formulario 101)', req: false, et: ['Declaración de impuesto a la renta (Formulario 101)'] },
         { n: 'Documentos del ISD', req: false, et: ['Documentos del ISD (pago y partida arancelaria)'] }
-      ], tabs: [['programa', 'Programa'], ['subir', 'Subir información'], ['resultado', 'Resultado del análisis – Claude'], ['movs', 'Movimientos mensuales'], ['f104', 'Anexo IVA (formulario 104)'], ['cuadres', 'Resumen de cuadres y cruces'], ['conclusiones', 'Conclusiones de la cuenta']], sum: 'AH', hoja: 'impuestos', titulo: '2. AH Activos por impuestos corrientes', subtit: 'Análisis guiado por el programa de auditoría: Claude arma el movimiento de las cuentas de impuestos y los cruces con los formularios 104, el ATS y las retenciones; el auditor revisa.', nombre: 'AH - Activos por impuestos corrientes', ref: 'AH · Impuestos corrientes', corto: 'Impuestos corrientes', txtSubir: 'Aquí se sube todo en un solo pedido: los mayores contables de IVA en compras, retenciones de IVA y retenciones de renta recibidas (y de ISD si hay), los formularios 104 de cada mes, el ATS de cada mes (PDF, XML o Excel), los comprobantes de retención del SRI o el formulario 103, y la declaración de renta del año anterior. Claude lo lee junto y las demás pestañas leen de aquí. Cuando el pedido pase a "hecho", presiona «Actualizar».' }
+      ], tabs: [['programa', 'Programa'], ['subir', 'Subir información'], ['resultado', 'Resultado del análisis – Claude'], ['movs', 'Movimientos mensuales'], ['ats', 'Ventas y compras (reportes)'], ['f104', 'Anexo IVA (formulario 104)'], ['cuadres', 'Resumen de cuadres y cruces'], ['conclusiones', 'Conclusiones de la cuenta']], sum: 'AH', hoja: 'impuestos', titulo: '2. AH Activos por impuestos corrientes', subtit: 'Análisis guiado por el programa de auditoría: Claude arma el movimiento de las cuentas de impuestos y los cruces con los formularios 104, el ATS y las retenciones; el auditor revisa.', nombre: 'AH - Activos por impuestos corrientes', ref: 'AH · Impuestos corrientes', corto: 'Impuestos corrientes', txtSubir: 'Aquí se sube todo en un solo pedido: los mayores contables de IVA en compras, retenciones de IVA y retenciones de renta recibidas (y de ISD si hay), los formularios 104 de cada mes, el ATS de cada mes (PDF, XML o Excel), los comprobantes de retención del SRI o el formulario 103, y la declaración de renta del año anterior. Claude lo lee junto y las demás pestañas leen de aquí. Cuando el pedido pase a "hecho", presiona «Actualizar».' }
     };
     NM_CFGS.obligaciones = { cob: [
         { n: 'Mayor contable completo (se carga en la pantalla Mayor contable)', req: true, et: ['Mayor contable completo'] },
@@ -20421,6 +20421,147 @@ ${cont.innerHTML}
       if ([].concat(mvSel(bi), mvSel(bc), mvSel(br)).some(cu => !(cu in S.cache))) return null;
       const vi = mvValores('ing'), vc = mvValores('ivac'), vr = mvValores('ret');
       return { grav: vi.fac.map((x, i) => mvR(x + vi.aj[i])), cd: vi.fac0.map((x, i) => mvR(x + vi.aj0[i])), sd: vi.fac0s.map((x, i) => mvR(x + vi.aj0s[i])), comp: vc.mov, ret: vr.mov };
+    }
+    // ===== Reportes de ventas y compras (ATS) por mes: se leen del Excel del cliente, se guardan factura por factura y se cuadran contra los libros =====
+    const ATS_SIN = s => String(s === null || s === undefined ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const ATS_SIN_COL = {
+      comprobante: ['ndedocumento', 'nodedocumento', 'numerodocumento', 'ndocumento', 'nrodocumento', 'numerocomprobante', 'comprobante', 'documento'],
+      tipo_comp: ['tipocomprobante'], fecha: ['fechadocumento', 'fechaemision', 'fecha'], fecha_reg: ['fecharegistro'],
+      tercero_id: ['idcliente', 'idprov', 'identificacion', 'ruc'], tercero: ['nombrecliente', 'nombreproveedor', 'denoprov', 'cliente', 'proveedor'],
+      base_no_obj: ['basenograiva'], base_0: ['baseimponible'], base_grav: ['baseimpgrav'], base_exe: ['baseimpexe'], iva: ['montoiva'],
+      ret_iva: ['valorretiva', 'totalriva'], ret_renta: ['valorretrenta', 'totalrir'], id_sistema: ['nenelsistema', 'noenelsistema'],
+      registro: ['tipoderegistro'],
+      estab: ['establecimiento'], pto: ['puntoemision'], sec: ['secuencial'],
+      r1: ['valretbien10'], r2: ['valretserv20'], r3: ['valorretbienes'], r4: ['valretserv50'], r5: ['valorretservicios'], r6: ['valretserv100'], r7: ['valretserv30']
+    };
+    const ATS_MESES_TXT = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'setiembre', 'octubre', 'noviembre', 'diciembre'];
+    function atsFecha(v) {
+      if (v === null || v === undefined || v === '') return null;
+      if (v instanceof Date && !isNaN(v)) { const t = new Date(v.getTime() - v.getTimezoneOffset() * 60000 + 12 * 3600000); return t.toISOString().slice(0, 10); }
+      if (typeof v === 'number') return v > 20000 && v < 80000 ? new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000).toISOString().slice(0, 10) : null;
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v)) || null; if (m) return m[1] + '-' + m[2] + '-' + m[3];
+      const q = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/.exec(String(v)); if (q) return q[3] + '-' + q[2].padStart(2, '0') + '-' + q[1].padStart(2, '0');
+      return null;
+    }
+    function atsNum(v) { if (typeof v === 'number') return v; if (v === null || v === undefined || v === '') return 0; const x = Number(String(v).replace(/[^0-9.\-]/g, '')); return isNaN(x) ? 0 : x; }
+    function atsTxt(v) { return v === null || v === undefined ? null : (String(v).replace(/^'/, '').trim() || null); }
+    // Encuentra la fila de encabezados (la primera con varias columnas conocidas) y devuelve índice por campo
+    function atsEncabezado(m) {
+      for (let i = 0; i < Math.min(m.length, 25); i++) {
+        const fila = (m[i] || []).map(ATS_SIN), ix = {}; let n = 0;
+        Object.keys(ATS_SIN_COL).forEach(k => { const j = fila.findIndex(x => x && ATS_SIN_COL[k].includes(x)); if (j >= 0) { ix[k] = j; n++; } });
+        if (n >= 4 && (ix.base_grav !== undefined || ix.iva !== undefined)) return { fila: i, ix };
+      }
+      return null;
+    }
+    // Lee un Excel: devuelve { ventas:[...], compras:[...], mes, anio, avisos:[] }
+    async function atsLeerArchivo(f) {
+      if (!window.XLSX) throw new Error('No se pudo cargar el lector de Excel. Revise su conexión a internet e inténtelo de nuevo.');
+      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
+      const out = { ventas: [], compras: [], avisos: [], archivo: f.name };
+      wb.SheetNames.forEach(nom => {
+        const nm = ATS_SIN(nom), esV = /venta/.test(nm), esC = /compra/.test(nm) && !/reembolso/.test(nm);
+        if (!esV && !esC) return;
+        const m = XLSX.utils.sheet_to_json(wb.Sheets[nom], { header: 1, raw: true, defval: null }); const h = atsEncabezado(m);
+        if (!h) { out.avisos.push('La hoja «' + nom + '» no se reconoció (no se encontraron las columnas de bases e IVA).'); return; }
+        const ix = h.ix, g = (r, k) => ix[k] === undefined ? null : r[ix[k]];
+        for (let i = h.fila + 1; i < m.length; i++) {
+          const r = m[i]; if (!r || r.every(x => x === null || x === '')) continue;
+          let comp = null;
+          if (esV) comp = atsTxt(g(r, 'comprobante'));
+          else if (ix.estab !== undefined && ix.sec !== undefined) { const a = atsTxt(g(r, 'estab')), b = atsTxt(g(r, 'pto')), c = atsTxt(g(r, 'sec')); if (c) comp = String(a || '').padStart(3, '0') + '-' + String(b || '').padStart(3, '0') + '-' + String(c).padStart(9, '0'); }
+          else comp = atsTxt(g(r, 'comprobante'));
+          if (!comp && !atsNum(g(r, 'base_grav')) && !atsNum(g(r, 'iva'))) continue;
+          const ret = esV ? atsNum(g(r, 'ret_iva')) : ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7'].reduce((t, k) => t + atsNum(g(r, k)), 0);
+          const fec = atsFecha(esC && ix.fecha_reg !== undefined ? g(r, 'fecha_reg') : g(r, 'fecha')) || atsFecha(g(r, 'fecha'));
+          const fila = { tipo: esV ? 'V' : 'C', comprobante: comp, tipo_comp: atsTxt(g(r, 'tipo_comp')), fecha: fec, tercero_id: atsTxt(g(r, 'tercero_id')), tercero: atsTxt(g(r, 'tercero')),
+            base_no_obj: atsNum(g(r, 'base_no_obj')), base_0: atsNum(g(r, 'base_0')), base_grav: atsNum(g(r, 'base_grav')), base_exe: atsNum(g(r, 'base_exe')), iva: atsNum(g(r, 'iva')), ret_iva: Math.round(ret * 100) / 100, ret_renta: atsNum(g(r, 'ret_renta')), id_sistema: atsTxt(g(r, 'id_sistema')), registro: atsTxt(g(r, 'registro')) };
+          (esV ? out.ventas : out.compras).push(fila);
+        }
+      });
+      // mes y año del reporte: el más frecuente entre las fechas; si no hay, el nombre del archivo
+      const cnt = {}; out.ventas.concat(out.compras).forEach(x => { if (x.fecha) { const k = x.fecha.slice(0, 7); cnt[k] = (cnt[k] || 0) + 1; } });
+      const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+      if (top) { out.anio = Number(top.slice(0, 4)); out.mes = Number(top.slice(5, 7)); }
+      const nf = ATS_SIN(f.name), jm = ATS_MESES_TXT.findIndex(x => nf.includes(x));
+      if (jm >= 0) { const mm = [1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 10, 11, 12][jm]; if (!out.mes) out.mes = mm; else if (out.mes !== mm) out.avisos.push('El nombre del archivo dice ' + F104_MESES[mm - 1] + ' pero las fechas son de ' + F104_MESES[out.mes - 1] + '; se usó ' + F104_MESES[out.mes - 1] + '.'); }
+      return out;
+    }
+    async function atsCargar() {
+      const key = nmE.cliente + '|' + Number(nmE.anio) + '|' + nmE.visita;
+      nmE.ats = { key, cargado: false, res: [], msg: '', busy: false, log: [] };
+      const S = nmE.ats;
+      try {
+        const r = await supabaseClient.rpc('ats_resumen_app', { p_cliente: nmE.cliente, p_anio: Number(nmE.anio), p_visita: nmE.visita });
+        if (r.error) throw r.error; S.res = r.data || [];
+      } catch (x) { S.msg = 'No se pudo leer lo guardado: ' + (x.message || x); }
+      S.cargado = true; if (nmE.tab === 'ats' && nmE.ats === S) atsPintar();
+    }
+    async function atsSubir(inp) {
+      const S = nmE.ats; const files = [].slice.call(inp.files || []); inp.value = ''; if (!S || !files.length) return;
+      if (S.busy) return; S.busy = true; S.log = []; atsPintar();
+      const cli = nmE.cliente, anio = Number(nmE.anio), vis = nmE.visita;
+      for (const f of files) {
+        try {
+          S.log.push('Leyendo ' + f.name + '…'); atsPintar();
+          const d = await atsLeerArchivo(f); const ult = () => S.log.length - 1;
+          if (!d.ventas.length && !d.compras.length) { S.log[ult()] = f.name + ': no se encontraron ventas ni compras. ' + d.avisos.join(' '); continue; }
+          if (!d.mes) { S.log[ult()] = f.name + ': no se pudo saber a qué mes corresponde.'; continue; }
+          if (d.anio !== anio) { S.log[ult()] = f.name + ': las fechas son del año ' + d.anio + ' y la pantalla está en ' + anio + '; no se guardó.'; continue; }
+          for (const tipo of ['V', 'C']) {
+            const filas = tipo === 'V' ? d.ventas : d.compras; if (!filas.length) continue;
+            S.log[ult()] = f.name + ' (' + F104_MESES[d.mes - 1] + '): guardando ' + (tipo === 'V' ? 'ventas' : 'compras') + '…'; atsPintar();
+            const del = await supabaseClient.from('ats_comprobantes').delete().eq('cliente_id', cli).eq('anio', anio).eq('visita', vis).eq('mes', d.mes).eq('tipo', tipo);
+            if (del.error) throw del.error;
+            const base = { cliente_id: cli, anio, visita: vis, mes: d.mes };
+            for (let i = 0; i < filas.length; i += 400) { const ins = await supabaseClient.from('ats_comprobantes').insert(filas.slice(i, i + 400).map(x => Object.assign({}, base, x))); if (ins.error) throw ins.error; }
+          }
+          S.log[ult()] = '✓ ' + f.name + ' → ' + F104_MESES[d.mes - 1] + ': ' + d.ventas.length + ' ventas y ' + d.compras.length + ' compras.' + (d.avisos.length ? ' ' + d.avisos.join(' ') : '');
+        } catch (x) { S.log[S.log.length - 1] = '✗ ' + f.name + ': ' + (x.message || x); }
+        atsPintar();
+      }
+      try { const r = await supabaseClient.rpc('ats_resumen_app', { p_cliente: cli, p_anio: anio, p_visita: vis }); if (!r.error) S.res = r.data || []; } catch (x) { }
+      S.busy = false; if (nmE.tab === 'ats' && nmE.ats === S) atsPintar();
+    }
+    async function atsBorrarMes(m) {
+      if (!await confirmarApp('¿Borrar los reportes de ventas y compras de ' + F104_MESES[m - 1] + '? Podrá volver a subirlos.')) return;
+      const r = await supabaseClient.from('ats_comprobantes').delete().eq('cliente_id', nmE.cliente).eq('anio', Number(nmE.anio)).eq('visita', nmE.visita).eq('mes', m);
+      if (r.error) { alert('No se pudo borrar: ' + r.error.message); return; }
+      atsCargar();
+    }
+    function atsPintar() {
+      const c = $im('nm-panel'), e = escapeHtml;
+      if (!nmE.cliente) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Selecciona el cliente para comenzar.</p>'; return; }
+      let S = nmE.ats; if (S && S.key !== nmE.cliente + '|' + Number(nmE.anio) + '|' + nmE.visita) S = nmE.ats = null;
+      if (!S) { atsCargar(); c.innerHTML = '<p class="text-xs text-slate-500 p-4">Cargando…</p>'; return; }
+      if (!S.cargado) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Cargando…</p>'; return; }
+      const sc = c.scrollTop, RCOL = '#b42318', TOL = 0.5;
+      const f2 = x => { x = Math.round((Number(x) || 0) * 100) / 100; return x === 0 ? '<span style="color:#c4c4bd">0.00</span>' : x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+      const MVD = (typeof f104DeMov === 'function') ? f104DeMov() : null;
+      const get = (m, t) => S.res.find(x => x.mes === m && x.tipo === t) || null;
+      const dif = (a, b) => { const d = Math.round((a - b) * 100) / 100; return Math.abs(d) > TOL ? '<b style="color:' + RCOL + '">' + f2(d) + '</b>' : f2(d); };
+      let cuerpo = '', tot = { nv: 0, gv: 0, cv: 0, iv: 0, rv: 0, nc: 0, gc: 0, cc: 0, ic: 0 }, hay = false;
+      for (let m = 1; m <= 12; m++) {
+        const v = get(m, 'V'), k = get(m, 'C'); if (!v && !k) continue; hay = true;
+        const N = x => Number(x) || 0;
+        tot.nv += v ? N(v.n) : 0; tot.gv += v ? N(v.base_grav) : 0; tot.cv += v ? N(v.base_0) : 0; tot.iv += v ? N(v.iva) : 0; tot.rv += v ? N(v.ret_iva) : 0; tot.nc += k ? N(k.n) : 0; tot.gc += k ? N(k.base_grav) : 0; tot.cc += k ? N(k.base_0) : 0; tot.ic += k ? N(k.iva) : 0;
+        const td = (x, extra) => '<td class="n"' + (extra || '') + '>' + x + '</td>';
+        cuerpo += '<tr><td class="mes">' + F104_MESES[m - 1] + '</td>'
+          + td(v ? v.n : '—') + td(v ? f2(v.base_grav) : '—') + td(v ? f2(v.base_0) : '—') + td(v ? f2(v.iva) : '—') + td(v ? f2(v.ret_iva) : '—')
+          + td(k ? k.n : '—') + td(k ? f2(k.base_grav) : '—') + td(k ? f2(k.base_0) : '—') + td(k ? f2(k.iva) : '—')
+          + td(v && MVD ? dif(Number(v.base_grav), MVD.grav[m - 1]) : '—') + td(v && MVD ? dif(Number(v.base_0), MVD.cd[m - 1] + MVD.sd[m - 1]) : '—') + td(k && MVD ? dif(Number(k.iva), MVD.comp[m - 1]) : '—') + td(v && MVD ? dif(Number(v.ret_iva), MVD.ret[m - 1]) : '—')
+          + '<td class="n"><a href="#" onclick="atsBorrarMes(' + m + ');return false" style="font-size:11px;color:#8a8a82;text-decoration:underline">borrar</a></td></tr>';
+      }
+      const totFila = hay ? '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + tot.nv + '</td><td class="n">' + f2(tot.gv) + '</td><td class="n">' + f2(tot.cv) + '</td><td class="n">' + f2(tot.iv) + '</td><td class="n">' + f2(tot.rv) + '</td><td class="n">' + tot.nc + '</td><td class="n">' + f2(tot.gc) + '</td><td class="n">' + f2(tot.cc) + '</td><td class="n">' + f2(tot.ic) + '</td><td></td><td></td><td></td><td></td><td></td></tr>' : '';
+      const H = '<tr><th rowspan="2" class="mes">Mes</th><th colspan="5" class="g">Ventas (según el reporte del cliente)</th><th colspan="4" class="g">Compras (según el reporte del cliente)</th><th colspan="4" class="g">Reporte menos libros (Movimientos mensuales)</th><th rowspan="2"></th></tr><tr>'
+        + ['Comprobantes', 'Base tarifa 15%', 'Base tarifa 0%', 'IVA', 'IVA retenido', 'Comprobantes', 'Base tarifa 15%', 'Base tarifa 0%', 'IVA', 'En ventas 15%', 'En ventas 0%', 'En IVA compras', 'En retenciones'].map(t => '<th>' + t + '</th>').join('') + '</tr>';
+      c.innerHTML = '<style>.f104{border-collapse:collapse;font-size:12px;color:#2b2b27;width:100%}.f104 th{background:#f4f4f1;border:1px solid #dfdfdb;padding:4px 6px;font-weight:700;font-size:10.5px;text-align:center;line-height:1.25}.f104 th.g{background:#ecece8;font-size:11px}.f104 td{border:1px solid #ececE8;padding:2px 6px;white-space:nowrap}.f104 td.n{text-align:right;font-variant-numeric:tabular-nums}.f104 td.mes,.f104 th.mes{text-align:left;font-weight:600;min-width:84px}.f104 th.mes{background:#ecece8}.f104 tr.tot td{font-weight:700;border-top:1px solid #cfcfc8;background:#faf9f6}</style>'
+        + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Reportes de ventas y compras del cliente (ATS, por mes)</div><div style="font-size:12px;color:#6b6b63;margin-top:2px;line-height:1.5">Suba aquí los Excel mensuales que entrega el cliente (hojas de compras y de ventas). Puede elegir varios a la vez: la aplicación detecta el mes de cada uno por sus fechas y guarda cada factura. Si vuelve a subir un mes, reemplaza el anterior. Las notas de crédito (tipo 04) restan; las líneas repetidas de retención del mismo comprobante (tipo de registro «VTA-RET…») solo aportan el IVA retenido y no suman a las ventas. Los títulos de las columnas se reconocen por su nombre, así que el orden de las columnas no importa.</div></div>'
+        + '<div style="padding:8px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label style="font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:5px 12px;background:#fff;cursor:' + (S.busy ? 'wait' : 'pointer') + '">' + (S.busy ? 'Procesando…' : 'Subir reportes de ventas y compras (Excel)') + '<input type="file" accept=".xlsx,.xls" multiple style="display:none" ' + (S.busy ? 'disabled ' : '') + 'onchange="atsSubir(this)"></label></div>'
+        + (S.msg ? '<div style="margin:0 14px 6px;font-size:12px;color:' + RCOL + '">' + e(S.msg) + '</div>' : '')
+        + (S.log.length ? '<div style="margin:0 14px 8px;font-size:12px;color:#55554f;line-height:1.5">' + S.log.map(x => '<div>' + e(x) + '</div>').join('') + '</div>' : '')
+        + (hay ? '<div class="overflow-x-auto" style="overflow-x:auto;padding:0 10px 10px"><table class="f104" style="min-width:1500px"><thead>' + H + '</thead><tbody>' + cuerpo + totFila + '</tbody></table></div><div style="padding:0 14px 14px;font-size:11px;color:#6b6b63;line-height:1.55">Las diferencias comparan el reporte del cliente con lo que sale del mayor en «Movimientos mensuales». Una diferencia aquí es la pista para ver qué facturas están en un lado y no en el otro; el cruce factura por factura es el siguiente paso.</div>' : '<p style="padding:6px 14px;font-size:12px;color:#6b6b63">Todavía no hay reportes guardados para este cliente, año y visita.</p>');
+      c.scrollTop = sc;
     }
     // Desde el cuadro del IVA: ir al renglón de Movimientos mensuales del que sale el valor y resaltar el mes
     function mvIr(blk, fila, m) {
@@ -21851,6 +21992,7 @@ ${cont.innerHTML}
       if (nmE.tab === 'subir') { nmSubirPintar(); return; }
       if (nmE.tab === 'f104' && NM_CTX.hoja === 'impuestos') { f104Pintar(); return; }
       if (nmE.tab === 'movs' && NM_CTX.hoja === 'impuestos') { mvPintar(); return; }
+      if (nmE.tab === 'ats' && NM_CTX.hoja === 'impuestos') { atsPintar(); return; }
       if (nmE.tab === 'anexos' && NM_CTX.hoja === 'obligaciones') { obPintar(); return; }
       if (nmE.tab === 'anexos' && NM_CTX.hoja === 'ppe') { ppPintar(); return; }
       if (nmE.tab === 'voucheo' && NM_CTX.hoja === 'ppe') { pvPintar(); return; }
