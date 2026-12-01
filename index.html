@@ -20127,6 +20127,7 @@ ${cont.innerHTML}
     function f104Lineas(td, on) {
       const wrap = td.closest('.overflow-x-auto'); if (!wrap) return;
       const previo = wrap.querySelector('svg.f104-lin'); if (previo) previo.remove();
+      const tipPrev = document.getElementById('f104-tip'); if (tipPrev) tipPrev.remove();
       if (!on) return;
       const spec = td.getAttribute('data-cmp'); if (!spec) return;
       const cells = td.parentElement.children, W = wrap.getBoundingClientRect(); wrap.style.position = 'relative';
@@ -20147,6 +20148,27 @@ ${cont.innerHTML}
         const tx = mk('text', { x: l + 3, y: R0.b - 3, 'font-size': 8, fill: COL, opacity: 0.85 }); tx.textContent = p[0] === 'd' ? 'declarado' : 'libros';
       });
       wrap.appendChild(svg);
+      // Ficha flotante con las cifras que se comparan, para verlas aunque estén fuera de la pantalla
+      try {
+        const tabla = td.closest('table'), th2 = tabla.tHead.rows[1], e = escapeHtml;
+        const val = el => { const i = el.querySelector('input'); const t = f104Num(i ? i.value : el.textContent.replace(/\u2014/g, '')); return t; };
+        const fm = x => x === null || x === undefined ? '—' : f104Fm(x);
+        const nom = i => { const h = th2 && th2.children[i - 1]; return h ? h.textContent.trim() : ''; };
+        let html = '';
+        spec.split('|').forEach(g => {
+          const p = g.split(':'), rg = p[1].split('-').map(Number), a = rg[0], b = rg[1] || rg[0]; let suma = 0, hay = false;
+          html += '<div style="font-weight:700;color:#2b2b27;margin-top:4px">' + (p[0] === 'd' ? 'Según la declaración' : 'Según los libros') + '</div>';
+          for (let i = a; i <= b; i++) { if (!cells[i]) continue; const v = val(cells[i]); if (v !== null) { suma += v; hay = true; } html += '<div style="display:flex;justify-content:space-between;gap:14px"><span>' + e(nom(i)) + '</span><span style="font-variant-numeric:tabular-nums">' + fm(v) + '</span></div>'; }
+          if (b > a) html += '<div style="display:flex;justify-content:space-between;gap:14px;border-top:1px solid #dcdcd6;margin-top:1px"><span>Suma</span><span style="font-variant-numeric:tabular-nums">' + fm(hay ? f104R(suma) : null) + '</span></div>';
+        });
+        html += '<div style="display:flex;justify-content:space-between;gap:14px;border-top:1px solid #b8b8b0;margin-top:4px;padding-top:2px;font-weight:700"><span>Diferencia (declarado − libros)</span><span style="font-variant-numeric:tabular-nums">' + fm(val(td)) + '</span></div>';
+        const tip = document.createElement('div'); tip.id = 'f104-tip'; tip.innerHTML = html;
+        tip.style.cssText = 'position:fixed;z-index:99999;pointer-events:none;background:#fff;border:1px solid #cfcfc8;border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.12);padding:6px 10px;font-size:11px;line-height:1.35;color:#55554f;width:340px';
+        document.body.appendChild(tip);
+        const rc = td.getBoundingClientRect(), th = tip.offsetHeight;
+        let top = rc.top - th - 6; if (top < 8) top = rc.bottom + 6;
+        tip.style.top = top + 'px'; tip.style.left = Math.max(8, Math.min(window.innerWidth - 348, rc.right - 340)) + 'px';
+      } catch (er) { }
     }
     // ===== Movimientos mensuales de impuestos (ingresos, IVA en compras, retenciones de IVA recibidas e IVA en ventas) =====
     // Cada cuadro toma las cuentas que el auditor marca con un check (salen de las sumarias del balance) y clasifica los movimientos del mayor mes por mes.
