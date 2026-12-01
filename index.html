@@ -20255,23 +20255,112 @@ ${cont.innerHTML}
     function mvAplicar(v) {
       const S = nmE.mv; if (!S || !S.menu) return; const mn = S.menu, b = MV_BLQ.find(x => x.k === mn.k); if (!b) return;
       if (!v || v === 'x') { S.menu = null; mvPintar(true); return; }
+      if (v === 'li') { mvLiAbrir(mn.k, mn.f, mn.cu, mn.m); return; }
       const q = v.split('|'); let lista = mvRe(b);
       if (q[0] === 'mv') { const todos = q[2] === '0'; lista = lista.filter(r => !(r.c === mn.cu && r.f === mn.f && (todos || r.m === mn.m || r.m === 0))); lista.push({ c: mn.cu, m: todos ? 0 : mn.m, f: mn.f, t: q[1] }); }
       else if (q[0] === 'rt') { lista = lista.filter(r => !(r.c === mn.cu && r.f === q[1] && (r.m === 0 || r.m === mn.m))); }
       mvGuardarRe(b, lista);
     }
     function mvQuitarRe(k, i) { const b = MV_BLQ.find(x => x.k === k), l = mvRe(b); l.splice(i, 1); mvGuardarRe(b, l); }
+    // ===== Facturas una por una: se mueven por número de comprobante (todas las líneas de ese comprobante en la cuenta y el mes) =====
+    function mvLiClave(b) { return 'mv_li_' + b.k + '_' + nmE.anio; }
+    function mvLi(b) { const S = nmE.mv, g = (S && S.mapeo[mvLiClave(b)]) || []; return g.map(x => { const q = String(x).split('|'); return { c: q[0], m: Number(q[1]), comp: q[2], f: q[3], t: q[4], v: Number(q[5]) || 0 }; }).filter(r => r.c && r.comp && r.f && r.t); }
+    function mvLiDelta(LIs, cu, m, fk, efe) { let d = 0; LIs.forEach(r => { if (r.c !== cu || r.m !== m) return; if ((efe(cu, m, r.f) || r.f) === fk) d -= r.v; if (r.t === fk) d += r.v; }); return d; }
+    async function mvLiGuardar(b, lista) {
+      const S = nmE.mv; if (!S) return;
+      const arr = lista.map(r => [r.c, r.m, r.comp, r.f, r.t, mvR(r.v)].join('|')); S.mapeo[mvLiClave(b)] = arr; mvPintar(true); if (S.li) mvLiPintar();
+      const r = await supabaseClient.from('f104_mapeo').upsert({ cliente_id: nmE.cliente, clave: mvLiClave(b), cuentas: arr, modo: null, updated_at: new Date().toISOString() }, { onConflict: 'cliente_id,clave' });
+      if (r.error) alert('No se pudo guardar el movimiento de facturas: ' + r.error.message);
+      else if (nmE.tab === 'f104') { try { f104Pintar(true); } catch (x) { } }
+    }
+    function mvLiQuitar(k, i) { const b = MV_BLQ.find(x => x.k === k), l = mvLi(b); l.splice(i, 1); mvLiGuardar(b, l); }
+    async function mvLiAbrir(k, f, cu, m) {
+      const S = nmE.mv, b = MV_BLQ.find(x => x.k === k); if (!S || !b) return;
+      if (!S.lin) S.lin = {};
+      S.menu = null; S.li = { k, f, cu, m, mes: m, q: '', sel: new Set(), cargando: !(cu in S.lin), error: '', aviso: '' };
+      mvPintar(true); mvLiPintar();
+      if (!(cu in S.lin)) {
+        try { const r = await supabaseClient.rpc('mayor_clasif_lineas_app', { p_archivo: S.ctas[cu].arch, p_cuenta: cu, p_mes: null }); if (r.error) throw r.error; S.lin[cu] = r.data || []; }
+        catch (er) { if (S.li) S.li.error = (er && er.message) || String(er); }
+        if (S.li) { S.li.cargando = false; mvLiPintar(); }
+      }
+    }
+    function mvLiCerrar() { const S = nmE.mv; if (S) S.li = null; const bx = document.getElementById('mv-li-modal'); if (bx) bx.remove(); }
+    function mvLiGrupos() {
+      const S = nmE.mv, L = S.li, b = MV_BLQ.find(x => x.k === L.k), fila = b.filas.find(x => x[0] === L.f), g = {}; let sin = 0, sinV = 0;
+      (S.lin[L.cu] || []).filter(x => String(x.m).slice(0, 4) === String(nmE.anio) && fila[2].includes(x.cat)).forEach(x => {
+        const mm = Number(String(x.m).slice(5, 7)), v = b.nat === 'cr' ? Number(x.cr) - Number(x.db) : Number(x.db) - Number(x.cr);
+        if (!x.comp) { sin++; sinV += v; return; }
+        const key = mm + '|' + x.comp, q = g[key] || (g[key] = { key, m: mm, comp: x.comp, v: 0, d: x.d, t: x.t, n: 0 }); q.v += v; q.n++;
+      });
+      return { lista: Object.values(g).sort((p, q) => p.m - q.m || p.comp.localeCompare(q.comp)), sin, sinV };
+    }
+    function mvLiPintar() {
+      const S = nmE.mv; let box = document.getElementById('mv-li-modal');
+      if (!S || !S.li) { if (box) box.remove(); return; }
+      const L = S.li, b = MV_BLQ.find(x => x.k === L.k), e = escapeHtml, fila = b.filas.find(x => x[0] === L.f);
+      if (!box) { box = document.createElement('div'); box.id = 'mv-li-modal'; box.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:9999;background:rgba(40,40,36,.35);display:flex;align-items:center;justify-content:center;padding:16px'; document.body.appendChild(box); }
+      const fmt = x => mvR(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      let cuerpo = '';
+      if (L.cargando) cuerpo = '<p style="font-size:12px;color:#6b6b63;padding:14px 0">Leyendo las facturas de la cuenta en el mayor…</p>';
+      else if (L.error) cuerpo = '<p style="font-size:12px;color:#b42318;padding:14px 0">No se pudo leer: ' + e(L.error) + '</p>';
+      else {
+        const { lista, sin, sinV } = mvLiGrupos(), lis = mvLi(b), q = (L.q || '').toLowerCase();
+        const vis = lista.filter(x => (!L.mes || x.m === L.mes) && (!q || (x.comp + ' ' + x.t).toLowerCase().includes(q)));
+        const movida = x => lis.find(r => r.c === L.cu && r.m === x.m && r.comp === x.comp && r.f === L.f);
+        const mesesCon = [...new Set(lista.map(x => x.m))].sort((p, r) => p - r);
+        const dest = b.filas.filter(f2 => f2[0] !== L.f).map(f2 => '<option value="' + f2[0] + '">' + e(f2[3] || f2[1]) + '</option>').join('');
+        const filas = vis.slice(0, 400).map(x => { const mv = movida(x); return '<tr style="border-bottom:1px solid #ecece8"><td style="padding:2px 6px">' + (mv ? '' : '<input type="checkbox" ' + (L.sel.has(x.key) ? 'checked ' : '') + 'onchange="mvLiMarcar(\'' + e(x.key) + '\',this.checked)">') + '</td><td style="padding:2px 6px">' + F104_MESES[x.m - 1] + ' ' + e(x.d || '') + '</td><td style="padding:2px 6px;white-space:nowrap">' + e(x.comp) + '</td><td style="padding:2px 6px;color:#55554f" title="' + e(x.t || '') + '">' + e(String(x.t || '').slice(0, 70)) + (mv ? ' <i style="color:#8a8a82">(ya movida a «' + e((b.filas.find(f2 => f2[0] === mv.t) || [])[3] || mv.t) + '»)</i>' : '') + '</td><td style="padding:2px 6px;text-align:right;white-space:nowrap">' + fmt(x.v) + '</td></tr>'; }).join('');
+        cuerpo = '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0;font-size:12px">'
+          + '<label>Mes <select onchange="mvLiMes(this.value)" style="border:1px solid #cfcfc8;border-radius:4px;font-size:12px"><option value="0">Todos</option>' + mesesCon.map(m => '<option value="' + m + '"' + (L.mes === m ? ' selected' : '') + '>' + F104_MESES[m - 1] + '</option>').join('') + '</select></label>'
+          + '<input type="text" value="' + e(L.q || '') + '" placeholder="Buscar por número o texto (Enter)" onchange="mvLiBuscar(this.value)" style="border:1px solid #cfcfc8;border-radius:4px;padding:2px 6px;font-size:12px;min-width:240px"></div>'
+          + '<details style="font-size:12px;padding:2px 0 6px"><summary style="cursor:pointer;color:#55554f">Pegar números de comprobante para marcarlos (uno por línea o separados por coma)</summary><textarea id="mv-li-pega" rows="3" style="width:100%;border:1px solid #cfcfc8;border-radius:4px;font-size:12px;padding:4px" placeholder="001-001-000012345"></textarea><button type="button" onclick="mvLiPegar()" style="font-size:11px;border:1px solid #cfcfc8;border-radius:4px;padding:2px 8px;background:#f4f4f1">Marcar los que coinciden</button></details>'
+          + (L.aviso ? '<div style="font-size:11px;color:#6b5a1c;background:#fbf6e4;border:1px solid #e8d9a8;border-radius:6px;padding:4px 8px;margin-bottom:4px">' + e(L.aviso) + '</div>' : '')
+          + '<div style="max-height:46vh;overflow:auto;border:1px solid #e3e3de;border-radius:6px"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:#f4f4f1;position:sticky;top:0"><th style="padding:3px 6px;width:24px"></th><th style="padding:3px 6px;text-align:left">Fecha</th><th style="padding:3px 6px;text-align:left">Comprobante</th><th style="padding:3px 6px;text-align:left">Detalle del mayor</th><th style="padding:3px 6px;text-align:right">Valor</th></tr></thead><tbody>' + (filas || '<tr><td colspan="5" style="padding:10px;color:#6b6b63">No hay facturas con ese filtro.</td></tr>') + '</tbody></table></div>'
+          + '<div style="font-size:11px;color:#8a8a82;padding:3px 0">' + vis.length + ' comprobante(s)' + (vis.length > 400 ? ' (se muestran 400; use el buscador)' : '') + (sin ? ' · ' + sin + ' línea(s) sin número de comprobante por ' + fmt(sinV) + ' (no se pueden mover una por una)' : '') + '. Se mueven todas las líneas del mismo comprobante en la misma cuenta y mes.</div>'
+          + '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:6px;font-size:12px"><span id="mv-li-tot"></span><select id="mv-li-dest" style="border:1px solid #cfcfc8;border-radius:4px;font-size:12px"><option value="">Mover las marcadas a…</option>' + dest + '</select><button type="button" onclick="mvLiMover()" style="font-size:12px;border:1px solid #2b2b27;border-radius:6px;padding:3px 12px;background:#2b2b27;color:#fff">Mover</button></div>';
+      }
+      box.innerHTML = '<div style="background:#fff;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.25);width:min(980px,100%);max-height:92vh;overflow:auto;padding:14px 16px"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div><div style="font-size:14px;font-weight:800;color:#2b2b27">Facturas de la cuenta ' + e(L.cu) + ' — ' + e((S.ctas[L.cu] || {}).nombre || '') + '</div><div style="font-size:11px;color:#6b6b63">Renglón: ' + e(fila[3] || fila[1]) + '</div></div><button type="button" onclick="mvLiCerrar()" style="font-size:12px;border:1px solid #cfcfc8;border-radius:6px;padding:3px 10px;background:#fff">Cerrar</button></div>' + cuerpo + '</div>';
+      mvLiTotal();
+    }
+    function mvLiTotal() {
+      const S = nmE.mv, el = document.getElementById('mv-li-tot'); if (!S || !S.li || !el) return;
+      const { lista } = mvLiGrupos(), t = lista.filter(x => S.li.sel.has(x.key)).reduce((a, x) => a + x.v, 0);
+      el.textContent = S.li.sel.size + ' marcada(s) por ' + mvR(t).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function mvLiMarcar(key, on) { const S = nmE.mv; if (!S || !S.li) return; if (on) S.li.sel.add(key); else S.li.sel.delete(key); mvLiTotal(); }
+    function mvLiMes(v) { const S = nmE.mv; if (!S || !S.li) return; S.li.mes = Number(v) || 0; mvLiPintar(); }
+    function mvLiBuscar(v) { const S = nmE.mv; if (!S || !S.li) return; S.li.q = String(v || '').trim(); mvLiPintar(); }
+    function mvLiPegar() {
+      const S = nmE.mv; if (!S || !S.li) return; const ta = document.getElementById('mv-li-pega'); if (!ta) return;
+      const norm = t => String(t).replace(/[^0-9]/g, '').replace(/^(\d{3})(\d{3})(\d+)$/, (m0, a, b2, c) => a + '-' + b2 + '-' + c);
+      const pedidos = String(ta.value || '').split(/[\n,;]+/).map(x => x.trim()).filter(Boolean).map(norm).filter(Boolean);
+      const { lista } = mvLiGrupos(), b = MV_BLQ.find(x => x.k === S.li.k), lis = mvLi(b);
+      const ya = x => lis.find(r => r.c === S.li.cu && r.m === x.m && r.comp === x.comp && r.f === S.li.f);
+      let hallados = 0; const faltan = [];
+      pedidos.forEach(p => { const hits = lista.filter(x => x.comp.replace(/-/g, '').replace(/^0+/, '') === p.replace(/-/g, '').replace(/^0+/, '') && !ya(x)); if (hits.length) { hallados++; hits.forEach(x => S.li.sel.add(x.key)); } else faltan.push(p); });
+      S.li.mes = 0; S.li.aviso = 'Marcados: ' + hallados + ' de ' + pedidos.length + (faltan.length ? '. No se encontraron en esta cuenta (o ya estaban movidos): ' + faltan.slice(0, 12).join(', ') + (faltan.length > 12 ? '…' : '') : '.');
+      mvLiPintar();
+    }
+    function mvLiMover() {
+      const S = nmE.mv; if (!S || !S.li) return; const L = S.li, b = MV_BLQ.find(x => x.k === L.k), d = document.getElementById('mv-li-dest');
+      if (!d || !d.value) { alert('Elija a qué renglón se mueven las facturas marcadas.'); return; }
+      if (!L.sel.size) { alert('Marque al menos una factura.'); return; }
+      const { lista } = mvLiGrupos(); let nueva = mvLi(b);
+      lista.filter(x => L.sel.has(x.key)).forEach(x => { nueva = nueva.filter(r => !(r.c === L.cu && r.m === x.m && r.comp === x.comp && r.f === L.f)); nueva.push({ c: L.cu, m: x.m, comp: x.comp, f: L.f, t: d.value, v: x.v }); });
+      L.sel = new Set(); L.aviso = ''; mvLiGuardar(b, nueva);
+    }
     function mvOjo(k) { const S = nmE.mv; if (!S) return; if (S.ab.has(k)) S.ab.delete(k); else S.ab.add(k); mvPintar(true); }
     // En ingresos las reversiones son solo las de cuentas de provisión (regla compartida por el cuadro y por el anexo del formulario 104)
     function mvDefRe(b, cu, fk) { const S = nmE.mv; return (b.k === 'ing' && fk === 'rev' && !/provisi|por facturar/i.test(((S && S.ctas[cu]) || {}).nombre || '')) ? 'fac' : null; }
     // Valores mensuales (enero a diciembre) de cada fila de un cuadro de Movimientos mensuales, con las mismas reasignaciones que se ven en pantalla
     function mvValores(bk) {
       const S = nmE.mv, b = MV_BLQ.find(x => x.k === bk); if (!S || !b) return null;
-      const sel = mvSel(b), REs = mvRe(b), nat = b.nat, ym = m => nmE.anio + '-' + String(m).padStart(2, '0');
+      const sel = mvSel(b), REs = mvRe(b), LIs = mvLi(b), nat = b.nat, ym = m => nmE.anio + '-' + String(m).padStart(2, '0');
       const net = (cu, m, cats) => (S.cache[cu] || []).filter(r => r.anio_mes === ym(m) && cats.includes(r.cat)).reduce((t, r) => t + (nat === 'cr' ? Number(r.creditos) - Number(r.debitos) : Number(r.debitos) - Number(r.creditos)), 0);
       const efe = (cu, m, fk) => (REs.find(r => r.c === cu && r.m === m && r.f === fk) || REs.find(r => r.c === cu && r.m === 0 && r.f === fk) || {}).t || mvDefRe(b, cu, fk);
       const propio = (cu, m, fk) => net(cu, m, b.filas.find(x => x[0] === fk)[2]);
-      const fv = (cu, m, fk) => { let v = efe(cu, m, fk) ? 0 : propio(cu, m, fk); b.filas.forEach(f2 => { if (f2[0] !== fk && efe(cu, m, f2[0]) === fk) v += propio(cu, m, f2[0]); }); return v; };
+      const fv = (cu, m, fk) => { let v = efe(cu, m, fk) ? 0 : propio(cu, m, fk); b.filas.forEach(f2 => { if (f2[0] !== fk && efe(cu, m, f2[0]) === fk) v += propio(cu, m, f2[0]); }); return v + mvLiDelta(LIs, cu, m, fk, efe); };
       const out = {}; b.filas.forEach(([k]) => { out[k] = Array.from({ length: 12 }, (_, i) => mvR(sel.reduce((t, cu) => t + fv(cu, i + 1, k), 0))); });
       return out;
     }
@@ -20314,12 +20403,12 @@ ${cont.innerHTML}
         const sel = mvSel(b), cands = mvCands(b), nat = b.nat;
         const noCalc = sel.some(cu => !(cu in S.cache));
         // valores por fila y mes
-        const REs = mvRe(b);
+        const REs = mvRe(b), LIs = mvLi(b);
         // En ingresos las reversiones son solo las de las cuentas de provisión; el reverso de una cuenta de ventas es un ajuste que se netea con los ingresos facturados
         const defRe = (cu, fk) => mvDefRe(b, cu, fk);
         const efe = (cu, m, fk) => (REs.find(r => r.c === cu && r.m === m && r.f === fk) || REs.find(r => r.c === cu && r.m === 0 && r.f === fk) || {}).t || defRe(cu, fk);
         const propio = (cu, m, fk) => net(cu, m, b.filas.find(x => x[0] === fk)[2], nat);
-        const fv = (cu, m, fk) => { let v = efe(cu, m, fk) ? 0 : propio(cu, m, fk); b.filas.forEach(f2 => { if (f2[0] !== fk && efe(cu, m, f2[0]) === fk) v += propio(cu, m, f2[0]); }); return v; };
+        const fv = (cu, m, fk) => { let v = efe(cu, m, fk) ? 0 : propio(cu, m, fk); b.filas.forEach(f2 => { if (f2[0] !== fk && efe(cu, m, f2[0]) === fk) v += propio(cu, m, f2[0]); }); return v + mvLiDelta(LIs, cu, m, fk, efe); };
         const filas = b.filas.map(([k, t, cats]) => ({ k, t, cats, v: meses.map(m => mvR(sel.reduce((s, cu) => s + fv(cu, m, k), 0))) }));
         const movTot = meses.map((m, i) => mvR(filas.reduce((s, f) => s + f.v[i], 0)));
         let ini = [], fin = [];
@@ -20331,6 +20420,7 @@ ${cont.innerHTML}
           const mn = S.menu;
           if (mn && mn.k === b.k && mn.f === fk && mn.cu === cu && mn.m === m) {
             let o = '<option value="">Elegir…</option>';
+            if ((b.filas.find(f2 => f2[0] === fk) || [, , []])[2].length && !efe(cu, m, fk)) o += '<option value="li">Ver las facturas y mover una por una…</option>';
             if (!efe(cu, m, fk) && Math.abs(propio(cu, m, fk)) >= 0.005) b.filas.filter(f2 => f2[0] !== fk).forEach(f2 => { o += '<option value="mv|' + f2[0] + '|1">Mover este mes a «' + e(f2[3] || f2[1]) + '»</option><option value="mv|' + f2[0] + '|0">Mover todos los meses a «' + e(f2[3] || f2[1]) + '»</option>'; });
             b.filas.forEach(f2 => { if (f2[0] !== fk && efe(cu, m, f2[0]) === fk) o += '<option value="rt|' + f2[0] + '">Devolver a «' + e(f2[3] || f2[1]) + '» (' + e(mvF(propio(cu, m, f2[0])).replace(/<[^>]+>/g, '')) + ')</option>'; });
             o += '<option value="x">Cancelar</option>';
@@ -20371,7 +20461,7 @@ ${cont.innerHTML}
           + '<details class="mv-det mv-sel" data-k="' + b.k + '"' + (abiertos.has(b.k) ? ' open' : '') + '><summary>Cuentas que entran en este cuadro</summary><div style="padding:0 12px 4px;font-size:11px"><a href="#" onclick="mvTodas(\'' + b.k + '\',true);return false" style="text-decoration:underline">Marcar todas</a> · <a href="#" onclick="mvTodas(\'' + b.k + '\',false);return false" style="text-decoration:underline">Quitar todas</a></div>'
           + (cands.length ? '<div class="mv-lis">' + lis + '</div>' : '<div style="padding:4px 12px;font-size:12px;color:#6b6b63">No hay cuentas de ' + e(b.sum.join(' / ')) + ' en el balance de este cliente, año y visita; agréguelas con el buscador.</div>')
           + '<div style="padding:0 12px 8px"><input list="mv-cuentas" type="text" placeholder="+ Agregar otra cuenta del mayor (código o nombre)" onchange="mvAgregar(\'' + b.k + '\',this)" style="width:100%;max-width:520px;border:1px solid #dcdcd6;border-radius:6px;padding:3px 6px;font-size:12px;background:#fff"></div></details>'
-          + '<div class="overflow-x-auto" style="overflow-x:auto;padding:4px 14px 6px"><table class="mvt" style="min-width:' + (420 + meses.length * 92) + 'px"><thead><tr><th style="text-align:left">Concepto</th>' + meses.map(m => '<th>' + F104_MESES[m - 1] + '</th>').join('') + '<th>' + (b.saldos ? 'Total / saldo' : 'Total') + '</th></tr></thead><tbody>' + cuerpo.join('') + (noCalc ? '' : chk) + '</tbody></table>' + (REs.length ? '<div style="font-size:11px;color:#55554f;padding-top:4px"><b>Reasignaciones hechas:</b> ' + REs.map((r, i) => e(r.c) + ' · ' + (r.m ? F104_MESES[r.m - 1] : 'todos los meses') + ': ' + e(nomFila(r.f)) + ' → ' + e(nomFila(r.t)) + ' <a href="#" onclick="mvQuitarRe(\'' + b.k + '\',' + i + ');return false" style="text-decoration:underline">deshacer</a>').join(' · ') + '</div>' : '') + (noCalc && S.ids.length ? '<div style="font-size:11px;color:#8a8a82;padding-top:2px">Calculando…</div>' : '') + '</div>';
+          + '<div class="overflow-x-auto" style="overflow-x:auto;padding:4px 14px 6px"><table class="mvt" style="min-width:' + (420 + meses.length * 92) + 'px"><thead><tr><th style="text-align:left">Concepto</th>' + meses.map(m => '<th>' + F104_MESES[m - 1] + '</th>').join('') + '<th>' + (b.saldos ? 'Total / saldo' : 'Total') + '</th></tr></thead><tbody>' + cuerpo.join('') + (noCalc ? '' : chk) + '</tbody></table>' + (REs.length ? '<div style="font-size:11px;color:#55554f;padding-top:4px"><b>Reasignaciones hechas:</b> ' + REs.map((r, i) => e(r.c) + ' · ' + (r.m ? F104_MESES[r.m - 1] : 'todos los meses') + ': ' + e(nomFila(r.f)) + ' → ' + e(nomFila(r.t)) + ' <a href="#" onclick="mvQuitarRe(\'' + b.k + '\',' + i + ');return false" style="text-decoration:underline">deshacer</a>').join(' · ') + '</div>' : '') + (LIs.length ? '<div style="font-size:11px;color:#55554f;padding-top:4px"><b>Facturas movidas una por una:</b> ' + LIs.map((r, i) => e(r.comp) + ' · ' + e(r.c) + ' · ' + F104_MESES[r.m - 1] + ' · ' + mvR(r.v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ': ' + e(nomFila(r.f)) + ' → ' + e(nomFila(r.t)) + ' <a href="#" onclick="mvLiQuitar(\'' + b.k + '\',' + i + ');return false" style="text-decoration:underline">deshacer</a>').join(' · ') + '</div>' : '') + (noCalc && S.ids.length ? '<div style="font-size:11px;color:#8a8a82;padding-top:2px">Calculando…</div>' : '') + '</div>';
       });
       html += dl + '<div style="padding:4px 14px 16px;font-size:11px;color:#6b6b63;line-height:1.55"><b>Cómo se clasifica.</b> Cada línea del mayor se ubica por su texto: «cierre de impuestos», reversos o anulaciones, provisiones, notas de crédito, ajustes y reclasificaciones (incluye los asientos de diario manuales); lo demás es la facturación o compra normal. Las notas de crédito se compensan dentro de la facturación. El saldo inicial es el del mayor al inicio del año. La diferencia contra el balance de comprobación debe ser cero.</div>';
       c.innerHTML = html; c.scrollTop = sc; c.scrollLeft = hs;
