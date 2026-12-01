@@ -20116,6 +20116,7 @@ ${cont.innerHTML}
         + aviso + (F.avisoForm ? '<div class="f104-av">' + e(F.avisoForm) + '</div>' : '')
         + '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 14px"><span style="font-size:12px">' + estado + '</span></div>'
         + '<div class="f104-h">Cuadre del IVA: libros contra declaraciones</div>'
+        + '<div style="padding:0 14px 6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button type="button" class="f104-btn" onclick="atsCruceAbrir(\'ventas\')" title="Cruza el reporte de ventas del cliente con el mayor, factura por factura">Explicar diferencias de ventas</button><button type="button" class="f104-btn" onclick="atsCruceAbrir(\'compras\')" title="Cruza el reporte de compras del cliente con el IVA en compras del mayor">Explicar diferencias de IVA en compras</button><span style="font-size:11px;color:#8a8a82">Usa los reportes de la pestaña «Ventas y compras (reportes)»</span></div>'
         + '<div class="overflow-x-auto" style="overflow-x:auto;padding:0 10px 10px"><table class="f104" style="min-width:2400px"><thead>' + H1 + '</thead><tbody>' + cuerpo + tot + '</tbody></table></div>'
         + f104Detalle(FILAS)
         + '<div class="f104-h">Conciliación de retenciones en la fuente del IVA declaradas contra libros</div>'
@@ -20557,11 +20558,107 @@ ${cont.innerHTML}
         + ['Comprobantes', 'Base tarifa 15%', 'Base tarifa 0%', 'IVA', 'IVA retenido', 'Comprobantes', 'Base tarifa 15%', 'Base tarifa 0%', 'IVA', 'En ventas 15%', 'En ventas 0%', 'En IVA compras', 'En retenciones'].map(t => '<th>' + t + '</th>').join('') + '</tr>';
       c.innerHTML = '<style>.f104{border-collapse:collapse;font-size:12px;color:#2b2b27;width:100%}.f104 th{background:#f4f4f1;border:1px solid #dfdfdb;padding:4px 6px;font-weight:700;font-size:10.5px;text-align:center;line-height:1.25}.f104 th.g{background:#ecece8;font-size:11px}.f104 td{border:1px solid #ececE8;padding:2px 6px;white-space:nowrap}.f104 td.n{text-align:right;font-variant-numeric:tabular-nums}.f104 td.mes,.f104 th.mes{text-align:left;font-weight:600;min-width:84px}.f104 th.mes{background:#ecece8}.f104 tr.tot td{font-weight:700;border-top:1px solid #cfcfc8;background:#faf9f6}</style>'
         + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Reportes de ventas y compras del cliente (ATS, por mes)</div><div style="font-size:12px;color:#6b6b63;margin-top:2px;line-height:1.5">Suba aquí los Excel mensuales que entrega el cliente (hojas de compras y de ventas). Puede elegir varios a la vez: la aplicación detecta el mes de cada uno por sus fechas y guarda cada factura. Si vuelve a subir un mes, reemplaza el anterior. Las notas de crédito (tipo 04) restan; las líneas repetidas de retención del mismo comprobante (tipo de registro «VTA-RET…») solo aportan el IVA retenido y no suman a las ventas. Los títulos de las columnas se reconocen por su nombre, así que el orden de las columnas no importa.</div></div>'
-        + '<div style="padding:8px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label style="font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:5px 12px;background:#fff;cursor:' + (S.busy ? 'wait' : 'pointer') + '">' + (S.busy ? 'Procesando…' : 'Subir reportes de ventas y compras (Excel)') + '<input type="file" accept=".xlsx,.xls" multiple style="display:none" ' + (S.busy ? 'disabled ' : '') + 'onchange="atsSubir(this)"></label></div>'
+        + '<div style="padding:8px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label style="font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:5px 12px;background:#fff;cursor:' + (S.busy ? 'wait' : 'pointer') + '">' + (S.busy ? 'Procesando…' : 'Subir reportes de ventas y compras (Excel)') + '<input type="file" accept=".xlsx,.xls" multiple style="display:none" ' + (S.busy ? 'disabled ' : '') + 'onchange="atsSubir(this)"></label>' + (hay ? '<button type="button" onclick="atsCruceAbrir(\'ventas\')" style="font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:5px 12px;background:#fff">Explicar diferencias de ventas</button><button type="button" onclick="atsCruceAbrir(\'compras\')" style="font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:5px 12px;background:#fff">Explicar diferencias de IVA en compras</button>' : '') + '</div>'
         + (S.msg ? '<div style="margin:0 14px 6px;font-size:12px;color:' + RCOL + '">' + e(S.msg) + '</div>' : '')
         + (S.log.length ? '<div style="margin:0 14px 8px;font-size:12px;color:#55554f;line-height:1.5">' + S.log.map(x => '<div>' + e(x) + '</div>').join('') + '</div>' : '')
         + (hay ? '<div class="overflow-x-auto" style="overflow-x:auto;padding:0 10px 10px"><table class="f104" style="min-width:1500px"><thead>' + H + '</thead><tbody>' + cuerpo + totFila + '</tbody></table></div><div style="padding:0 14px 14px;font-size:11px;color:#6b6b63;line-height:1.55">Las diferencias comparan el reporte del cliente con lo que sale del mayor en «Movimientos mensuales». Una diferencia aquí es la pista para ver qué facturas están en un lado y no en el otro; el cruce factura por factura es el siguiente paso.</div>' : '<p style="padding:6px 14px;font-size:12px;color:#6b6b63">Todavía no hay reportes guardados para este cliente, año y visita.</p>');
       c.scrollTop = sc;
+    }
+    // ===== Cruce factura por factura: reporte del cliente contra el mayor (explica las diferencias del cuadre) =====
+    const AC_CFG = { ventas: { blk: 'ing', tipo: 'V', tit: 'Ventas (ingresos)', val: 'base de ventas' }, compras: { blk: 'ivac', tipo: 'C', tit: 'IVA en compras', val: 'IVA' } };
+    const AC_CAUSAS = [['sr', 'Está en el reporte y no en libros'], ['sl', 'Está en libros y no en el reporte'], ['mo', 'Distinto valor'], ['me', 'Distinto mes'], ['ta', 'Tarifa distinta (15% / 0%)'], ['sn', 'En libros sin número de comprobante']];
+    const AC_AYUDA = { sr: 'La factura figura en el reporte del cliente pero no se encontró en las cuentas marcadas del mayor (puede estar en otra cuenta, sin número o sin contabilizar).', sl: 'La factura figura en el mayor pero no en el reporte del cliente (puede ser un ajuste, una factura anulada o de otro período).', mo: 'La factura está en los dos lados pero con distinto valor.', me: 'La factura está en los dos lados con el mismo valor pero en meses distintos: no cambia el total del año, solo el mes.', ta: 'Mismo valor y mes, pero en el reporte va con una tarifa (15% o 0%) y en libros con otra: no cambia el total, cambia entre columnas.', sn: 'Líneas del mayor sin número de comprobante (asientos de diario, ajustes); no se pueden cruzar una por una.' };
+    async function atsCruceCalcular(clave) {
+      const cfg = AC_CFG[clave], b = MV_BLQ.find(x => x.k === cfg.blk), anio = Number(nmE.anio);
+      let S = nmE.mv;
+      if (!S || !S.cargado || S.key !== nmE.cliente + '|' + anio + '|' + nmE.visita) { await mvCargar(); S = nmE.mv; }
+      if (!S || S.error) throw new Error((S && S.error) || 'No se pudo leer el mayor.');
+      if (!S.ids.length) throw new Error('No hay un mayor contable completo ya resumido para este cliente, año y visita.');
+      if (!S.lin) S.lin = {};
+      const sel = mvSel(b), falta = sel.filter(cu => !(cu in S.lin) && S.ctas[cu]);
+      for (let i = 0; i < falta.length; i += 4) await Promise.all(falta.slice(i, i + 4).map(async cu => { const r = await supabaseClient.rpc('mayor_clasif_lineas_app', { p_archivo: S.ctas[cu].arch, p_cuenta: cu, p_mes: null }); if (r.error) throw r.error; S.lin[cu] = r.data || []; }));
+      const rp = await supabaseClient.rpc('ats_facturas_app', { p_cliente: nmE.cliente, p_anio: anio, p_visita: nmE.visita, p_tipo: cfg.tipo });
+      if (rp.error) throw rp.error;
+      const rep = rp.data || [];
+      if (!rep.length) throw new Error('Todavía no hay reportes de ' + (clave === 'ventas' ? 'ventas' : 'compras') + ' guardados. Súbalos primero en la pestaña «Ventas y compras (reportes)».');
+      const REs = mvRe(b), LIs = mvLi(b);
+      const efe = (cu, m, fk) => (REs.find(r => r.c === cu && r.m === m && r.f === fk) || REs.find(r => r.c === cu && r.m === 0 && r.f === fk) || {}).t || mvDefRe(b, cu, fk);
+      const GR = clave === 'ventas' ? { fac: 'g', aj: 'g', fac0: 'z', aj0: 'z', fac0s: 'z', aj0s: 'z' } : { mov: 'g' };
+      const L = {};
+      sel.forEach(cu => (S.lin[cu] || []).forEach(x => {
+        if (String(x.m).slice(0, 4) !== String(anio)) return;
+        const mm = Number(String(x.m).slice(5, 7)), base = b.filas.find(f => f[2].includes(x.cat)); if (!base) return;
+        let fin = efe(cu, mm, base[0]) || base[0];
+        if (x.comp) { const li = LIs.find(r => r.c === cu && r.m === mm && r.comp === x.comp && r.f === fin); if (li) fin = li.t; }
+        const gr = GR[fin]; if (!gr) return;
+        const v = b.nat === 'cr' ? Number(x.cr) - Number(x.db) : Number(x.db) - Number(x.cr);
+        const key = x.comp || ('sin|' + cu + '|' + mm), q = L[key] || (L[key] = { c: x.comp || null, cu, tot: 0, g: 0, z: 0, ms: {}, t: x.t, d: x.d });
+        q[gr] += v; q.tot += v; q.ms[mm] = (q.ms[mm] || 0) + v;
+      }));
+      const R = {};
+      rep.forEach(x => {
+        const key = x.c || ('sinr|' + x.m), q = R[key] || (R[key] = { c: x.c || null, tot: 0, g: 0, z: 0, ms: {} });
+        const g = clave === 'ventas' ? Number(x.g) || 0 : Number(x.i) || 0, z = clave === 'ventas' ? Number(x.z) || 0 : 0;
+        q.g += g; q.z += z; q.tot += g + z; q.ms[x.m] = (q.ms[x.m] || 0) + g + z;
+      });
+      const dom = ms => { let mk = 0, mv = -1; Object.keys(ms).forEach(k => { if (Math.abs(ms[k]) > mv) { mv = Math.abs(ms[k]); mk = Number(k); } }); return mk; };
+      const TOL = 0.05, filas = [], mat = {};
+      const suma = (m, causa, v) => { const q = mat[m] || (mat[m] = { sr: 0, sl: 0, mo: 0, me: 0, sn: 0, ta: 0, nta: 0, tot: 0 }); q[causa] += v; if (causa !== 'ta') q.tot += v; };
+      Object.keys(Object.assign({}, R, L)).forEach(k => {
+        const r = R[k], l = L[k]; let causa = null;
+        const mR = r ? dom(r.ms) : 0, mL = l ? dom(l.ms) : 0;
+        if (r && !l) causa = 'sr'; else if (l && !r) causa = l.c ? 'sl' : 'sn';
+        else if (Math.abs(r.tot - l.tot) > TOL) causa = 'mo';
+        else if (clave === 'ventas' && Math.abs(r.tot) > TOL && ((Math.abs(r.g) >= Math.abs(r.z)) !== (Math.abs(l.g) >= Math.abs(l.z)))) causa = 'ta';
+        else if (mR !== mL) causa = 'me';
+        if (!causa) return;
+        const d = mvR((r ? r.tot : 0) - (l ? l.tot : 0));
+        filas.push({ c: (r && r.c) || (l && l.c) || '(sin número)', causa, mR, mL, r: r ? mvR(r.tot) : null, l: l ? mvR(l.tot) : null, d, gR: r ? (Math.abs(r.g) >= Math.abs(r.z) ? '15%' : '0%') : '', gL: l ? (Math.abs(l.g) >= Math.abs(l.z) ? '15%' : '0%') : '', t: (l && l.t) || '', cu: l ? l.cu : '' });
+        if (causa === 'ta') { suma(mL || mR, 'ta', mvR(r.tot)); mat[mL || mR].nta++; return; }
+        if (r) suma(mR, causa, r.tot); if (l) suma(mL, causa, -l.tot);
+      });
+      filas.sort((p, q) => Math.abs(q.d) - Math.abs(p.d) || (q.r || 0) - (p.r || 0));
+      return { clave, filas, mat, nRep: Object.keys(R).length, nLib: Object.keys(L).length };
+    }
+    async function atsCruceAbrir(clave) {
+      if (!nmE.cliente) return;
+      nmE.atsC = { clave, est: nmE.atsC && nmE.atsC.key === nmE.cliente + '|' + nmE.anio + '|' + nmE.visita ? nmE.atsC.est : {}, key: nmE.cliente + '|' + nmE.anio + '|' + nmE.visita, f: { mes: 0, causa: '' } };
+      const S = nmE.atsC; atsCrucePintar();
+      if (!S.est[clave]) {
+        S.est[clave] = { cargando: true };
+        try { S.est[clave] = { datos: await atsCruceCalcular(clave) }; } catch (x) { S.est[clave] = { error: (x && x.message) || String(x) }; }
+        if (nmE.atsC === S) atsCrucePintar();
+      }
+    }
+    function atsCruceCerrar() { const bx = document.getElementById('ats-cruce-modal'); if (bx) bx.remove(); }
+    function atsCruceTab(c) { if (nmE.atsC) { nmE.atsC.f = { mes: 0, causa: '' }; atsCruceAbrir(c); } }
+    function atsCruceFiltro(mes, causa) { const S = nmE.atsC; if (!S) return; S.f = { mes: Number(mes) || 0, causa: causa || '' }; atsCrucePintar(); }
+    function atsCrucePintar() {
+      const S = nmE.atsC; if (!S) return; const e = escapeHtml; let box = document.getElementById('ats-cruce-modal');
+      if (!box) { box = document.createElement('div'); box.id = 'ats-cruce-modal'; box.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:9999;background:rgba(40,40,36,.35);display:flex;align-items:center;justify-content:center;padding:16px'; document.body.appendChild(box); }
+      const st = S.est[S.clave] || { cargando: true }, cfg = AC_CFG[S.clave], fmt = x => mvR(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const tabs = Object.keys(AC_CFG).map(k => '<button type="button" onclick="atsCruceTab(\'' + k + '\')" style="font-size:12px;border:1px solid ' + (k === S.clave ? '#2b2b27' : '#cfcfc8') + ';border-radius:6px;padding:3px 12px;background:' + (k === S.clave ? '#2b2b27;color:#fff' : '#fff') + '">' + e(AC_CFG[k].tit) + '</button>').join(' ');
+      let cuerpo = '';
+      if (st.cargando) cuerpo = '<p style="font-size:12px;color:#6b6b63;padding:14px 0">Cruzando el reporte del cliente con el mayor, factura por factura… (la primera vez lee las cuentas del mayor y puede tardar)</p>';
+      else if (st.error) cuerpo = '<p style="font-size:12px;color:#b42318;padding:14px 0">' + e(st.error) + '</p>';
+      else {
+        const D = st.datos, meses = Object.keys(D.mat).map(Number).filter(m => m >= 1 && m <= 12).sort((a, b) => a - b), F = S.f;
+        const cols = AC_CAUSAS.filter(c => S.clave === 'ventas' || c[0] !== 'ta');
+        const cel = (v, m, c) => Math.abs(v) < 0.005 ? '<td style="padding:2px 6px;text-align:right;color:#c4c4bd">0.00</td>' : '<td style="padding:2px 6px;text-align:right"><a href="#" onclick="atsCruceFiltro(' + m + ',\'' + c + '\');return false" style="color:inherit;border-bottom:1px dotted #8a8a82;text-decoration:none">' + fmt(v) + '</a></td>';
+        const tr = meses.map(m => { const q = D.mat[m]; return '<tr style="border-bottom:1px solid #ecece8"><td style="padding:2px 6px;font-weight:600">' + F104_MESES[m - 1] + '</td>' + cols.map(c => cel(q[c[0]], m, c[0])).join('') + '<td style="padding:2px 6px;text-align:right;font-weight:700">' + fmt(q.tot) + '</td></tr>'; }).join('');
+        const tot = c => meses.reduce((t, m) => t + D.mat[m][c], 0);
+        const totF = '<tr style="background:#faf9f6;font-weight:700"><td style="padding:2px 6px">TOTAL</td>' + cols.map(c => '<td style="padding:2px 6px;text-align:right">' + fmt(tot(c[0])) + '</td>').join('') + '<td style="padding:2px 6px;text-align:right">' + fmt(tot('tot')) + '</td></tr>';
+        const vis = D.filas.filter(x => (!F.mes || x.mL === F.mes || x.mR === F.mes) && (!F.causa || x.causa === F.causa));
+        const nomC = c => (AC_CAUSAS.find(x => x[0] === c) || [, c])[1];
+        const det = vis.slice(0, 400).map(x => '<tr style="border-bottom:1px solid #ecece8"><td style="padding:2px 6px;white-space:nowrap">' + e(x.c) + '</td><td style="padding:2px 6px">' + e(nomC(x.causa)) + '</td><td style="padding:2px 6px">' + (x.mR ? F104_MESES[x.mR - 1] : '—') + '</td><td style="padding:2px 6px">' + (x.mL ? F104_MESES[x.mL - 1] : '—') + '</td><td style="padding:2px 6px;text-align:right">' + (x.r === null ? '—' : fmt(x.r)) + '</td><td style="padding:2px 6px;text-align:right">' + (x.l === null ? '—' : fmt(x.l)) + '</td><td style="padding:2px 6px;text-align:right;font-weight:700">' + fmt(x.d) + '</td>' + (S.clave === 'ventas' ? '<td style="padding:2px 6px;text-align:center">' + e(x.gR || '—') + ' / ' + e(x.gL || '—') + '</td>' : '') + '<td style="padding:2px 6px;color:#6b6b63;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + e((x.cu ? x.cu + ' · ' : '') + x.t) + '">' + e(String(x.t || '').slice(0, 60)) + '</td></tr>').join('');
+        cuerpo = '<div style="font-size:12px;color:#55554f;padding:6px 0;line-height:1.5">Se compararon ' + D.nRep + ' comprobantes del reporte con ' + D.nLib + ' del mayor (cuentas marcadas en Movimientos mensuales, con las reclasificaciones ya hechas). Cada cifra es «reporte menos libros» de ' + e(cfg.val) + '. Pulse una cifra para ver las facturas.</div>'
+          + '<div style="overflow:auto;border:1px solid #e3e3de;border-radius:6px"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:#f4f4f1"><th style="padding:3px 6px;text-align:left">Mes</th>' + cols.map(c => '<th style="padding:3px 6px;text-align:right" title="' + e(AC_AYUDA[c[0]]) + '">' + e(c[1]) + '</th>').join('') + '<th style="padding:3px 6px;text-align:right">Diferencia total</th></tr></thead><tbody>' + (tr || '<tr><td colspan="8" style="padding:10px;color:#6b6b63">No hay diferencias entre el reporte y el mayor.</td></tr>') + totF + '</tbody></table></div>'
+          + '<div style="font-size:11px;color:#8a8a82;padding:3px 0">' + (S.clave === 'ventas' ? 'La columna «Tarifa distinta» no suma a la diferencia total: indica facturas que están en 15% en un lado y en 0% en el otro. ' : '') + 'Pase el cursor sobre el título de cada causa para ver qué significa.</div>'
+          + '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0 4px;font-size:12px"><b>Facturas</b><label>Mes <select onchange="atsCruceFiltro(this.value,\'' + e(F.causa) + '\')" style="border:1px solid #cfcfc8;border-radius:4px;font-size:12px"><option value="0">Todos</option>' + meses.map(m => '<option value="' + m + '"' + (F.mes === m ? ' selected' : '') + '>' + F104_MESES[m - 1] + '</option>').join('') + '</select></label><label>Causa <select onchange="atsCruceFiltro(' + F.mes + ',this.value)" style="border:1px solid #cfcfc8;border-radius:4px;font-size:12px"><option value="">Todas</option>' + cols.map(c => '<option value="' + c[0] + '"' + (F.causa === c[0] ? ' selected' : '') + '>' + e(c[1]) + '</option>').join('') + '</select></label></div>'
+          + '<div style="max-height:40vh;overflow:auto;border:1px solid #e3e3de;border-radius:6px"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:#f4f4f1;position:sticky;top:0"><th style="padding:3px 6px;text-align:left">Comprobante</th><th style="padding:3px 6px;text-align:left">Causa</th><th style="padding:3px 6px;text-align:left">Mes en reporte</th><th style="padding:3px 6px;text-align:left">Mes en libros</th><th style="padding:3px 6px;text-align:right">Reporte</th><th style="padding:3px 6px;text-align:right">Libros</th><th style="padding:3px 6px;text-align:right">Diferencia</th>' + (S.clave === 'ventas' ? '<th style="padding:3px 6px">Tarifa reporte / libros</th>' : '') + '<th style="padding:3px 6px;text-align:left">Detalle del mayor</th></tr></thead><tbody>' + (det || '<tr><td colspan="9" style="padding:10px;color:#6b6b63">No hay facturas con ese filtro.</td></tr>') + '</tbody></table></div>'
+          + '<div style="font-size:11px;color:#8a8a82;padding:3px 0">' + vis.length + ' factura(s)' + (vis.length > 400 ? ' (se muestran las 400 de mayor diferencia; filtre por mes o causa)' : '') + '. Para reclasificar una factura use Movimientos mensuales (el clic en el valor abre «Ver las facturas y mover una por una»).</div>';
+      }
+      box.innerHTML = '<div style="background:#fff;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.25);width:min(1100px,100%);max-height:92vh;overflow:auto;padding:14px 16px"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div><div style="font-size:14px;font-weight:800;color:#2b2b27">Explicación de las diferencias: reporte del cliente contra libros</div><div style="display:flex;gap:6px;padding-top:6px">' + tabs + '</div></div><button type="button" onclick="atsCruceCerrar()" style="font-size:12px;border:1px solid #cfcfc8;border-radius:6px;padding:3px 10px;background:#fff">Cerrar</button></div>' + cuerpo + '</div>';
     }
     // Desde el cuadro del IVA: ir al renglón de Movimientos mensuales del que sale el valor y resaltar el mes
     function mvIr(blk, fila, m) {
