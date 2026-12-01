@@ -20527,6 +20527,12 @@ ${cont.innerHTML}
       try {
         const r = await supabaseClient.rpc('ats_resumen_app', { p_cliente: nmE.cliente, p_anio: Number(nmE.anio), p_visita: nmE.visita });
         if (r.error) throw r.error; S.res = r.data || [];
+        if (!S.res.length) {
+          const o = await supabaseClient.from('ats_comprobantes').select('anio,visita').eq('cliente_id', nmE.cliente).limit(5000);
+          const set = {}; ((o && o.data) || []).forEach(x => { set[x.anio + ' · ' + x.visita] = 1; });
+          const ks = Object.keys(set);
+          if (ks.length) S.otros = ks.sort();
+        }
       } catch (x) { S.msg = 'No se pudo leer lo guardado: ' + (x.message || x); }
       S.cargado = true; if (nmE.tab === 'ats' && nmE.ats === S) atsPintar();
     }
@@ -20593,7 +20599,7 @@ ${cont.innerHTML}
         + '<div style="padding:8px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label style="font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:5px 12px;background:#fff;cursor:' + (S.busy ? 'wait' : 'pointer') + '">' + (S.busy ? 'Procesando…' : 'Subir reportes de ventas y compras (Excel)') + '<input type="file" accept=".xlsx,.xls" multiple style="display:none" ' + (S.busy ? 'disabled ' : '') + 'onchange="atsSubir(this)"></label>' + (hay ? '<button type="button" onclick="atsCruceAbrir(\'ventas\')" style="font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:5px 12px;background:#fff">Explicar diferencias de ventas</button><button type="button" onclick="atsCruceAbrir(\'compras\')" style="font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:5px 12px;background:#fff">Explicar diferencias de IVA en compras</button>' : '') + '</div>'
         + (S.msg ? '<div style="margin:0 14px 6px;font-size:12px;color:' + RCOL + '">' + e(S.msg) + '</div>' : '')
         + (S.log.length ? '<div style="margin:0 14px 8px;font-size:12px;color:#55554f;line-height:1.5">' + S.log.map(x => '<div>' + e(x) + '</div>').join('') + '</div>' : '')
-        + (hay ? '<div class="overflow-x-auto" style="overflow-x:auto;padding:0 10px 10px"><table class="f104" style="min-width:1500px"><thead>' + H + '</thead><tbody>' + cuerpo + totFila + '</tbody></table></div><div style="padding:0 14px 14px;font-size:11px;color:#6b6b63;line-height:1.55">Las diferencias comparan el reporte del cliente con lo que sale del mayor en «Movimientos mensuales». Una diferencia aquí es la pista para ver qué facturas están en un lado y no en el otro; el cruce factura por factura es el siguiente paso.</div>' : '<p style="padding:6px 14px;font-size:12px;color:#6b6b63">Todavía no hay reportes guardados para este cliente, año y visita.</p>');
+        + (hay ? '<div class="overflow-x-auto" style="overflow-x:auto;padding:0 10px 10px"><table class="f104" style="min-width:1500px"><thead>' + H + '</thead><tbody>' + cuerpo + totFila + '</tbody></table></div><div style="padding:0 14px 14px;font-size:11px;color:#6b6b63;line-height:1.55">Las diferencias comparan el reporte del cliente con lo que sale del mayor en «Movimientos mensuales». Una diferencia aquí es la pista para ver qué facturas están en un lado y no en el otro; el cruce factura por factura es el siguiente paso.</div>' : '<p style="padding:6px 14px;font-size:12px;color:#6b6b63">Todavía no hay reportes guardados para este cliente, año y visita (' + e(String(nmE.cliente)) + ' · ' + e(String(nmE.anio)) + ' · ' + e(String(nmE.visita)) + ').' + (S.otros && S.otros.length ? ' Sí hay reportes guardados en: <b>' + e(S.otros.join('; ')) + '</b>. Cambie el año o la visita arriba para verlos.' : '') + '</p>');
       c.scrollTop = sc;
     }
     // ===== Cruce factura por factura: reporte del cliente contra el mayor (explica las diferencias del cuadre) =====
