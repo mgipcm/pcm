@@ -21176,7 +21176,7 @@ ${cont.innerHTML}
           const mn = S.menu;
           if (mn && mn.k === b.k && mn.f === fk && mn.cu === cu && mn.m === m) {
             let o = '<option value="">Elegir…</option>';
-            if ((b.filas.find(f2 => f2[0] === fk) || [, , []])[2].length && !efe(cu, m, fk)) o += '<option value="li">Ver las facturas y mover una por una…</option>';
+            if ((b.filas.find(f2 => f2[0] === fk) || [, , []])[2].length) o += '<option value="li">Ver las facturas y mover una por una…</option>';
             if (LIs.some(r => r.c === cu && r.m === m && r.t === fk)) o += '<option value="lv">Ver las facturas movidas a este renglón…</option>';
             if (!efe(cu, m, fk) && Math.abs(propio(cu, m, fk)) >= 0.005) b.filas.filter(f2 => f2[0] !== fk).forEach(f2 => { o += '<option value="mv|' + f2[0] + '|1">Mover este mes a «' + e(f2[3] || f2[1]) + '»</option><option value="mv|' + f2[0] + '|0">Mover todos los meses a «' + e(f2[3] || f2[1]) + '»</option>'; });
             b.filas.forEach(f2 => { if (f2[0] !== fk && efe(cu, m, f2[0]) === fk) o += '<option value="rt|' + f2[0] + '">Devolver a «' + e(f2[3] || f2[1]) + '» (' + e(mvF(propio(cu, m, f2[0])).replace(/<[^>]+>/g, '')) + ')</option>'; });
