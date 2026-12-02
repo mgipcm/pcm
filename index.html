@@ -21651,7 +21651,7 @@ ${cont.innerHTML}
         const ov = ppE.mapa[b.codigo]; let k = null;
         if (ov !== undefined) k = ov === '-' ? null : ov;
         else if (b.sumaria === 'AR') k = null; // intangibles: se analizan en su propia sumaria; solo entran si el auditor las asigna
-        else { const as = stems(b.cuenta); let mejor = 0; cs.forEach(c => { const sc = c.st.filter(s => as.includes(s)).reduce((a, s) => a + 1 / cuenta[s].size, 0); if (sc > mejor + 1e-9 || (Math.abs(sc - mejor) < 1e-9 && sc > 0 && k && c.st.length < (cs.find(x => x.k === k) || { st: [] }).st.length)) { mejor = sc; k = c.k; } }); if (!mejor) k = null; }
+        else { const as = stems(b.cuenta); let mejor = 0; cs.forEach(c => { const sc = c.st.filter(s => as.includes(s)).reduce((a, s) => a + 1 / cuenta[s].size, 0); if (sc > mejor + 1e-9 || (Math.abs(sc - mejor) < 1e-9 && sc > 0 && k && c.st.length < (cs.find(x => x.k === k) || { st: [] }).st.length)) { mejor = sc; k = c.k; } }); if (!mejor) k = null; const inm = /local|edificio|terreno|adecuaci|construcci|inmueble/; if (k && inm.test(obClave(b.cuenta)) && !inm.test(obClave(k))) k = null; /* inmuebles, locales y mejoras no son una clase de equipo aunque el nombre diga «maquinaria»: se analizan aparte o los asigna el auditor */ }
         porCta[b.codigo] = k;
       });
       return porCta;
