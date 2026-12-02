@@ -23567,7 +23567,9 @@ ${cont.innerHTML}
       ['RC-07.1 y RC-07.2 Fondo de reserva con el IESS', q => /RC-07\.[12]/.test(q.titulo || '')],
       ['RC-06.5 y RC-06.6 Préstamos del IESS', q => /RC-06\.[56]/.test(q.titulo || '')],
       ['RC-07 Fondo de reserva', q => /RC-07/.test(q.titulo || '')],
-      ['RC-08 Anticipos y préstamos a empleados', q => /RC-08/.test(q.titulo || '')]
+      ['RC-08 Anticipos y préstamos a empleados', q => /RC-08(?![.\d])/.test(q.titulo || '')],
+      ['RC-08.1 Descuentos de anticipos y préstamos: roles contra mayor', q => /RC-08\.1/.test(q.titulo || '')],
+      ['RC-02.3 Bases del IESS: todos los ingresos del rol contra la planilla', q => /RC-02\.3/.test(q.titulo || '') && /bases? del iess|todos los ingresos/i.test(q.titulo || '')]
     ];
     // Signo: el balance de comprobación trae los pasivos en negativo. Si el mayor (y el análisis) vienen con el signo contrario pero el mismo valor, se leen con el signo del balance.
     function nmCuaSigno(f, sum) {
