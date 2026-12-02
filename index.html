@@ -20436,7 +20436,7 @@ ${cont.innerHTML}
       if (tok === nmE.mvTok && nmE.tab === 'movs') mvPintar(true);
       if (tok === nmE.mvTok && nmE.tab === 'f104') f104Pintar(true);
       if (tok === nmE.mvTok && nmE.tab === 'f103') f103Pintar(true);
-      if (tok === nmE.mvTok && nmE.tab === 'movs' && NM_CTX.hoja === 'impuestos' && S.ids.length && !S.errores.length && !(('mv_auto0_' + nmE.anio) in S.mapeo)) mvAutoTarifa0(true);
+      if (tok === nmE.mvTok && nmE.tab === 'movs' && NM_CTX.hoja === 'impuestos' && S.ids.length && !S.errores.length && !(('mv_auto0b_' + nmE.anio) in S.mapeo)) mvAutoTarifa0(true);
     }
     async function mvGuardar(b, cuentas) {
       const S = nmE.mv; if (!S) return;
@@ -20566,7 +20566,7 @@ ${cont.innerHTML}
     // ===== Tarifa 0% sin derecho a crédito tributario: se toma del reporte de ventas (ATS) y se busca por número de factura en el mayor =====
     function mvAutoCaja() {
       const S = nmE.mv, A = S.auto || {}, e = escapeHtml;
-      return '<div style="margin:6px 14px;padding:8px 10px;border:1px solid #dcdcd6;background:#faf9f6;border-radius:8px;font-size:12px;color:#4a4a44;line-height:1.5"><b>Tarifa 0% sin derecho a crédito tributario.</b> La aplicación toma del reporte de ventas (ATS) subido las facturas que no generan IVA, las busca en las cuentas marcadas del mayor (por número de factura o, si el mayor no lo trae, por cédula o RUC del cliente y valor) y las pasa al renglón de tarifa 0% sin derecho a crédito: dejan de contar en la tarifa 15%. Se aplica sola la primera vez; puede repetirlo cuando cambie el reporte o las cuentas.'
+      return '<div style="margin:6px 14px;padding:8px 10px;border:1px solid #dcdcd6;background:#faf9f6;border-radius:8px;font-size:12px;color:#4a4a44;line-height:1.5"><b>Tarifa 0% sin derecho a crédito tributario.</b> La aplicación toma del reporte de ventas (ATS) subido las facturas que no generan IVA, las busca en las cuentas marcadas del mayor (por número de factura o, si el mayor no lo trae, por el número final del documento o por cédula o RUC del cliente, siempre con el mismo valor) y las pasa al renglón de tarifa 0% sin derecho a crédito: dejan de contar en la tarifa 15%. Se aplica sola la primera vez; puede repetirlo cuando cambie el reporte o las cuentas.'
         + ' <button type="button" ' + (A.busy ? 'disabled ' : '') + 'onclick="mvAutoTarifa0(false)" style="margin-left:6px;font-size:12px;border:1px solid #cfcfc8;border-radius:6px;padding:2px 10px;background:#fff;color:#2b2b27">' + (A.busy ? 'Revisando…' : '↻ Aplicar según el reporte de ventas') + '</button>'
         + (A.msg ? '<div style="margin-top:4px;color:#2b2b27">' + e(A.msg) + '</div>' : '') + '</div>';
     }
@@ -20602,19 +20602,20 @@ ${cont.innerHTML}
         grupos.forEach(q => { const k = nk(q.comp); if (cero.has(k) && !hallados.has(k)) mover(q, k); else sinMatch.push(q); });
         // segunda pasada: por cliente y valor (mismo mes primero, luego cualquier mes)
         sinMatch.forEach(q => {
-          if (!q.id || Math.abs(q.v) < 0.005) return;
-          const cand = [...cero.entries()].filter(([k, x]) => !hallados.has(k) && x.id === q.id && Math.abs(x.z - q.v) < 0.015);
+          if (Math.abs(q.v) < 0.005) return;
+          const sq = String(q.comp).match(/(\d+)\s*$/), sqk = sq ? sq[1].replace(/^0+/, '') : '';
+          const cand = [...cero.entries()].filter(([k, x]) => !hallados.has(k) && Math.abs(x.z - q.v) < 0.015 && ((q.id && x.id === q.id) || (sqk && String(x.c).match(/(\d+)\s*$/) && String(x.c).match(/(\d+)\s*$/)[1].replace(/^0+/, '') === sqk && Number(x.m) === q.m)));
           const hit = cand.find(([, x]) => Number(x.m) === q.m) || cand[0];
           if (hit) { mover(q, hit[0]); nPorId++; }
         });
         const noHall = [...cero.entries()].filter(([k]) => !hallados.has(k)), zNo = noHall.reduce((t, [, x]) => t + x.z, 0), zTot = [...cero.values()].reduce((t, x) => t + x.z, 0);
         const f2 = x => mvR(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        A.msg = 'El reporte de ventas tiene ' + cero.size + ' factura(s) de tarifa 0% por ' + f2(zTot) + '. Se movieron ' + n + ' comprobante(s) del mayor por ' + f2(tot) + ' a tarifa 0% sin derecho a crédito tributario' + (nPorId ? ' (' + nPorId + ' ubicados por cliente y valor, porque el mayor no trae el número de la factura del SRI)' : '') + '.'
+        A.msg = 'El reporte de ventas tiene ' + cero.size + ' factura(s) de tarifa 0% por ' + f2(zTot) + '. Se movieron ' + n + ' comprobante(s) del mayor por ' + f2(tot) + ' a tarifa 0% sin derecho a crédito tributario' + (nPorId ? ' (' + nPorId + ' ubicados por cliente y valor o por el número final del documento, porque el mayor no trae el número completo del SRI)' : '') + '.'
           + (noHall.length ? ' No se hallaron en las cuentas marcadas ' + noHall.length + ' factura(s) por ' + f2(zNo) + ' (por ejemplo: ' + noHall.slice(0, 5).map(([, x]) => x.c).join(', ') + '): pueden estar sin número en el mayor o en otra cuenta.' : ' Todas se hallaron en el mayor.')
           + (mixtas ? ' Hay ' + mixtas + ' factura(s) con 15% y 0% a la vez: no se movieron, se pueden pasar a mano con el ojito del renglón.' : '');
         await mvLiGuardar(b, LIs);
-        S.mapeo['mv_auto0_' + anio] = [];
-        await supabaseClient.from('f104_mapeo').upsert({ cliente_id: nmE.cliente, clave: 'mv_auto0_' + anio, cuentas: [], modo: null, updated_at: new Date().toISOString() }, { onConflict: 'cliente_id,clave' });
+        S.mapeo['mv_auto0b_' + anio] = [];
+        await supabaseClient.from('f104_mapeo').upsert({ cliente_id: nmE.cliente, clave: 'mv_auto0b_' + anio, cuentas: [], modo: null, updated_at: new Date().toISOString() }, { onConflict: 'cliente_id,clave' });
       } catch (er) { A.msg = 'No se pudo aplicar: ' + ((er && er.message) || er); }
       finally { A.busy = false; if (nmE.mv === S) mvPintar(true); }
     }
