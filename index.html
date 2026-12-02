@@ -20566,7 +20566,7 @@ ${cont.innerHTML}
     // ===== Tarifa 0% sin derecho a crédito tributario: se toma del reporte de ventas (ATS) y se busca por número de factura en el mayor =====
     function mvAutoCaja() {
       const S = nmE.mv, A = S.auto || {}, e = escapeHtml;
-      return '<div style="margin:6px 14px;padding:8px 10px;border:1px solid #dcdcd6;background:#faf9f6;border-radius:8px;font-size:12px;color:#4a4a44;line-height:1.5"><b>Tarifa 0% sin derecho a crédito tributario.</b> La aplicación toma del reporte de ventas (ATS) subido las facturas que no generan IVA, las busca por número en las cuentas marcadas del mayor y las pasa al renglón de tarifa 0% sin derecho a crédito: dejan de contar en la tarifa 15%. Se aplica sola la primera vez; puede repetirlo cuando cambie el reporte o las cuentas.'
+      return '<div style="margin:6px 14px;padding:8px 10px;border:1px solid #dcdcd6;background:#faf9f6;border-radius:8px;font-size:12px;color:#4a4a44;line-height:1.5"><b>Tarifa 0% sin derecho a crédito tributario.</b> La aplicación toma del reporte de ventas (ATS) subido las facturas que no generan IVA, las busca en las cuentas marcadas del mayor (por número de factura o, si el mayor no lo trae, por cédula o RUC del cliente y valor) y las pasa al renglón de tarifa 0% sin derecho a crédito: dejan de contar en la tarifa 15%. Se aplica sola la primera vez; puede repetirlo cuando cambie el reporte o las cuentas.'
         + ' <button type="button" ' + (A.busy ? 'disabled ' : '') + 'onclick="mvAutoTarifa0(false)" style="margin-left:6px;font-size:12px;border:1px solid #cfcfc8;border-radius:6px;padding:2px 10px;background:#fff;color:#2b2b27">' + (A.busy ? 'Revisando…' : '↻ Aplicar según el reporte de ventas') + '</button>'
         + (A.msg ? '<div style="margin-top:4px;color:#2b2b27">' + e(A.msg) + '</div>' : '') + '</div>';
     }
@@ -20576,25 +20576,40 @@ ${cont.innerHTML}
       const b = MV_BLQ.find(x => x.k === 'ing'), fila = b.filas.find(x => x[0] === 'fac'), anio = Number(nmE.anio), N = x => Number(x) || 0;
       A.busy = true; A.msg = ''; mvPintar(true);
       try {
-        const rp = await supabaseClient.rpc('ats_facturas_app', { p_cliente: nmE.cliente, p_anio: anio, p_visita: nmE.visita, p_tipo: 'V' });
+        const rp = await supabaseClient.rpc('ats_tarifa0_app', { p_cliente: nmE.cliente, p_anio: anio, p_visita: nmE.visita });
         if (rp.error) throw rp.error;
         const rep = rp.data || [];
-        if (!rep.length) { A.msg = 'No hay reporte de ventas (ATS) subido para este cliente, año y visita: súbalo en «Subir información».'; return; }
+        const rv = await supabaseClient.rpc('ats_resumen_app', { p_cliente: nmE.cliente, p_anio: anio, p_visita: nmE.visita });
+        if (rv.error) throw rv.error;
+        if (!(rv.data || []).some(x => x.tipo === 'V')) { A.msg = 'No hay reporte de ventas (ATS) subido para este cliente, año y visita: súbalo en «Subir información».'; return; }
         const nk = c => String(c || '').replace(/\D/g, '').replace(/^0+/, '');
         const cero = new Map(); let mixtas = 0;
-        rep.forEach(x => { const k = nk(x.c); if (!k) return; const g = N(x.g), z = N(x.z), i = N(x.i); if (Math.abs(g) < 0.005 && Math.abs(i) < 0.005 && Math.abs(z) >= 0.005) cero.set(k, { c: x.c, z: (cero.has(k) ? cero.get(k).z : 0) + z }); else if (Math.abs(g) >= 0.005 && Math.abs(z) >= 0.005) mixtas++; });
+        rep.forEach(x => { const k = nk(x.c); if (!k) return; const g = N(x.g), z = N(x.z); if (Math.abs(g) < 0.005) { const o = cero.get(k) || { c: x.c, m: x.m, id: nk(x.id), z: 0 }; o.z += z; cero.set(k, o); } else mixtas++; });
+        // La cédula o RUC del cliente sale en el mayor como un número grande con ".00": sirve para ubicar la factura cuando el mayor no trae el número de comprobante del SRI
+        const idDe = t => { const ms = String(t || '').match(/\d{1,3}(?:,\d{3})+\.00(?![\d,])/g) || []; for (const q of ms) { const d = q.replace(/[^\d]/g, '').slice(0, -2); if (d.length >= 9) return nk(d); } return ''; };
         const sel = mvSel(b).filter(cu => S.ctas[cu]); if (!S.lin) S.lin = {};
         const falta = sel.filter(cu => !(cu in S.lin));
         for (let i = 0; i < falta.length; i += 4) await Promise.all(falta.slice(i, i + 4).map(async cu => { const r = await supabaseClient.rpc('mayor_clasif_lineas_app', { p_archivo: S.ctas[cu].arch, p_cuenta: cu, p_mes: null }); if (r.error) throw r.error; S.lin[cu] = r.data || []; }));
-        let LIs = mvLi(b), n = 0, tot = 0; const hallados = new Set();
+        let LIs = mvLi(b), n = 0, tot = 0, nPorId = 0; const hallados = new Set();
+        const grupos = [];
         sel.forEach(cu => {
           const g = {};
-          (S.lin[cu] || []).filter(x => String(x.m).slice(0, 4) === String(anio) && fila[2].includes(x.cat) && x.comp).forEach(x => { const mm = Number(String(x.m).slice(5, 7)), key = mm + '|' + x.comp; (g[key] = g[key] || { m: mm, comp: x.comp, v: 0 }).v += Number(x.cr) - Number(x.db); });
-          Object.values(g).forEach(q => { const k = nk(q.comp); if (!cero.has(k)) return; hallados.add(k); LIs = LIs.filter(r => !(r.c === cu && r.m === q.m && r.comp === q.comp && r.f === 'fac')); LIs.push({ c: cu, m: q.m, comp: q.comp, f: 'fac', t: 'fac0s', v: q.v }); n++; tot += q.v; });
+          (S.lin[cu] || []).filter(x => String(x.m).slice(0, 4) === String(anio) && fila[2].includes(x.cat) && x.comp).forEach(x => { const mm = Number(String(x.m).slice(5, 7)), key = mm + '|' + x.comp, q = g[key] || (g[key] = { cu, m: mm, comp: x.comp, v: 0, id: idDe(x.t) }); q.v += Number(x.cr) - Number(x.db); if (!q.id) q.id = idDe(x.t); });
+          Object.values(g).forEach(q => grupos.push(q));
+        });
+        const mover = (q, k) => { hallados.add(k); LIs = LIs.filter(r => !(r.c === q.cu && r.m === q.m && r.comp === q.comp && r.f === 'fac')); LIs.push({ c: q.cu, m: q.m, comp: q.comp, f: 'fac', t: 'fac0s', v: q.v }); n++; tot += q.v; };
+        const sinMatch = [];
+        grupos.forEach(q => { const k = nk(q.comp); if (cero.has(k) && !hallados.has(k)) mover(q, k); else sinMatch.push(q); });
+        // segunda pasada: por cliente y valor (mismo mes primero, luego cualquier mes)
+        sinMatch.forEach(q => {
+          if (!q.id || Math.abs(q.v) < 0.005) return;
+          const cand = [...cero.entries()].filter(([k, x]) => !hallados.has(k) && x.id === q.id && Math.abs(x.z - q.v) < 0.015);
+          const hit = cand.find(([, x]) => Number(x.m) === q.m) || cand[0];
+          if (hit) { mover(q, hit[0]); nPorId++; }
         });
         const noHall = [...cero.entries()].filter(([k]) => !hallados.has(k)), zNo = noHall.reduce((t, [, x]) => t + x.z, 0), zTot = [...cero.values()].reduce((t, x) => t + x.z, 0);
         const f2 = x => mvR(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        A.msg = 'El reporte de ventas tiene ' + cero.size + ' factura(s) de tarifa 0% por ' + f2(zTot) + '. Se movieron ' + n + ' comprobante(s) del mayor por ' + f2(tot) + ' a tarifa 0% sin derecho a crédito tributario.'
+        A.msg = 'El reporte de ventas tiene ' + cero.size + ' factura(s) de tarifa 0% por ' + f2(zTot) + '. Se movieron ' + n + ' comprobante(s) del mayor por ' + f2(tot) + ' a tarifa 0% sin derecho a crédito tributario' + (nPorId ? ' (' + nPorId + ' ubicados por cliente y valor, porque el mayor no trae el número de la factura del SRI)' : '') + '.'
           + (noHall.length ? ' No se hallaron en las cuentas marcadas ' + noHall.length + ' factura(s) por ' + f2(zNo) + ' (por ejemplo: ' + noHall.slice(0, 5).map(([, x]) => x.c).join(', ') + '): pueden estar sin número en el mayor o en otra cuenta.' : ' Todas se hallaron en el mayor.')
           + (mixtas ? ' Hay ' + mixtas + ' factura(s) con 15% y 0% a la vez: no se movieron, se pueden pasar a mano con el ojito del renglón.' : '');
         await mvLiGuardar(b, LIs);
