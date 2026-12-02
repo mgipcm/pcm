@@ -20363,11 +20363,7 @@ ${cont.innerHTML}
     function mvCands(b) {
       const S = nmE.mv, out = [], vistos = new Set(), pref = [];
       S.bc.filter(r => b.sum.includes(String(r.sumaria || '').trim())).forEach(r => { const c = String(r.codigo).trim(); if (vistos.has(c)) return; vistos.add(c); out.push({ c, nombre: r.cuenta || (S.ctas[c] || {}).nombre || '', bc: true, saldo: Number(r.saldo) || 0 }); pref.push(c.slice(0, Math.max(4, c.length - 2))); });
-      const P = [...new Set(pref)], P2 = b.mayor ? [...new Set(out.map(x => x.c.slice(0, 2)))] : [];
-      // En ingresos también se ofrecen las cuentas del mayor de la misma clase (p. ej. provisiones que terminan el año en cero y no salen en el balance)
-      // Una cuenta que el balance de comprobación ya asigna a otra sumaria (p. ej. gastos financieros RG) no se ofrece aquí aunque empiece igual
-      const otraSum = new Set(S.bc.filter(r => !b.sum.includes(String(r.sumaria || '').trim())).map(r => String(r.codigo).trim()));
-      S.lista.forEach(c => { if (vistos.has(c) || otraSum.has(c) || !(P.some(p => c.startsWith(p)) || P2.some(p => c.startsWith(p)))) return; vistos.add(c); out.push({ c, nombre: S.ctas[c].nombre, bc: false, saldo: null }); });
+            // Solo se ofrecen las cuentas que el balance de comprobación asigna a las sumarias del bloque; cualquier otra se agrega a mano con el buscador
       ((S.mapeo['mv_' + b.k]) || []).forEach(c => { if (vistos.has(c)) return; vistos.add(c); out.push({ c, nombre: (S.ctas[c] || {}).nombre || '(no está en el mayor)', bc: false, saldo: null, man: true }); });
       return out;
     }
