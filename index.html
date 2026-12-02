@@ -23479,7 +23479,7 @@ ${cont.innerHTML}
             const ee = (b.expl || {})[String(i)]; if (ee) row.expl = ee;
             filas.push(row);
           });
-          out.push({ titulo: c.titulo || 'Cuadro', ref: c.ref, filas, deInforme: true, auto: !!c._auto });
+          out.push({ titulo: c.titulo || 'Cuadro', ref: c.ref, filas, deInforme: true, auto: !!c._auto, aud_c: c.aud_c || (Number.isInteger(c.aud) && Array.isArray(b.cab) ? String(b.cab[c.aud] == null ? '' : b.cab[c.aud]).trim() : '') });
         });
       });
       return out;
@@ -24024,7 +24024,7 @@ ${cont.innerHTML}
           const ctaRow = cuentas.length ? '<tr class="nmc-cta" style="display:none"><td colspan="'+NC+'" style="background:#f4f8fe;padding:0"><div style="margin:6px 12px 10px;padding:8px 14px;border-left:3px solid #9dbcec;background:#eef4fd;border-radius:6px;font-size:13px;line-height:1.5;color:#1e3a6e">' + cuentas.map(k => '<div style="display:flex;gap:14px;padding:1px 0"><span style="min-width:110px">' + e(k) + '</span><span style="flex:1">' + (bal[k] ? e(bal[k].nombre || '') + (bal[k].sumaria && bal[k].sumaria !== 'RC' ? ' <span style="color:#64748b">· sumaria ' + e(bal[k].sumaria) + '</span>' : '') : '<span style="color:' + RCOL + '">(no está en la sumaria)</span>') + '</span><span style="min-width:100px;text-align:right">' + (bal[k] ? fmE(bal[k].saldo) : '') + '</span></div>').join('') + '</div></td></tr>' : '';
           return '<tr><td>' + e(f.c || '') + (cuentas.length ? btnC(cuentas.length) : '') + btnI(f.ref) + (notas.length ? btnN : '') + '</td><td class="n">' + num(cuentas.length ? sum : null) + '</td><td class="n">' + num(r.may) + '</td>' + (sinCl ? '' : '<td class="n">' + num(r.aud) + '</td>') + '<td class="n" style="color:' + colDif(r.dif) + '">' + (r.dif === null ? '—' : fmE(r.dif)) + '</td><td>' + pill(P) + '</td></tr>' + filaNotas(notas, NC) + ctaRow;
         }).join('');
-        return caja((++nTit) + '. ' + (q.titulo || ''), q.ref, '<table class="v2r-t"><thead><tr><th>Concepto</th>' + th('Según sumaria', true) + th('Según mayor', true) + (sinCl ? '' : th('Análisis de Claude', true)) + th('Diferencia', true) + '<th>Estado</th></tr></thead><tbody>' + filas + '</tbody></table>');
+        return caja((++nTit) + '. ' + (q.titulo || ''), q.ref, '<table class="v2r-t"><thead><tr><th>Concepto</th>' + th('Según sumaria', true) + th('Según mayor', true) + (sinCl ? '' : th('Análisis de Claude' + (q.aud_c ? ' <span style="font-weight:400">· ' + e(q.aud_c) + '</span>' : ''), true)) + th('Diferencia', true) + '<th>Estado</th></tr></thead><tbody>' + filas + '</tbody></table>');
       };
       // Debajo de cada cuadro se muestra el cálculo y el detalle que Claude explicó en el informe (una vez por referencia)
       const calcMostrado = new Set();
