@@ -21155,6 +21155,7 @@ ${cont.innerHTML}
         const sumF = v => mvR(v.reduce((a, x) => a + x, 0));
         const cuerpo = [];
         const nomFila = fk => { const q = b.filas.find(x => x[0] === fk); return q ? (q[3] || q[1]) : fk; };
+        const brutoTit = (cu, m, fk) => { const cats = (b.filas.find(f2 => f2[0] === fk) || [, , []])[2]; let cr = 0, db = 0; (S.cache[cu] || []).forEach(r => { if (r.anio_mes === ym(m) && cats.includes(r.cat)) { cr += Number(r.creditos) || 0; db += Number(r.debitos) || 0; } }); const f = x => mvR(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return 'Créditos ' + f(cr) + ' · Débitos ' + f(db) + ' (el cuadro muestra la diferencia). '; };
         const celdaMov = (cu, m, fk, x) => {
           const mn = S.menu;
           if (mn && mn.k === b.k && mn.f === fk && mn.cu === cu && mn.m === m) {
@@ -21167,7 +21168,7 @@ ${cont.innerHTML}
           }
           const movido = b.filas.some(f2 => f2[0] !== fk && efe(cu, m, f2[0]) === fk);
           if (Math.abs(x) < 0.005 && !movido) return '<td class="n">' + mvF(x) + '</td>';
-          return '<td class="n"><a href="#" onclick="mvMenu(\'' + b.k + '\',\'' + fk + '\',\'' + e(cu) + '\',' + m + ');return false" title="Clic para reasignar este monto a otro renglón" style="text-decoration:none;color:inherit;border-bottom:1px dotted #8a8a82">' + (movido ? '↩ ' : '') + mvF(x) + '</a></td>';
+          return '<td class="n"><a href="#" onclick="mvMenu(\'' + b.k + '\',\'' + fk + '\',\'' + e(cu) + '\',' + m + ');return false" title="' + e(brutoTit(cu, m, fk)) + 'Clic para reasignar este monto a otro renglón" style="text-decoration:none;color:inherit;border-bottom:1px dotted #8a8a82">' + (movido ? '↩ ' : '') + mvF(x) + '</a></td>';
         };
         const detalle = (clave, fn, fk) => {
           if (!S.ab.has(b.k + ':' + clave)) return '';
