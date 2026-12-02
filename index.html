@@ -4913,6 +4913,8 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         const { error: ea } = await supabaseClient.from('pedidos_claude_archivos').insert([{ pedido_id: ins.id, nombre: pf.nombre, ruta, tamano: pf.tamano, tipo: pf.tipo, subido_por: nombreUsuarioActivo(), etiqueta: pcEtiquetasElegidas[i] }]);
         if (ea) falla.push(f.name + ' (' + (ea.message || ea) + ')');
       }
+      const avisoAts = await atsAutoPedido(archivos, pcEtiquetasElegidas, fila.hoja, fila.cliente_id, fila.anio, fila.visita);
+      if (avisoAts) { msg.textContent = avisoAts.trim(); msg.className = 'text-[11px] min-h-[1rem] text-slate-500'; }
       if (falla.length) { err('El pedido se creó con los archivos que sí se subieron, pero estos no: ' + falla.join('; ') + '. No hace falta cancelar: en «Mis pedidos» usa «Agregar archivos» en ese pedido para subir solo los que faltan (suele ser un corte de internet).'); cargarPedidosClaude(); return; }
       msg.textContent = 'Pedido enviado. Avisando por correo al Socio y al Supervisor…';
       const av = await avisarPedidoCorreo(ins.id, 'solicitado') + await autoAutorizarSiJefe(ins.id, 'pedido');
@@ -5113,7 +5115,8 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
           const { error: ea } = await supabaseClient.from('pedidos_claude_archivos').insert([{ pedido_id: id, nombre: pf.nombre, ruta, tamano: pf.tamano, tipo: pf.tipo, subido_por: nombreUsuarioActivo(), etiqueta: et }]);
           if (ea) falla.push(f.name);
         }
-        msg.textContent = falla.length ? 'No se subieron: ' + falla.join('; ') : 'Se agregaron ' + fs.length + ' archivo(s) al pedido.';
+        const avisoAts = await atsAutoPedido(fs, fs.map(() => et), p.hoja, p.cliente_id, p.anio, p.visita || 'final');
+        msg.textContent = (falla.length ? 'No se subieron: ' + falla.join('; ') : 'Se agregaron ' + fs.length + ' archivo(s) al pedido.') + avisoAts;
         msg.className = 'text-[11px] min-h-[1rem] ' + (falla.length ? 'text-red-600 font-bold' : 'text-slate-500');
         registrarActividad('Agregó archivos al pedido', p.sumaria + ' · ' + et, { cliente: p.cliente_id, anio: String(p.anio) });
         cargarPedidosClaude();
@@ -20859,6 +20862,7 @@ ${cont.innerHTML}
       S.cargado = true; if ((nmE.tab === 'ats' || nmE.tab === 'subir') && nmE.ats === S) atsPintar(); else if (nmE.tab === 'f104' && nmE.ats === S && typeof f104Pintar === 'function') f104Pintar(true);
     }
     async function atsSubir(inp) {
+      if (!nmE.ats || nmE.ats.key !== nmE.cliente + '|' + Number(nmE.anio) + '|' + nmE.visita) await atsCargar();
       const S = nmE.ats; const files = [].slice.call(inp.files || []); inp.value = ''; if (!S || !files.length) return;
       if (S.busy) return; S.busy = true; S.log = []; atsPintar();
       const cli = nmE.cliente, anio = Number(nmE.anio), vis = nmE.visita;
@@ -20889,6 +20893,17 @@ ${cont.innerHTML}
       try { const r = await supabaseClient.rpc('ats_resumen_app', { p_cliente: cli, p_anio: anio, p_visita: vis }); if (!r.error) S.res = r.data || []; } catch (x) { }
       S.busy = false; if ((nmE.tab === 'ats' || nmE.tab === 'subir') && nmE.ats === S) atsPintar();
       nmE.atsSub = null; if (nmE.tab === 'subir' && nmE.ats === S) nmSubirPintar();
+    }
+    // Al subir un pedido de impuestos, los Excel de reportes de ventas, compras o ATS se leen y se guardan solos (ya no hay una caja aparte)
+    async function atsAutoPedido(archivos, etiquetas, hoja, cli, anio, vis) {
+      try {
+        if (hoja !== 'impuestos' && hoja !== 'pasivosimp') return '';
+        if (nmE.cliente !== cli || Number(nmE.anio) !== Number(anio) || nmE.visita !== vis) return '';
+        const sel = archivos.filter((f, i) => /\.xlsx?$/i.test(f.name) && /^(reporte de ventas|reporte de compras|ats)/i.test(String(etiquetas[i] || '')));
+        if (!sel.length) return '';
+        await atsSubir({ files: sel, value: '' });
+        const S = nmE.ats; return S && S.log && S.log.length ? ' Reportes leídos: ' + S.log.join(' ') : '';
+      } catch (er) { return ' No se pudieron leer los reportes de ventas y compras: ' + ((er && er.message) || er); }
     }
     async function atsBorrarMes(m) {
       if (!await confirmarApp('¿Borrar los reportes de ventas y compras de ' + F104_MESES[m - 1] + '? Podrá volver a subirlos.')) return;
@@ -22667,8 +22682,8 @@ ${cont.innerHTML}
       const CB = nmCobertura(), insig = CB.n ? '<span style="display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center">' + CB.n + '</span>' : '';
       const barraInf = '<div class="flex justify-end mb-2"><button type="button" onclick="nmInformeAbrir()" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50" title="Qué información se subió, si se pudo leer y si Claude la analizó">Informe' + insig + '</button></div>';
       const anx = NM_CTX.hoja === 'ppe' ? ppCajaAnexo() : '';
-      c.innerHTML = '<div class="p-3">' + barraInf + anx + pcBarraPedido(NM_CTX.hoja, nmE.cliente, nmE.anio, nmE.visita, NM_CTX.txtSubir) + detalle + ((NM_CTX.hoja === 'impuestos' || NM_CTX.hoja === 'pasivosimp') ? '<div id="nm-ats-box" class="mt-3 bg-white border border-slate-200 rounded-xl"></div>' : '') + '</div>';
-      if (NM_CTX.hoja === 'impuestos' || NM_CTX.hoja === 'pasivosimp') atsPintar();
+      c.innerHTML = '<div class="p-3">' + barraInf + anx + pcBarraPedido(NM_CTX.hoja, nmE.cliente, nmE.anio, nmE.visita, NM_CTX.txtSubir) + detalle + '' + '</div>';
+      if ((NM_CTX.hoja === 'impuestos' || NM_CTX.hoja === 'pasivosimp') && (!nmE.ats || nmE.ats.key !== nmE.cliente + '|' + Number(nmE.anio) + '|' + nmE.visita)) atsCargar();
     }
     // ===== RC02 Gastos: subir los soportes de la muestra, validar contra el mayor y resumir =====
     const GA_ATRIB = [['cuenta', 'Cuenta'], ['valor', 'Valor'], ['iva', 'IVA'], ['ret', 'Retención'], ['conc', 'Concepto y fecha']];
