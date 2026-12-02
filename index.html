@@ -19824,8 +19824,8 @@ ${cont.innerHTML}
         const dY = dec[419], dZ = dec[615], dZ7 = dec[617], dA = dec[601], dG = dec[429], suma = ks => ks.some(k => has(dec[k])) ? f104R(ks.reduce((t, k) => t + (Number(dec[k]) || 0), 0)) : undefined, d1 = suma(['411', '412', '435']), d0 = suma(['413', '414', '415', '416']);
         const r = { m, B, E, G, H, b1, b0, bb, fh, fi, fj, fn, ini, compras, apl, fin, caus, Y: dY, Z: dZ, Z7: dZ7, AA: dA, GG: dG, D1: d1, D0: d0,
           AB: has(dY) ? f104R(dY - B) : null, AC: (has(dZ) || has(dZ7)) ? f104R((Number(dZ) || 0) + (Number(dZ7) || 0) - fin) : null, AD: has(dA) ? f104R(dA - caus) : null, AE: has(dG) ? f104R(dG - H) : null, A1: has(d1) ? f104R(d1 - b1) : null, A0: has(d0) ? f104R(d0 - bb - b0) : null };
-        const rl = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'].map(k => g(k)), rd = ['721', '723', '725', '727', '729', '731'].map(k => dec[k]);
-        r.ret = { l: rl, tot: f104R(rl.reduce((t, x) => t + x, 0) + g('rt')), d: rd, dt: dec[799], dif: rl.map((x, i) => has(rd[i]) ? f104R(rd[i] - x) : null) };
+        const rl = (MVD && MVD.retp) ? ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'].map(k => MVD.retp[k][m - 1]) : ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'].map(k => g(k)), rd = ['721', '723', '725', '727', '729', '731'].map(k => dec[k]), rtx = (MVD && MVD.retp) ? MVD.retp.rt[m - 1] : g('rt');
+        r.ret = { l: rl, tot: f104R(rl.reduce((t, x) => t + x, 0) + rtx), d: rd, dt: dec[799], dif: rl.map((x, i) => has(rd[i]) ? f104R(rd[i] - x) : null) };
         r.ret.difT = has(r.ret.dt) ? f104R(r.ret.dt - r.ret.tot) : null;
         out.push(r);
       }
@@ -20318,7 +20318,10 @@ ${cont.innerHTML}
       { k: 'ret', tit: '3. Movimiento de retenciones de IVA recibidas por mes', sub: 'Cuentas de la sumaria AH', sum: ['AH'], nat: 'db', saldos: true, def: n => /retenc/i.test(n) && /iva|i\.v\.a/i.test(n),
         filas: [['mov', 'Retenciones de IVA recibidas', ['normal', 'nc', 'provision', 'reverso', 'ajuste']], ['cie', 'Cierre de impuestos', ['cierre']]] },
       { k: 'ivav', tit: '4. Movimiento del IVA en ventas por mes', sub: 'Cuentas de la sumaria PH', sum: ['PH'], nat: 'cr', saldos: true, def: n => /iva|i\.v\.a/i.test(n) && !/retenc/i.test(n),
-        filas: [['mov', 'IVA en ventas, neto de notas de crédito', ['normal', 'nc', 'provision', 'reverso']], ['cie', 'Cierre de impuestos', ['cierre']], ['aj', 'Ajustes', ['ajuste']]] }
+        filas: [['mov', 'IVA en ventas, neto de notas de crédito', ['normal', 'nc', 'provision', 'reverso']], ['cie', 'Cierre de impuestos', ['cierre']], ['aj', 'Ajustes', ['ajuste']]] },
+      { k: 'retp', tit: '5. Movimiento de retenciones de IVA por pagar por mes', sub: 'Retenciones de IVA practicadas a proveedores. Cuentas de pasivo por impuestos (sumaria PH); si no salen aquí, agréguelas con el buscador', sum: ['PH'], nat: 'cr', saldos: true, mayor: true, def: n => /retenc/i.test(n) && /iva|i\.v\.a/i.test(n) && /pagar|retenid|proveedor|fuente/i.test(n),
+        filas: [['rt', 'Retenciones de IVA sin separar por porcentaje', ['normal', 'nc', 'provision', 'reverso']], ['r1', 'Retención de IVA por pagar del 10%', []], ['r2', 'Retención de IVA por pagar del 20%', []], ['r3', 'Retención de IVA por pagar del 30%', []], ['r4', 'Retención de IVA por pagar del 50%', []], ['r5', 'Retención de IVA por pagar del 70%', []], ['r6', 'Retención de IVA por pagar del 100%', []], ['pag', 'Pagos al SRI y cierre de impuestos', ['cierre']], ['aj', 'Ajustes', ['ajuste']]],
+        subt: [{ tras: 'r6', ks: ['rt', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6'], t: 'Total retenciones de IVA por pagar del mes (para comparar con el 799)' }] }
     ];
     function mvF(x) { x = Math.round((Number(x) || 0) * 100) / 100; if (x === 0) return '<span style="color:#c4c4bd">0.00</span>'; return x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
     function mvR(x) { return Math.round((Number(x) || 0) * 100) / 100; }
@@ -20538,7 +20541,7 @@ ${cont.innerHTML}
     }
     function mvOjo(k) { const S = nmE.mv; if (!S) return; if (S.ab.has(k)) S.ab.delete(k); else S.ab.add(k); mvPintar(true); }
     // En ingresos las reversiones son solo las de cuentas de provisión (regla compartida por el cuadro y por el anexo del formulario 104)
-    function mvDefRe(b, cu, fk) { const S = nmE.mv; return (b.k === 'ing' && fk === 'rev' && !/provisi|por facturar/i.test(((S && S.ctas[cu]) || {}).nombre || '')) ? 'fac' : null; }
+    function mvDefRe(b, cu, fk) { const S = nmE.mv; if (b.k === 'retp') { if (fk !== 'rt') return null; const mt = /(^|[^\d])(10|20|30|50|70|100)\s*%/.exec(((S && S.ctas[cu]) || {}).nombre || ''); return mt ? 'r' + (['10', '20', '30', '50', '70', '100'].indexOf(mt[2]) + 1) : null; } return (b.k === 'ing' && fk === 'rev' && !/provisi|por facturar/i.test(((S && S.ctas[cu]) || {}).nombre || '')) ? 'fac' : null; }
     // Valores mensuales (enero a diciembre) de cada fila de un cuadro de Movimientos mensuales, con las mismas reasignaciones que se ven en pantalla
     function mvValores(bk) {
       const S = nmE.mv, b = MV_BLQ.find(x => x.k === bk); if (!S || !b) return null;
@@ -20558,7 +20561,8 @@ ${cont.innerHTML}
       if ([].concat(mvSel(bi), mvSel(bc), mvSel(br)).some(cu => !(cu in S.cache))) return null;
       const vi = mvValores('ing'), vc = mvValores('ivac'), vr = mvValores('ret');
       const bv = MV_BLQ.find(x => x.k === 'ivav'); let ivv = null; try { if (bv && mvSel(bv).every(cu => cu in S.cache)) ivv = mvValores('ivav').mov; } catch (x) { }
-      return { grav: vi.fac.map((x, i) => mvR(x + vi.aj[i])), cd: vi.fac0.map((x, i) => mvR(x + vi.aj0[i])), sd: vi.fac0s.map((x, i) => mvR(x + vi.aj0s[i])), comp: vc.mov, ret: vr.mov, ivv };
+      let retp = null; try { const bp = MV_BLQ.find(x => x.k === 'retp'), sp = mvSel(bp); if (sp.length && sp.every(cu => cu in S.cache)) retp = mvValores('retp'); } catch (x) { }
+      return { retp, grav: vi.fac.map((x, i) => mvR(x + vi.aj[i])), cd: vi.fac0.map((x, i) => mvR(x + vi.aj0[i])), sd: vi.fac0s.map((x, i) => mvR(x + vi.aj0s[i])), comp: vc.mov, ret: vr.mov, ivv };
     }
     // ===== Reportes de ventas y compras (ATS) por mes: se leen del Excel del cliente, se guardan factura por factura y se cuadran contra los libros =====
     const ATS_SIN = s => String(s === null || s === undefined ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
