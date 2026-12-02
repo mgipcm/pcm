@@ -20601,6 +20601,30 @@ ${cont.innerHTML}
       }
       return null;
     }
+    // Reporte de ventas anual en una sola hoja (cualquier nombre de hoja): Fecha de Emisión, Documento, Punto, Secuencial, Ruc Cliente, Cliente, Venta, IVA.
+    // Cada fila se guarda en su mes según la fecha. Las notas de crédito vienen en negativo y se guardan en positivo (el sistema las resta).
+    function atsLeerAnualVentas(wb, out) {
+      wb.SheetNames.forEach(nom => {
+        const m = XLSX.utils.sheet_to_json(wb.Sheets[nom], { header: 1, raw: true, defval: null });
+        let hi = -1, ix = {};
+        for (let i = 0; i < Math.min(m.length, 25) && hi < 0; i++) {
+          const fila = (m[i] || []).map(ATS_SIN), f = k => fila.indexOf(k);
+          if (f('fechadeemision') >= 0 && f('documento') >= 0 && f('venta') >= 0 && f('iva') >= 0) { hi = i; ix = { fecha: f('fechadeemision'), doc: f('documento'), pto: f('punto'), sec: f('secuencial'), ruc: Math.max(f('ruccliente'), f('ruc')), cli: f('cliente'), venta: f('venta'), iva: f('iva') }; }
+        }
+        if (hi < 0) return;
+        let n = 0;
+        for (let i = hi + 1; i < m.length; i++) {
+          const r = m[i]; if (!r) continue; const fec = atsFecha(r[ix.fecha]); if (!fec) continue;
+          const td = ATS_SIN(r[ix.doc]), tc = /credito/.test(td) ? '04' : /debito/.test(td) ? '05' : '01';
+          const sec = atsTxt(r[ix.sec]), pto = atsTxt(r[ix.pto]);
+          const comp = sec ? (pto ? pto + '-' : '') + String(sec).padStart(9, '0') : null;
+          const venta = Math.abs(atsNum(r[ix.venta])), iva = Math.abs(atsNum(r[ix.iva]));
+          out.ventas.push({ tipo: 'V', comprobante: comp, tipo_comp: tc, fecha: fec, tercero_id: atsTxt(r[ix.ruc]), tercero: atsTxt(r[ix.cli]), base_no_obj: 0, base_0: iva ? 0 : venta, base_grav: iva ? venta : 0, base_exe: 0, iva, ret_iva: 0, ret_renta: 0, id_sistema: null, registro: 'VTA' });
+          n++;
+        }
+        if (n) { out.multi = true; out.avisos.push('Hoja «' + nom + '»: reporte de ventas de varios meses (' + n + ' comprobantes), repartido por la fecha de emisión.'); }
+      });
+    }
     // Lee un Excel: devuelve { ventas:[...], compras:[...], mes, anio, avisos:[] }
     async function atsLeerArchivo(f) {
       if (!window.XLSX) throw new Error('No se pudo cargar el lector de Excel. Revise su conexión a internet e inténtelo de nuevo.');
@@ -20626,6 +20650,7 @@ ${cont.innerHTML}
           (esV ? out.ventas : out.compras).push(fila);
         }
       });
+      if (!out.ventas.length && !out.compras.length) atsLeerAnualVentas(wb, out);
       // mes y año del reporte: el más frecuente entre las fechas; si no hay, el nombre del archivo
       const cnt = {}; out.ventas.concat(out.compras).forEach(x => { if (x.fecha) { const k = x.fecha.slice(0, 7); cnt[k] = (cnt[k] || 0) + 1; } });
       const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
@@ -20661,15 +20686,20 @@ ${cont.innerHTML}
           if (!d.ventas.length && !d.compras.length) { S.log[ult()] = f.name + ': no se encontraron ventas ni compras. ' + d.avisos.join(' '); continue; }
           if (!d.mes) { S.log[ult()] = f.name + ': no se pudo saber a qué mes corresponde.'; continue; }
           if (d.anio !== anio) { S.log[ult()] = f.name + ': las fechas son del año ' + d.anio + ' y la pantalla está en ' + anio + '; no se guardó.'; continue; }
-          for (const tipo of ['V', 'C']) {
-            const filas = tipo === 'V' ? d.ventas : d.compras; if (!filas.length) continue;
-            S.log[ult()] = f.name + ' (' + F104_MESES[d.mes - 1] + '): guardando ' + (tipo === 'V' ? 'ventas' : 'compras') + '…'; atsPintar();
-            const del = await supabaseClient.from('ats_comprobantes').delete().eq('cliente_id', cli).eq('anio', anio).eq('visita', vis).eq('mes', d.mes).eq('tipo', tipo);
+          // un reporte mensual va todo al mes detectado; uno anual se reparte por la fecha de cada comprobante
+          const meses = {};
+          const reparte = (arr, tipo) => arr.forEach(x => { const mm = d.multi ? (x.fecha && Number(x.fecha.slice(0, 4)) === anio ? Number(x.fecha.slice(5, 7)) : 0) : d.mes; if (!mm) return; ((meses[mm] = meses[mm] || { V: [], C: [] })[tipo]).push(x); });
+          reparte(d.ventas, 'V'); reparte(d.compras, 'C');
+          const lista = Object.keys(meses).map(Number).sort((a, b) => a - b);
+          for (const mm of lista) for (const tipo of ['V', 'C']) {
+            const filas = meses[mm][tipo]; if (!filas.length) continue;
+            S.log[ult()] = f.name + ' (' + F104_MESES[mm - 1] + '): guardando ' + (tipo === 'V' ? 'ventas' : 'compras') + '…'; atsPintar();
+            const del = await supabaseClient.from('ats_comprobantes').delete().eq('cliente_id', cli).eq('anio', anio).eq('visita', vis).eq('mes', mm).eq('tipo', tipo);
             if (del.error) throw del.error;
-            const base = { cliente_id: cli, anio, visita: vis, mes: d.mes };
+            const base = { cliente_id: cli, anio, visita: vis, mes: mm };
             for (let i = 0; i < filas.length; i += 400) { const ins = await supabaseClient.from('ats_comprobantes').insert(filas.slice(i, i + 400).map(x => Object.assign({}, base, x))); if (ins.error) throw ins.error; }
           }
-          S.log[ult()] = '✓ ' + f.name + ' → ' + F104_MESES[d.mes - 1] + ': ' + d.ventas.length + ' ventas y ' + d.compras.length + ' compras.' + (d.avisos.length ? ' ' + d.avisos.join(' ') : '');
+          S.log[ult()] = '✓ ' + f.name + ' → ' + (d.multi ? 'meses ' + lista.map(mm => F104_MESES[mm - 1]).join(', ') : F104_MESES[d.mes - 1]) + ': ' + d.ventas.length + ' ventas y ' + d.compras.length + ' compras.' + (d.avisos.length ? ' ' + d.avisos.join(' ') : '');
         } catch (x) { S.log[S.log.length - 1] = '✗ ' + f.name + ': ' + (x.message || x); }
         atsPintar();
       }
