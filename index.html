@@ -20545,7 +20545,7 @@ ${cont.innerHTML}
     function mvOjo(k) { const S = nmE.mv; if (!S) return; if (S.ab.has(k)) S.ab.delete(k); else S.ab.add(k); mvPintar(true); }
     // En ingresos las reversiones son solo las de cuentas de provisión (regla compartida por el cuadro y por el anexo del formulario 104)
     // Término de cada línea del mayor en una fila: por defecto crédito − débito (o al revés); algunas filas toman solo créditos o solo débitos (modo 'c' / 'd')
-    function mvTerm(b, fk, nat, r) { const md = b.modo && b.modo[fk]; if (md === 'c') return nat === 'cr' ? Number(r.creditos) : Number(r.debitos); if (md === 'd') return nat === 'cr' ? -Number(r.debitos) : -Number(r.creditos); return nat === 'cr' ? Number(r.creditos) - Number(r.debitos) : Number(r.debitos) - Number(r.creditos); }
+    function mvTerm(b, fk, nat, r) { const md = b && b.modo && b.modo[fk]; if (md === 'c') return nat === 'cr' ? Number(r.creditos) : Number(r.debitos); if (md === 'd') return nat === 'cr' ? -Number(r.debitos) : -Number(r.creditos); return nat === 'cr' ? Number(r.creditos) - Number(r.debitos) : Number(r.debitos) - Number(r.creditos); }
     function mvDefRe(b, cu, fk) { const S = nmE.mv; if (b.k === 'retp') { if (fk !== 'rt') return null; const mt = /(^|[^\d])(10|20|30|50|70|100)\s*%/.exec(((S && S.ctas[cu]) || {}).nombre || ''); return mt ? 'r' + (['10', '20', '30', '50', '70', '100'].indexOf(mt[2]) + 1) : null; } return (b.k === 'ing' && fk === 'rev' && !/provisi|por facturar/i.test(((S && S.ctas[cu]) || {}).nombre || '')) ? 'fac' : null; }
     // Valores mensuales (enero a diciembre) de cada fila de un cuadro de Movimientos mensuales, con las mismas reasignaciones que se ven en pantalla
     function mvValores(bk) {
@@ -20899,7 +20899,7 @@ ${cont.innerHTML}
       if (!M) M = 12;
       const meses = []; for (let m = 1; m <= M; m++) meses.push(m);
       const ym = m => nmE.anio + '-' + String(m).padStart(2, '0');
-      const net = (cu, m, cats, nat, fk) => (S.cache[cu] || []).filter(r => r.anio_mes === ym(m) && cats.includes(r.cat)).reduce((t, r) => t + mvTerm(b, fk, nat, r), 0);
+      const net = (cu, m, cats, nat, fk, bq) => (S.cache[cu] || []).filter(r => r.anio_mes === ym(m) && cats.includes(r.cat)).reduce((t, r) => t + mvTerm(bq, fk, nat, r), 0);
       const si0 = (cu, nat) => nat === 'cr' ? -((S.ctas[cu] || {}).si || 0) : ((S.ctas[cu] || {}).si || 0);
       const dl = '<datalist id="mv-cuentas">' + S.lista.map(k => '<option value="' + e(k) + '">' + e(k + ' — ' + S.ctas[k].nombre) + '</option>').join('') + '</datalist>';
       const celdas = arr => arr.map(v => '<td class="n">' + mvF(v) + '</td>').join('');
@@ -20916,7 +20916,7 @@ ${cont.innerHTML}
         // En ingresos las reversiones son solo las de las cuentas de provisión; el reverso de una cuenta de ventas es un ajuste que se netea con los ingresos facturados
         const defRe = (cu, fk) => mvDefRe(b, cu, fk);
         const efe = (cu, m, fk) => (REs.find(r => r.c === cu && r.m === m && r.f === fk) || REs.find(r => r.c === cu && r.m === 0 && r.f === fk) || {}).t || defRe(cu, fk);
-        const propio = (cu, m, fk) => net(cu, m, b.filas.find(x => x[0] === fk)[2], nat, fk);
+        const propio = (cu, m, fk) => net(cu, m, b.filas.find(x => x[0] === fk)[2], nat, fk, b);
         const fv = (cu, m, fk) => { let v = efe(cu, m, fk) ? 0 : propio(cu, m, fk); b.filas.forEach(f2 => { if (f2[0] !== fk && efe(cu, m, f2[0]) === fk) v += propio(cu, m, f2[0]); }); return v + mvLiDelta(LIs, cu, m, fk, efe); };
         const filas = b.filas.map(([k, t, cats]) => ({ k, t, cats, v: meses.map(m => mvR(sel.reduce((s, cu) => s + fv(cu, m, k), 0))) }));
         const movTot = meses.map((m, i) => mvR(filas.reduce((s, f) => s + f.v[i], 0)));
@@ -20948,7 +20948,7 @@ ${cont.innerHTML}
         const ojo = clave => '<button type="button" class="mv-ojo" onclick="mvOjo(\'' + b.k + ':' + clave + '\')" title="Ver la composición por cuenta">' + IC_OJO + '</button>';
         const fila = (clave, t, v, tot, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="l">' + ojo(clave) + e(t) + '</td>' + celdas(v) + '<td class="n">' + mvF(tot) + '</td></tr>' + detalle(clave, null);
         // saldo
-        const saldoRun = (cu, upto) => { let p = si0(cu, nat); for (let m = 1; m <= upto; m++) p += b.filas.reduce((s, f) => s + net(cu, m, f[2], nat, f[0]), 0); return p; };
+        const saldoRun = (cu, upto) => { let p = si0(cu, nat); for (let m = 1; m <= upto; m++) p += b.filas.reduce((s, f) => s + net(cu, m, f[2], nat, f[0], b), 0); return p; };
         if (b.saldos) {
           cuerpo.push('<tr><td class="l">' + ojo('ini') + 'Saldo inicial</td>' + celdas(ini) + '<td class="n">' + mvF(ini[0]) + '</td></tr>' + detalle('ini', (cu, m) => m === 1 ? si0(cu, nat) : saldoRun(cu, m - 1)));
         }
