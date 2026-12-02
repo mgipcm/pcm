@@ -20322,8 +20322,8 @@ ${cont.innerHTML}
         filas: [['mov', 'Retenciones de IVA recibidas', ['normal', 'nc', 'provision', 'reverso', 'ajuste']], ['cie', 'Cierre de impuestos', ['cierre']]] },
       { k: 'ivav', tit: '4. Movimiento del IVA en ventas por mes', sub: 'Cuentas de la sumaria PH', sum: ['PH'], nat: 'cr', saldos: true, def: n => /iva|i\.v\.a/i.test(n) && !/retenc/i.test(n),
         filas: [['mov', 'IVA en ventas, neto de notas de crédito', ['normal', 'nc', 'provision', 'reverso']], ['cie', 'Cierre de impuestos', ['cierre']], ['aj', 'Ajustes', ['ajuste']]] },
-      { k: 'retp', tit: '5. Movimiento de retenciones de IVA por pagar por mes', sub: 'Retenciones de IVA practicadas a proveedores. Cuentas de pasivo por impuestos (sumaria PH); si no salen aquí, agréguelas con el buscador', sum: ['PH'], nat: 'cr', saldos: true, mayor: true, def: n => /retenc/i.test(n) && /iva|i\.v\.a/i.test(n) && /pagar|retenid|proveedor|fuente/i.test(n),
-        filas: [['rt', 'Retenciones de IVA sin separar por porcentaje', ['normal', 'nc', 'provision', 'reverso']], ['r1', 'Retención de IVA por pagar del 10%', []], ['r2', 'Retención de IVA por pagar del 20%', []], ['r3', 'Retención de IVA por pagar del 30%', []], ['r4', 'Retención de IVA por pagar del 50%', []], ['r5', 'Retención de IVA por pagar del 70%', []], ['r6', 'Retención de IVA por pagar del 100%', []], ['pag', 'Pagos al SRI y cierre de impuestos', ['cierre']], ['aj', 'Ajustes', ['ajuste']]],
+      { k: 'retp', modo: { rt: 'c', pag: 'd' }, tit: '5. Movimiento de retenciones de IVA por pagar por mes', sub: 'Retenciones de IVA practicadas a proveedores: créditos de la cuenta = retenido en el mes; débitos = pagos al SRI. Cuentas de pasivo por impuestos (sumaria PH); si no salen aquí, agréguelas con el buscador', sum: ['PH'], nat: 'cr', saldos: true, mayor: true, def: n => /retenc/i.test(n) && /iva|i\.v\.a/i.test(n) && /pagar|retenid|proveedor|fuente/i.test(n),
+        filas: [['rt', 'Retenciones de IVA practicadas (créditos), sin separar por porcentaje', ['normal', 'nc', 'provision', 'reverso', 'cierre', 'ajuste']], ['r1', 'Retención de IVA por pagar del 10%', []], ['r2', 'Retención de IVA por pagar del 20%', []], ['r3', 'Retención de IVA por pagar del 30%', []], ['r4', 'Retención de IVA por pagar del 50%', []], ['r5', 'Retención de IVA por pagar del 70%', []], ['r6', 'Retención de IVA por pagar del 100%', []], ['pag', 'Pagos al SRI y otros débitos', ['normal', 'nc', 'provision', 'reverso', 'cierre', 'ajuste']]],
         subt: [{ tras: 'r6', ks: ['rt', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6'], t: 'Total retenciones de IVA por pagar del mes (para comparar con el 799)' }] }
     ];
     function mvF(x) { x = Math.round((Number(x) || 0) * 100) / 100; if (x === 0) return '<span style="color:#c4c4bd">0.00</span>'; return x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -20544,14 +20544,16 @@ ${cont.innerHTML}
     }
     function mvOjo(k) { const S = nmE.mv; if (!S) return; if (S.ab.has(k)) S.ab.delete(k); else S.ab.add(k); mvPintar(true); }
     // En ingresos las reversiones son solo las de cuentas de provisión (regla compartida por el cuadro y por el anexo del formulario 104)
+    // Término de cada línea del mayor en una fila: por defecto crédito − débito (o al revés); algunas filas toman solo créditos o solo débitos (modo 'c' / 'd')
+    function mvTerm(b, fk, nat, r) { const md = b.modo && b.modo[fk]; if (md === 'c') return nat === 'cr' ? Number(r.creditos) : Number(r.debitos); if (md === 'd') return nat === 'cr' ? -Number(r.debitos) : -Number(r.creditos); return nat === 'cr' ? Number(r.creditos) - Number(r.debitos) : Number(r.debitos) - Number(r.creditos); }
     function mvDefRe(b, cu, fk) { const S = nmE.mv; if (b.k === 'retp') { if (fk !== 'rt') return null; const mt = /(^|[^\d])(10|20|30|50|70|100)\s*%/.exec(((S && S.ctas[cu]) || {}).nombre || ''); return mt ? 'r' + (['10', '20', '30', '50', '70', '100'].indexOf(mt[2]) + 1) : null; } return (b.k === 'ing' && fk === 'rev' && !/provisi|por facturar/i.test(((S && S.ctas[cu]) || {}).nombre || '')) ? 'fac' : null; }
     // Valores mensuales (enero a diciembre) de cada fila de un cuadro de Movimientos mensuales, con las mismas reasignaciones que se ven en pantalla
     function mvValores(bk) {
       const S = nmE.mv, b = MV_BLQ.find(x => x.k === bk); if (!S || !b) return null;
       const sel = mvSel(b), REs = mvRe(b), LIs = mvLi(b), nat = b.nat, ym = m => nmE.anio + '-' + String(m).padStart(2, '0');
-      const net = (cu, m, cats) => (S.cache[cu] || []).filter(r => r.anio_mes === ym(m) && cats.includes(r.cat)).reduce((t, r) => t + (nat === 'cr' ? Number(r.creditos) - Number(r.debitos) : Number(r.debitos) - Number(r.creditos)), 0);
+      const net = (cu, m, cats, fk) => (S.cache[cu] || []).filter(r => r.anio_mes === ym(m) && cats.includes(r.cat)).reduce((t, r) => t + mvTerm(b, fk, nat, r), 0);
       const efe = (cu, m, fk) => (REs.find(r => r.c === cu && r.m === m && r.f === fk) || REs.find(r => r.c === cu && r.m === 0 && r.f === fk) || {}).t || mvDefRe(b, cu, fk);
-      const propio = (cu, m, fk) => net(cu, m, b.filas.find(x => x[0] === fk)[2]);
+      const propio = (cu, m, fk) => net(cu, m, b.filas.find(x => x[0] === fk)[2], fk);
       const fv = (cu, m, fk) => { let v = efe(cu, m, fk) ? 0 : propio(cu, m, fk); b.filas.forEach(f2 => { if (f2[0] !== fk && efe(cu, m, f2[0]) === fk) v += propio(cu, m, f2[0]); }); return v + mvLiDelta(LIs, cu, m, fk, efe); };
       const out = {}; b.filas.forEach(([k]) => { out[k] = Array.from({ length: 12 }, (_, i) => mvR(sel.reduce((t, cu) => t + fv(cu, i + 1, k), 0))); });
       return out;
@@ -20897,7 +20899,7 @@ ${cont.innerHTML}
       if (!M) M = 12;
       const meses = []; for (let m = 1; m <= M; m++) meses.push(m);
       const ym = m => nmE.anio + '-' + String(m).padStart(2, '0');
-      const net = (cu, m, cats, nat) => (S.cache[cu] || []).filter(r => r.anio_mes === ym(m) && cats.includes(r.cat)).reduce((t, r) => t + (nat === 'cr' ? Number(r.creditos) - Number(r.debitos) : Number(r.debitos) - Number(r.creditos)), 0);
+      const net = (cu, m, cats, nat, fk) => (S.cache[cu] || []).filter(r => r.anio_mes === ym(m) && cats.includes(r.cat)).reduce((t, r) => t + mvTerm(b, fk, nat, r), 0);
       const si0 = (cu, nat) => nat === 'cr' ? -((S.ctas[cu] || {}).si || 0) : ((S.ctas[cu] || {}).si || 0);
       const dl = '<datalist id="mv-cuentas">' + S.lista.map(k => '<option value="' + e(k) + '">' + e(k + ' — ' + S.ctas[k].nombre) + '</option>').join('') + '</datalist>';
       const celdas = arr => arr.map(v => '<td class="n">' + mvF(v) + '</td>').join('');
@@ -20914,7 +20916,7 @@ ${cont.innerHTML}
         // En ingresos las reversiones son solo las de las cuentas de provisión; el reverso de una cuenta de ventas es un ajuste que se netea con los ingresos facturados
         const defRe = (cu, fk) => mvDefRe(b, cu, fk);
         const efe = (cu, m, fk) => (REs.find(r => r.c === cu && r.m === m && r.f === fk) || REs.find(r => r.c === cu && r.m === 0 && r.f === fk) || {}).t || defRe(cu, fk);
-        const propio = (cu, m, fk) => net(cu, m, b.filas.find(x => x[0] === fk)[2], nat);
+        const propio = (cu, m, fk) => net(cu, m, b.filas.find(x => x[0] === fk)[2], nat, fk);
         const fv = (cu, m, fk) => { let v = efe(cu, m, fk) ? 0 : propio(cu, m, fk); b.filas.forEach(f2 => { if (f2[0] !== fk && efe(cu, m, f2[0]) === fk) v += propio(cu, m, f2[0]); }); return v + mvLiDelta(LIs, cu, m, fk, efe); };
         const filas = b.filas.map(([k, t, cats]) => ({ k, t, cats, v: meses.map(m => mvR(sel.reduce((s, cu) => s + fv(cu, m, k), 0))) }));
         const movTot = meses.map((m, i) => mvR(filas.reduce((s, f) => s + f.v[i], 0)));
@@ -20946,7 +20948,7 @@ ${cont.innerHTML}
         const ojo = clave => '<button type="button" class="mv-ojo" onclick="mvOjo(\'' + b.k + ':' + clave + '\')" title="Ver la composición por cuenta">' + IC_OJO + '</button>';
         const fila = (clave, t, v, tot, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="l">' + ojo(clave) + e(t) + '</td>' + celdas(v) + '<td class="n">' + mvF(tot) + '</td></tr>' + detalle(clave, null);
         // saldo
-        const saldoRun = (cu, upto) => { let p = si0(cu, nat); for (let m = 1; m <= upto; m++) p += b.filas.reduce((s, f) => s + net(cu, m, f[2], nat), 0); return p; };
+        const saldoRun = (cu, upto) => { let p = si0(cu, nat); for (let m = 1; m <= upto; m++) p += b.filas.reduce((s, f) => s + net(cu, m, f[2], nat, f[0]), 0); return p; };
         if (b.saldos) {
           cuerpo.push('<tr><td class="l">' + ojo('ini') + 'Saldo inicial</td>' + celdas(ini) + '<td class="n">' + mvF(ini[0]) + '</td></tr>' + detalle('ini', (cu, m) => m === 1 ? si0(cu, nat) : saldoRun(cu, m - 1)));
         }
