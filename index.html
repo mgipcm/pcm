@@ -21241,6 +21241,7 @@ ${cont.innerHTML}
       if (v instanceof Date) return isNaN(v) ? '' : v.toISOString().slice(0, 10);
       const t = String(v).trim(); let m;
       if ((m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+      if ((m = t.match(/^(\d{1,2})-([A-Za-zÁÉÍÓÚáéíóú]{3,})\.?-(\d{2,4})$/))) { const ix = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'].indexOf(m[2].slice(0, 3).toLowerCase().replace('set', 'sep')); if (ix >= 0) return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + String(ix + 1).padStart(2, '0') + '-' + m[1].padStart(2, '0'); }
       if ((m = t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/))) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return y + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0'); }
       return '';
     }
@@ -21500,6 +21501,19 @@ ${cont.innerHTML}
     }
     // ----- Análisis del gasto de intereses (balance, mayor y anexo) -----
     function obGiGuardable() { const g = obE.gi; return { sel: Object.keys(g.sel).filter(k => g.sel[k]), filtro: g.filtro || '', intTab: g.intTab, canc: g.canc || [], man: g.man || {} }; }
+    // Lee una línea del mayor sea cual sea su distribución de columnas: el formato estándar (fecha en la columna 4, débitos y créditos al final)
+    // o el de los mayores depurados con «Movimiento» / «Saldo Inicial» en la columna 15 (documento, fecha, concepto, débito y crédito en otras columnas)
+    function obLineaMayor(linea) {
+      const q = String(linea || '').split(';');
+      if (/^(movimiento|saldo inicial)$/i.test(String(q[14] || '').trim())) {
+        if (!String(q[4] || '').trim()) return null;
+        const d = obGiNum(q[10]), h = obGiNum(q[11]);
+        return { fecha: String(q[4]).trim(), ter: '', asi: String(q[3] || '').trim(), con: String(q[6] || '').replace(/^\s*Notas (Mov|Doc):\s*/i, '').replace(/\s+Notas Doc:\s*$/i, '').trim(), deb: isNaN(d) ? 0 : d, cre: isNaN(h) ? 0 : h, raro: isNaN(d) || isNaN(h) };
+      }
+      if (!String(q[3] || '').trim()) return null;
+      const d = obGiNum(q[14]), h = obGiNum(q[15]);
+      return { fecha: String(q[3]).trim(), ter: String(q[6] || '').trim(), asi: String(q[8] || '').trim(), con: String(q[10] || '').trim(), deb: isNaN(d) ? 0 : d, cre: isNaN(h) ? 0 : h, raro: isNaN(d) || isNaN(h) };
+    }
     function obGiNum(t) { const x = String(t === undefined || t === null ? '' : t).trim().replace(/,/g, ''); if (x === '' || x === '-') return 0; return /^-?[0-9]*\.?[0-9]+$/.test(x) ? Number(x) : NaN; }
     function obGiIncluye(l) {
       if (obE.gi.man[l.k] !== undefined) return !!obE.gi.man[l.k];
@@ -21540,11 +21554,7 @@ ${cont.innerHTML}
       for (const c of cods) for (const a of g.ids) {
         const r = await supabaseClient.rpc('mayor_lineas_cuenta_app', { p_archivo: a, p_cuenta: c, p_filtro: (g.filtro || '').trim() || null, p_limite: 2000 });
         if (r.error) throw r.error;
-        (r.data || []).forEach(x => {
-          const p = String(x.linea || '').split(';'); if (!String(p[3] || '').trim()) return;
-          const d = obGiNum(p[14]), h = obGiNum(p[15]);
-          out.push({ cta: c, fecha: String(p[3]).trim(), ter: String(p[6] || '').trim(), con: String(p[10] || '').trim(), deb: isNaN(d) ? 0 : d, cre: isNaN(h) ? 0 : h, raro: isNaN(d) || isNaN(h) });
-        });
+        (r.data || []).forEach(x => { const l = obLineaMayor(x.linea); if (l) out.push({ cta: c, fecha: l.fecha, ter: l.ter, con: l.con, deb: l.deb, cre: l.cre, raro: l.raro }); });
       }
       const cont = {}; out.forEach(l => { const b = l.cta + '|' + l.fecha + '|' + l.deb + '|' + l.cre + '|' + l.con.slice(0, 30); cont[b] = (cont[b] || 0) + 1; l.k = b + '|' + cont[b]; });
       if (id !== undefined && obE.cargaId !== id) return;
@@ -21927,7 +21937,7 @@ ${cont.innerHTML}
       nmCuaPintar();
       try {
         const out = [];
-        for (const a of M.ids) { const r = await supabaseClient.rpc('mayor_lineas_cuenta_app', { p_archivo: a, p_cuenta: c, p_filtro: null, p_limite: 5000 }); if (r.error) throw r.error; (r.data || []).forEach(x => { const q = String(x.linea || '').split(';'); if (!String(q[3] || '').trim()) return; const d = obGiNum(q[14]), h = obGiNum(q[15]); out.push({ fecha: String(q[3]).trim(), ter: String(q[6] || '').trim(), asi: String(q[8] || '').trim(), con: String(q[10] || '').trim(), deb: isNaN(d) ? 0 : d, cre: isNaN(h) ? 0 : h }); }); }
+        for (const a of M.ids) { const r = await supabaseClient.rpc('mayor_lineas_cuenta_app', { p_archivo: a, p_cuenta: c, p_filtro: null, p_limite: 5000 }); if (r.error) throw r.error; (r.data || []).forEach(x => { const l = obLineaMayor(x.linea); if (l) out.push({ fecha: l.fecha, ter: l.ter, asi: l.asi, con: l.con, deb: l.deb, cre: l.cre }); }); }
         M.gl[c] = { ls: out };
       } catch (er) { M.gl[c] = { err: (er.message || String(er)) }; }
       nmCuaPintar();
@@ -22141,10 +22151,10 @@ ${cont.innerHTML}
       const t = ' ' + obClave(l.con) + ' ';
       if (/reavalu|revalu|avaluo/.test(t)) return 'rea';
       if (/reclasif|traspaso|transferencia entre/.test(t)) return 'rec';
-      if (/ajust|regulariz|correccion|corrige|reversion|reverso|reversa|revierte|extorno|anulacion/.test(t)) return 'aju';
+      if (/aj+ust|regulariz|correccion|corrige|reversion|reverso|reversa|revierte|extorno|anulacion/.test(t)) return 'aju';
       if (!dep && /vta de activo|venta de activo|vta activo|venta activo|vta\. de activo|venta del activo|venta de vehiculo|venta de maquinaria/.test(t)) return 'ven';
       const aum = dep ? l.cre > l.deb : l.deb > l.cre;
-      if (aum) return dep ? 'a' : (/import|liquidacion|nacionaliz|compra|adquis|factura|\bfac\b|\bfac-|fact |n\/v|\bnv\b|fcch|proveedor|instalac|construc|obra|licencia|software|equipo|maquinaria|vehiculo|mueble/.test(t) ? 'a' : 'otr');
+      if (aum) return 'a'; // un aumento del costo sin otra palabra clave es una compra (el concepto suele ser el nombre del bien); cualquier otro caso se cambia a mano
       if (/venta|vend|\bvta/.test(t)) return 'ven';
       if (/baja|siniestro|robo|hurto|castigo|obsolet|retiro|desecho|chatarra|destruc/.test(t)) return 'baj';
       return 'otr';
@@ -22195,7 +22205,7 @@ ${cont.innerHTML}
         for (const c of cods) {
           if (!M.ids.length || !M.cta[c].hay) continue;
           const out = [];
-          for (const a of M.ids) { const r = await supabaseClient.rpc('mayor_lineas_cuenta_app', { p_archivo: a, p_cuenta: c, p_filtro: null, p_limite: 2000 }); if (r.error) throw r.error; (r.data || []).forEach(x => { const q = String(x.linea || '').split(';'); if (!String(q[3] || '').trim()) return; const d = obGiNum(q[14]), h = obGiNum(q[15]); out.push({ fecha: String(q[3]).trim(), ter: String(q[6] || '').trim(), asi: String(q[8] || '').trim(), con: String(q[10] || '').trim(), deb: isNaN(d) ? 0 : d, cre: isNaN(h) ? 0 : h }); }); }
+          for (const a of M.ids) { const r = await supabaseClient.rpc('mayor_lineas_cuenta_app', { p_archivo: a, p_cuenta: c, p_filtro: null, p_limite: 2000 }); if (r.error) throw r.error; (r.data || []).forEach(x => { const l = obLineaMayor(x.linea); if (l) out.push({ fecha: l.fecha, ter: l.ter, asi: l.asi, con: l.con, deb: l.deb, cre: l.cre }); }); }
           if (id !== ppE.cargaId) return;
           M.cta[c].lineas = out;
         }
@@ -24070,7 +24080,7 @@ ${cont.innerHTML}
       for (const a of M.ids) {
         const r = await supabaseClient.rpc('mayor_lineas_cuenta_app', { p_archivo: a, p_cuenta: cod, p_filtro: null, p_limite: 2000 });
         if (r.error) throw r.error;
-        (r.data || []).forEach(x => { const q = String(x.linea || '').split(';'); if (!String(q[3] || '').trim()) return; const d = obGiNum(q[14]), h = obGiNum(q[15]); out.push({ fecha: String(q[3]).trim(), ter: String(q[6] || '').trim(), con: String(q[10] || '').trim(), deb: isNaN(d) ? 0 : d, cre: isNaN(h) ? 0 : h }); });
+        (r.data || []).forEach(x => { const l = obLineaMayor(x.linea); if (l) out.push({ fecha: l.fecha, ter: l.ter, con: l.con, deb: l.deb, cre: l.cre }); });
       }
       return out;
     }
