@@ -15420,7 +15420,7 @@ ${cont.innerHTML}
       ['nd', '(+) Notas de débito no registradas'],
       ['otra', '(±) Otras partidas']
     ];
-    const CB_TABS = [['programa', 'Programa'], ['subir', 'Subir información'], ['claude', 'Resultado del análisis – Claude'], ['cuadres', 'Resumen de cuadres y cruces'], ['conclusiones', 'Conclusiones de la cuenta']];
+    const CB_TABS = [['programa', 'Programa'], ['subir', 'Subir información'], ['claude', 'Resultado del análisis – Claude (estados de cuenta, conciliaciones y mayor)'], ['cuadres', 'Resumen de cuadres y cruces'], ['conclusiones', 'Conclusiones de la cuenta']];
     const CB_VERIF_MANUALES = [
       ['todas', 'Todas las cuentas bancarias y de ahorro del cliente están en el resumen, incluidas las cerradas durante el año', 'Programa AA-04', 'AA-04'],
       ['firmas', 'Se obtuvieron y archivaron las firmas autorizadas de las cuentas bancarias', 'Programa AA-03', 'AA-03'],
@@ -18768,7 +18768,7 @@ ${cont.innerHTML}
     // Junta las diferencias de las comparaciones ii) a vi) y la revisión de documentación; la conclusión preliminar se arma con reglas y el auditor escribe la suya.
     function mvFechaCorta(f) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(f || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : escapeHtml(f || ''); }
     const v2E = { cliente: '', anio: '', visita: '', procs: [], filas: {}, cargaId: 0, abiertos: {}, tab: 'programa', sv: null };
-    const V2_TABS = [['programa', 'Programa'], ['subir', 'Subir información'], ['resultado', 'Resultado del análisis – Claude'], ['cuadres', 'Resumen de cuadres y cruces'], ['voucheo', 'Revisión de documentación (voucheo)'], ['conclusiones', 'Conclusiones de la cuenta']];
+    const V2_TABS = [['programa', 'Programa'], ['subir', 'Subir información'], ['resultado', 'Resultado del análisis – Claude (mayor e inventarios)'], ['cuadres', 'Resumen de cuadres y cruces'], ['voucheo', 'Revisión de documentación (voucheo)'], ['conclusiones', 'Conclusiones de la cuenta']];
     function v2IrProg(cod) { v2E.tab = 'programa'; v2Pintar(); setTimeout(() => irFilaResaltada('v2-prog-' + cod), 40); }
     function v2IrTab(t) { v2E.tab = t; v2Pintar(); }
     // Revisión de documentación (voucheo): es la misma de Inventarios v1, ahora como pestaña de v2 (usa el mismo movimiento y las mismas importaciones)
@@ -22312,10 +22312,11 @@ ${cont.innerHTML}
         ? '<button type="button" data-ntip="' + p.id + ',' + i + '" onclick="abrirNorma(' + p.id + ',' + i + ')" class="inline-block px-1.5 py-0.5 m-0.5 text-[11px] rounded border border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100 cursor-pointer">' + escapeHtml(c.t) + '</button>'
         : '<span class="inline-block px-1.5 py-0.5 m-0.5 text-[11px] text-slate-500">' + escapeHtml(c.t) + '</span>').join('');
     }
+    const NM_RES_LBL = { nomina: 'roles, planillas del IESS y mayor', gastos: 'facturas de la muestra y mayor', impuestos: 'mayor, formularios 104 y reportes', obligaciones: 'tablas de amortización, estados de cuenta y mayor', ppe: 'anexo de activos fijos y mayor' };
     function nmPintar() {
       flechasLados('sec-nomina', 'nm-panel');
       const tb = $im('nm-tabs');
-      if (tb) { const cbN = nmCobertura().n; tb.innerHTML = (NM_CTX.tabs || NM_TABS).map(([k, n]) => '<button type="button" onclick="nmIrTab(\'' + k + '\')" class="px-3 py-1.5 text-xs transition rounded-lg ' + (nmE.tab === k ? 'bg-slate-200 text-slate-900 font-semibold' : 'text-slate-600 hover:bg-slate-100 font-medium') + '">' + n + (k === 'subir' && cbN ? '<span title="Información incompleta: abra Informe" style="display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center">' + cbN + '</span>' : '') + (k === 'conclusiones' ? pcConcBadgeHtml('nm') : '') + '</button>').join(''); }
+      if (tb) { const cbN = nmCobertura().n; tb.innerHTML = (NM_CTX.tabs || NM_TABS).map(([k, n0]) => { const n = (k === 'resultado' && NM_RES_LBL[NM_CTX.hoja]) ? n0 + ' (' + NM_RES_LBL[NM_CTX.hoja] + ')' : n0; return '<button type="button" onclick="nmIrTab(\'' + k + '\')" class="px-3 py-1.5 text-xs transition rounded-lg ' + (nmE.tab === k ? 'bg-slate-200 text-slate-900 font-semibold' : 'text-slate-600 hover:bg-slate-100 font-medium') + '">' + n + (k === 'subir' && cbN ? '<span title="Información incompleta: abra Informe" style="display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center">' + cbN + '</span>' : '') + (k === 'conclusiones' ? pcConcBadgeHtml('nm') : '') + '</button>'; }).join(''); }
       if (nmE.tab === 'subir') { nmSubirPintar(); return; }
       if (nmE.tab === 'f104' && NM_CTX.hoja === 'impuestos') { f104Pintar(); return; }
       if (nmE.tab === 'movs' && NM_CTX.hoja === 'impuestos') { mvPintar(); return; }
