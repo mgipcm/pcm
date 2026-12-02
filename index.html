@@ -20472,6 +20472,7 @@ ${cont.innerHTML}
       const S = nmE.mv; if (!S || !S.menu) return; const mn = S.menu, b = MV_BLQ.find(x => x.k === mn.k); if (!b) return;
       if (!v || v === 'x') { S.menu = null; mvPintar(true); return; }
       if (v === 'li') { mvLiAbrir(mn.k, mn.f, mn.cu, mn.m); return; }
+      if (v === 'lv') { mvLiVer(mn.k, mn.f, mn.cu, mn.m); return; }
       const q = v.split('|'); let lista = mvRe(b);
       if (q[0] === 'mv') { const todos = q[2] === '0'; lista = lista.filter(r => !(r.c === mn.cu && r.f === mn.f && (todos || r.m === mn.m || r.m === 0))); lista.push({ c: mn.cu, m: todos ? 0 : mn.m, f: mn.f, t: q[1] }); }
       else if (q[0] === 'rt') { lista = lista.filter(r => !(r.c === mn.cu && r.f === q[1] && (r.m === 0 || r.m === mn.m))); }
@@ -20500,6 +20501,18 @@ ${cont.innerHTML}
         catch (er) { if (S.li) S.li.error = (er && er.message) || String(er); }
         if (S.li) { S.li.cargando = false; mvLiPintar(); }
       }
+    }
+    // Lista de las facturas que se movieron (a mano o automáticamente) a un renglón en una cuenta y mes
+    function mvLiVer(k, f, cu, m) {
+      const S = nmE.mv, b = MV_BLQ.find(x => x.k === k); if (!S || !b) return; S.menu = null; mvPintar(true);
+      const e = escapeHtml, fmt = x => mvR(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const l = mvLi(b).filter(r => r.c === cu && r.m === m && r.t === f), nom = (b.filas.find(x => x[0] === f) || [])[3] || (b.filas.find(x => x[0] === f) || [])[1] || f, tot = l.reduce((t, r) => t + r.v, 0);
+      let box = document.getElementById('mv-li-modal'); if (box) box.remove();
+      box = document.createElement('div'); box.id = 'mv-li-modal'; box.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:9999;background:rgba(40,40,36,.35);display:flex;align-items:center;justify-content:center;padding:16px'; document.body.appendChild(box);
+      box.innerHTML = '<div style="background:#fff;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.25);width:min(640px,100%);max-height:90vh;overflow:auto;padding:14px 16px"><div style="display:flex;justify-content:space-between;gap:12px"><div><div style="font-size:14px;font-weight:800;color:#2b2b27">Facturas movidas a «' + e(nom) + '»</div><div style="font-size:11px;color:#6b6b63">Cuenta ' + e(cu) + ' — ' + e((S.ctas[cu] || {}).nombre || '') + ' · ' + F104_MESES[m - 1] + '</div></div><button type="button" onclick="document.getElementById(\'mv-li-modal\').remove()" style="font-size:12px;border:1px solid #cfcfc8;border-radius:6px;padding:3px 10px;background:#fff;height:26px">Cerrar</button></div>'
+        + '<table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:8px"><thead><tr style="background:#f4f4f1"><th style="padding:3px 6px;text-align:left">Comprobante</th><th style="padding:3px 6px;text-align:left">Desde el renglón</th><th style="padding:3px 6px;text-align:right">Valor</th></tr></thead><tbody>'
+        + l.map(r => '<tr style="border-bottom:1px solid #ecece8"><td style="padding:2px 6px">' + e(r.comp) + '</td><td style="padding:2px 6px;color:#55554f">' + e((b.filas.find(x => x[0] === r.f) || [])[3] || (b.filas.find(x => x[0] === r.f) || [])[1] || r.f) + '</td><td style="padding:2px 6px;text-align:right">' + fmt(r.v) + '</td></tr>').join('')
+        + '<tr style="font-weight:700;background:#f4f4f1"><td style="padding:3px 6px" colspan="2">Total (' + l.length + ')</td><td style="padding:3px 6px;text-align:right">' + fmt(tot) + '</td></tr></tbody></table></div>';
     }
     function mvLiCerrar() { const S = nmE.mv; if (S) S.li = null; const bx = document.getElementById('mv-li-modal'); if (bx) bx.remove(); }
     function mvLiGrupos() {
@@ -21161,6 +21174,7 @@ ${cont.innerHTML}
           if (mn && mn.k === b.k && mn.f === fk && mn.cu === cu && mn.m === m) {
             let o = '<option value="">Elegir…</option>';
             if ((b.filas.find(f2 => f2[0] === fk) || [, , []])[2].length && !efe(cu, m, fk)) o += '<option value="li">Ver las facturas y mover una por una…</option>';
+            if (LIs.some(r => r.c === cu && r.m === m && r.t === fk)) o += '<option value="lv">Ver las facturas movidas a este renglón…</option>';
             if (!efe(cu, m, fk) && Math.abs(propio(cu, m, fk)) >= 0.005) b.filas.filter(f2 => f2[0] !== fk).forEach(f2 => { o += '<option value="mv|' + f2[0] + '|1">Mover este mes a «' + e(f2[3] || f2[1]) + '»</option><option value="mv|' + f2[0] + '|0">Mover todos los meses a «' + e(f2[3] || f2[1]) + '»</option>'; });
             b.filas.forEach(f2 => { if (f2[0] !== fk && efe(cu, m, f2[0]) === fk) o += '<option value="rt|' + f2[0] + '">Devolver a «' + e(f2[3] || f2[1]) + '» (' + e(mvF(propio(cu, m, f2[0])).replace(/<[^>]+>/g, '')) + ')</option>'; });
             o += '<option value="x">Cancelar</option>';
