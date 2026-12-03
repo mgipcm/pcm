@@ -18918,6 +18918,27 @@ ${cont.innerHTML}
       try { await v2MiCalcular(S); } catch (er) { S.error = (er && er.message) || String(er); }
       if (v2E.mi === S && v2E.tab === 'movinv') v2MiPintar();
     }
+    async function v2MiPedirRevision() {
+      if (!usuarioActivo || !nombreUsuarioActivo()) { alert('Ingresa con tu usuario para enviar pedidos.'); return; }
+      const cli = v2E.cliente, anio = Number(v2E.anio), vis = v2E.visita || 'final';
+      if (!cli) return;
+      try {
+        const { data: pe } = await supabaseClient.from('pedidos_claude').select('id, estado, detenido_motivo').eq('cliente_id', cli).eq('anio', anio).eq('visita', vis).eq('sumaria', 'AF').eq('hoja', 'venta').in('estado', ['solicitado', 'autorizado']);
+        const enCurso = (pe || []).find(x => x.estado === 'solicitado' || !x.detenido_motivo);
+        if (enCurso) { alert('Ya hay un pedido de esta hoja en curso (' + (enCurso.estado === 'solicitado' ? 'esperando autorización' : 'autorizado, Claude lo está trabajando') + '). Espere a que termine.'); return; }
+        if (!await confirmarApp('Se enviará un pedido para que Claude revise a fondo el movimiento del inventario que armó la aplicación y corrija lo mal ubicado.\n\nQuedará esperando la autorización del Socio o Supervisor. ¿Continuar?')) return;
+        const S = v2E.mi, ctas = S && S.lista ? S.lista.filter(c => S.sel.has(c)).join(', ') : '';
+        const nota = 'REVISIÓN A FONDO DEL MOVIMIENTO DEL INVENTARIO ARMADO POR LA APLICACIÓN (pestaña «Movimiento del inventario»). ' + (ctas ? 'Cuentas marcadas: ' + ctas + '. ' : '') + 'Usar el mayor contable y el balance ya cargados. Revisar el texto de los asientos que la aplicación dejó en «Otros no identificados», «Ajustes», «Transferencias» y los más grandes de compras, salidas, devoluciones y notas de crédito; cruzar con el kárdex, las liquidaciones de importación y las importaciones en tránsito cuando existan. Corregir lo mal ubicado guardándolo como reclasificaciones del cliente y año (clave mi_li_<año> de f104_mapeo, formato cuenta|mes|fecha|valor|origen|destino|texto), sin cambiar saldos. Débitos positivos y créditos negativos. Informar las palabras que se repitan para sumarlas a las reglas generales. En pendientes, solo información que falte del cliente.';
+        const fila = { cliente_id: cli, anio, visita: vis, sumaria: 'AF', hoja: 'venta', carpeta: null, nota, doc_confirmada_por: nombreUsuarioActivo(), doc_confirmada_at: new Date().toISOString(), solicitado_por: nombreUsuarioActivo(), solicitado_email: usuarioActivo.email || null };
+        const { data: ins, error } = await supabaseClient.from('pedidos_claude').insert([fila]).select('id').single();
+        if (error) { alert('No se pudo enviar: ' + (error.message || error)); return; }
+        try { await avisarPedidoCorreo(ins.id, 'solicitado'); await autoAutorizarSiJefe(ins.id, 'pedido'); } catch (er) { }
+        registrarActividad('Pidió a Claude revisar el movimiento del inventario', 'AF · venta · ' + vis, { cliente: cli, anio: String(anio) });
+        cargarPedidosClaude();
+        alert('Pedido enviado. Quedó en «Pedidos y aprobaciones» esperando la autorización del Socio o Supervisor.');
+        try { pcRefrescarAvisos(); } catch (er) { }
+      } catch (er) { alert('No se pudo enviar: ' + (er.message || er)); }
+    }
     function v2MiTodas(on) { const S = v2E.mi; if (!S) return; S.sel = new Set(on ? S.lista : []); v2MiPintar(); }
     function v2MiAlternar(c) { const S = v2E.mi; if (!S) return; if (S.sel.has(c)) S.sel.delete(c); else S.sel.add(c); v2MiPintar(); }
     function v2MiClave(x) { return [x.cu, x.mes, x.f, v2MiR(x.v).toFixed(2), String(x.t || '').slice(0, 60).replace(/\|/g, '/')].join('|'); }
@@ -19022,7 +19043,7 @@ ${cont.innerHTML}
       const colN = meses.length;
       const fila = (t, v, extra) => '<tr' + (extra || '') + '><td class="l">' + t + '</td>' + '<td class="n" colspan="' + (colN + 1) + '">' + v + '</td></tr>';
       h += fila('Saldo final según el mayor', fm(sfM)) + fila('Saldo según el balance de comprobación', fm(sfB)) + fila('Diferencia (calculado menos mayor / balance)', '<span style="color:' + (ok ? '#1d6b3a' : '#b42318') + '">' + fm(dM) + ' / ' + fm(dB) + (ok ? ' ✓ Cuadra' : ' ⚠ Revisar') + '</span>', ' class="st"') + '</tbody></table>';
-      const cuadre = '<div style="padding:8px 0 4px;font-size:11px;color:#6b6b63;line-height:1.55"><b>Cómo se clasifica.</b> Cada línea del mayor se ubica por su texto: compras, importaciones, facturación o costo de venta, notas de crédito, devoluciones, transferencias, ajustes, reversiones y anulaciones. Lo que no se reconoce queda en «Otros no identificados». El saldo inicial es el del mayor al inicio del año. El kárdex y las liquidaciones de importación servirán para afinar cuando el cliente los entregue.</div><div><a href="#" onclick="v2MiRehacer();return false" style="font-size:11px;text-decoration:underline;color:#55554f">Volver a leer y clasificar el mayor</a></div>';
+      const cuadre = '<div style="padding:8px 0 4px;font-size:11px;color:#6b6b63;line-height:1.55"><b>Cómo se clasifica.</b> Cada línea del mayor se ubica por su texto: compras, importaciones, facturación o costo de venta, notas de crédito, devoluciones, transferencias, ajustes, reversiones y anulaciones. Lo que no se reconoce queda en «Otros no identificados». El saldo inicial es el del mayor al inicio del año. El kárdex y las liquidaciones de importación servirán para afinar cuando el cliente los entregue.</div><div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center"><button type="button" onclick="v2MiPedirRevision()" class="px-3 py-1.5 rounded-lg text-xs transition bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold ic-claude">Pedir revisión a Claude</button><a href="#" onclick="v2MiRehacer();return false" style="font-size:11px;text-decoration:underline;color:#55554f">Volver a leer y clasificar el mayor</a></div>';
       c.innerHTML = cab + '<div style="overflow-x:auto;padding:4px 14px 14px">' + h + cuadre + '</div>';
     }
     function v2IrTab(t) { v2E.tab = t; v2Pintar(); }
