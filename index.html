@@ -2223,14 +2223,14 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
     </section>
 
     <section id="sec-import2" class="hidden bg-white rounded-2xl shadow-xl border border-slate-200 p-6 min-h-[92vh] space-y-5">
-      <div class="flex flex-wrap gap-1 p-1.5 bg-white border border-slate-200 rounded-2xl">
+      <div id="v2-modos" class="flex flex-wrap gap-1 p-1.5 bg-white border border-slate-200 rounded-2xl">
         <button type="button" class="px-3 py-1.5 text-xs rounded-lg bg-indigo-600 text-white font-bold">Inventario para la venta</button>
         <button type="button" disabled title="Pronto" class="px-3 py-1.5 text-xs rounded-lg text-slate-400 cursor-not-allowed">Materia prima (pronto)</button>
         <button type="button" disabled title="Pronto" class="px-3 py-1.5 text-xs rounded-lg text-slate-400 cursor-not-allowed">Producción en proceso (pronto)</button>
       </div>
       <div class="border-b pb-4">
-        <h1 class="text-xl font-bold text-slate-800">2. Inventarios</h1>
-        <p class="text-xs text-slate-500">Análisis guiado por el programa de auditoría: Claude elabora cada procedimiento y arma los papeles de trabajo; el auditor revisa.</p>
+        <h1 id="v2-h1" class="text-xl font-bold text-slate-800">2. Inventarios</h1>
+        <p id="v2-sub" class="text-xs text-slate-500">Análisis guiado por el programa de auditoría: Claude elabora cada procedimiento y arma los papeles de trabajo; el auditor revisa.</p>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-4 xl:grid-cols-10 gap-4">
         <div class="md:col-span-2 xl:col-span-2">
@@ -19250,7 +19250,7 @@ ${cont.innerHTML}
       c.innerHTML = cab + '<div style="overflow-x:auto;padding:4px 14px 14px">' + h + cuadre + '</div>';
     }
     function v2IrTab(t) { v2E.tab = t; v2Pintar(); }
-    function abrirCostoVentas() { v2E.tab = 'movcv'; navegarMenu('import2', 'analisis'); }
+    function abrirCostoVentas() { window._cvPend = true; navegarMenu('import2', 'analisis'); }
     // Revisión de documentación (voucheo): es la misma de Inventarios v1, ahora como pestaña de v2 (usa el mismo movimiento y las mismas importaciones)
     function v2VoucheoPintar() {
       const c = $im('v2-panel'); if (!c) return;
@@ -19261,6 +19261,7 @@ ${cont.innerHTML}
     }
     function v2Fmt(t) { return t ? new Date(t).toLocaleString('es-EC', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
     async function abrirImport2() {
+      v2E.soloCv = !!window._cvPend; window._cvPend = false; v2E.tab = v2E.soloCv ? 'movcv' : (v2E.tab === 'movcv' ? 'programa' : v2E.tab);
       asegurarClientesEn('v2-cliente');
       const sa = $im('v2-anio'), hoy = new Date().getFullYear();
       if (sa && !sa.options.length) { for (let y = hoy + 1; y >= hoy - 4; y--) sa.add(new Option('Año ' + y, String(y))); sa.value = String(($im('an-anio') || {}).value || hoy); }
@@ -19327,8 +19328,15 @@ ${cont.innerHTML}
     }
     function v2Pintar() {
       flechasLados('sec-import2', 'v2-panel');
+      const soloCv = !!v2E.soloCv;
+      if (!soloCv && v2E.tab === 'movcv') v2E.tab = 'programa';
+      if (soloCv && v2E.tab !== 'movcv') v2E.tab = 'movcv';
+      const mo = $im('v2-modos'), h1 = $im('v2-h1'), sb = $im('v2-sub');
+      if (mo) mo.style.display = soloCv ? 'none' : '';
+      if (h1) h1.textContent = soloCv ? 'RB Costo de ventas' : '2. Inventarios';
+      if (sb) sb.textContent = soloCv ? 'Movimiento del costo de ventas armado por la aplicación con el mayor contable y el balance de comprobación.' : 'Análisis guiado por el programa de auditoría: Claude elabora cada procedimiento y arma los papeles de trabajo; el auditor revisa.';
       const tb = $im('v2-tabs');
-      if (tb) tb.innerHTML = V2_TABS.map(([k, n]) => '<button type="button" onclick="v2IrTab(\'' + k + '\')" class="px-3 py-1.5 text-xs transition rounded-lg ' + (v2E.tab === k ? 'bg-slate-200 text-slate-900 font-semibold' : 'text-slate-600 hover:bg-slate-100 font-medium') + '">' + n + (k === 'subir' ? pcCobBadgeHtml('inventarios') : '') + (k === 'conclusiones' ? pcConcBadgeHtml('v2') : '') + '</button>').join('');
+      if (tb) tb.innerHTML = V2_TABS.filter(([k]) => soloCv ? k === 'movcv' : k !== 'movcv').map(([k, n]) => '<button type="button" onclick="v2IrTab(\'' + k + '\')" class="px-3 py-1.5 text-xs transition rounded-lg ' + (v2E.tab === k ? 'bg-slate-200 text-slate-900 font-semibold' : 'text-slate-600 hover:bg-slate-100 font-medium') + '">' + n + (k === 'subir' ? pcCobBadgeHtml('inventarios') : '') + (k === 'conclusiones' ? pcConcBadgeHtml('v2') : '') + '</button>').join('');
       if (tb) pcCobBoton(tb, 'inventarios');
       if (v2E.tab === 'subir') { v2SubirPintar(); return; }
       if (v2E.tab === 'voucheo') { v2VoucheoPintar(); return; }
