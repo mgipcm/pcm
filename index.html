@@ -5805,8 +5805,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       try {
         const visita = vis || 'final';
         const { data: my } = await supabaseClient.from('pedidos_claude_archivos').select('id').is('pedido_id', null).eq('cliente_id', cli).eq('anio', Number(anio)).eq('etiqueta', PC_MAYOR_ETQ).is('eliminado_at', null).limit(1);
-        const { count: nMay } = await supabaseClient.from('mayor_resumen_cuentas').select('*', { count: 'exact', head: true }).eq('cliente_id', cli).eq('anio', Number(anio));
-        if ((!my || !my.length) && !nMay) { alert('Aún no hay mayor contable cargado para este cliente y año. Cárguelo en «Mayor contable» y vuelva a intentar.'); return; }
+        if (!my || !my.length) { alert('Aún no hay mayor contable cargado para este cliente y año. Cárguelo en «Mayor contable» y vuelva a intentar.'); return; }
         const { data: pe } = await supabaseClient.from('pedidos_claude').select('id, estado').eq('cliente_id', cli).eq('anio', Number(anio)).eq('visita', visita).eq('sumaria', 'AF').eq('hoja', hoja).in('estado', ['solicitado', 'autorizado']).limit(1);
         if (pe && pe.length) { alert('Ya hay un pedido en curso para esta hoja (' + (pe[0].estado === 'solicitado' ? 'esperando autorización' : 'autorizado') + ').'); return; }
         const { data: bal } = await supabaseClient.from('balance_comprobacion').select('codigo, cuenta').eq('cliente_id', cli).eq('anio', Number(anio)).eq('visita', visita).eq('sumaria', 'AF').limit(500);
