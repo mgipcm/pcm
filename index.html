@@ -1242,7 +1242,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
             <p class="mt-1 text-[11px] text-slate-400">Si el mayor trae el costo de ventas, indica los códigos de esas cuentas. Con el mismo mayor, Claude armará mes a mes el costo de esas cuentas, para cruzarlo con las salidas del inventario.</p>
           </div>
           <div id="pc-ctas-caja" class="hidden">
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Cuentas del inventario para la venta (obligatorio)</label>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Cuentas del inventario para la venta (obligatorio, salvo que solo subas el kárdex)</label>
             <input type="text" id="pc-ctas-inv" oninput="pcPintarListasCuentas()" placeholder="Códigos contables separados por coma. Ej. 1103xxxxx, 1103yyyyy" class="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm outline-none">
             <div id="pc-lista-inv" class="mt-1"></div>
             <p class="mt-1 text-[11px] text-slate-400">Indica los códigos de las cuentas que son inventario para la venta. Claude solo armará el movimiento de esas cuentas. La materia prima y la producción en proceso se trabajan en sus propias hojas.</p>
@@ -4886,7 +4886,8 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       if (!v('pc-anio')) return err('Elige el año a evaluar.');
       if (!v('pc-sumaria')) return err('Elige la cuenta (sumaria).');
       if (PC_HOJAS_SUM[v('pc-sumaria')] && !v('pc-hoja')) return err('Elige la hoja de la cuenta ' + v('pc-sumaria') + '.');
-      if (v('pc-sumaria') === 'AF' && v('pc-hoja') === 'venta' && !v('pc-ctas-inv').trim()) return err('Indica los códigos de las cuentas del inventario para la venta.');
+      const soloKardex = pcArchivosSel.length > 0 && pcArchivosSel.every((f, i) => /^k[aá]rdex/i.test(pcEtiquetasElegidas[i] || ''));
+      if (v('pc-sumaria') === 'AF' && v('pc-hoja') === 'venta' && !soloKardex && !v('pc-ctas-inv').trim()) return err('Indica los códigos de las cuentas del inventario para la venta.');
       if (v('pc-sumaria') === 'AF' && v('pc-hoja') === 'costo_ventas' && !v('pc-ctas-cv').trim()) return err('Indica los códigos de las cuentas de costo de ventas.');
       const archivos = [...pcArchivosSel];
       // Propiedad, planta y equipo: si el anexo de activos ya está cargado en la aplicación, se puede pedir el análisis sin subir archivos
