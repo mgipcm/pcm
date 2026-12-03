@@ -21228,7 +21228,9 @@ ${cont.innerHTML}
           chk = filaChk('Saldo según balance de comprobación, cuentas marcadas' + (faltaBc ? ' <span style="color:#8a5a00;font-weight:400">(' + faltaBc + ' de las ' + sel.length + ' cuentas marcadas no están en el balance: ver el total de la sumaria)</span>' : ''), bcS, false) + filaChk('Diferencia con el mayor, cuentas marcadas', dif, true);
           // Total de la sumaria: balance de comprobación contra el saldo final de esas mismas cuentas en el mayor contable
           const sumBC = S.bc.filter(r2 => b.sum.includes(String(r2.sumaria || '').trim()));
-          if (sumBC.length) {
+          const bloquesSum = MV_BLQ.filter(x2 => x2.saldos !== false && x2.sum && x2.sum.join() === b.sum.join() && (!x2.hojas || x2.hojas.includes(NM_CTX.hoja)));
+          const ultimoDeSum = !bloquesSum.length || bloquesSum[bloquesSum.length - 1] === b; // el total de la sumaria es el mismo para todos los cuadros de la sumaria: se muestra una sola vez, en el último
+          if (sumBC.length && ultimoDeSum) {
             const sgS = nat === 'cr' ? -1 : 1, nomS = b.sum.join(' y ');
             const bcT = mvR(sumBC.reduce((t, r2) => t + sgS * Number(r2.saldo), 0));
             const myT = mvR(sumBC.reduce((t, r2) => { const c2 = S.ctas[String(r2.codigo).trim()]; return t + (c2 && c2.sf !== undefined ? sgS * c2.sf : 0); }, 0));
