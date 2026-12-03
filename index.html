@@ -18844,8 +18844,129 @@ ${cont.innerHTML}
     // Junta las diferencias de las comparaciones ii) a vi) y la revisión de documentación; la conclusión preliminar se arma con reglas y el auditor escribe la suya.
     function mvFechaCorta(f) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(f || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : escapeHtml(f || ''); }
     const v2E = { cliente: '', anio: '', visita: '', procs: [], filas: {}, cargaId: 0, abiertos: {}, tab: 'programa', sv: null };
-    const V2_TABS = [['programa', 'Programa'], ['subir', 'Subir información'], ['resultado', 'Resultado del análisis – Claude (mayor e inventarios)'], ['cuadres', 'Resumen de cuadres y cruces'], ['voucheo', 'Revisión de documentación (voucheo)'], ['conclusiones', 'Conclusiones de la cuenta']];
+    const V2_TABS = [['programa', 'Programa'], ['subir', 'Subir información'], ['resultado', 'Resultado del análisis – Claude (mayor e inventarios)'], ['movinv', 'Movimiento del inventario'], ['cuadres', 'Resumen de cuadres y cruces'], ['voucheo', 'Revisión de documentación (voucheo)'], ['conclusiones', 'Conclusiones de la cuenta']];
     function v2IrProg(cod) { v2E.tab = 'programa'; v2Pintar(); setTimeout(() => irFilaResaltada('v2-prog-' + cod), 40); }
+    /* ===== Movimiento del inventario armado por la aplicación (desde el mayor contable y el balance) ===== */
+    const V2MI_CATS = [['compras', '(+) Compras'], ['importaciones', '(+) Importaciones y nacionalizaciones'], ['devoluciones', '(+) Devoluciones de clientes'], ['notas_credito', '(−) Notas de crédito de proveedores'], ['salidas', '(−) Salidas por ventas (costo)'], ['consumos', '(±) Consumos y órdenes de trabajo'], ['transferencias', '(±) Transferencias entre bodegas y cuentas'], ['ajustes', '(±) Ajustes'], ['reversiones', '(±) Reversiones y anulaciones'], ['provision', '(±) Provisión y deterioro'], ['otros', '(±) Otros no identificados']];
+    const V2MI_MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    function v2MiR(x) { return Math.round((Number(x) || 0) * 100) / 100; }
+    async function v2MiCargar() {
+      const cli = v2E.cliente, anio = Number(v2E.anio), vis = v2E.visita;
+      if (!cli) { v2E.mi = null; return; }
+      const S = v2E.mi = { key: cli + '|' + anio + '|' + vis, cargado: false, error: '', arch: '', ctas: {}, lista: [], sel: new Set(), cache: {}, calc: 0, total: 0, nArch: 0 };
+      try {
+        const arch = await f104Pag(() => supabaseClient.from('pedidos_claude_archivos').select('id, nombre').is('pedido_id', null).eq('cliente_id', cli).eq('anio', anio).eq('visita', vis).eq('etiqueta', MC_ETQ).is('eliminado_at', null).order('created_at', { ascending: false }));
+        S.nArch = arch.length;
+        let ids = [];
+        if (arch.length) {
+          const es = await supabaseClient.from('mayor_resumen_estado').select('archivo_id, listo').in('archivo_id', arch.map(a => a.id));
+          const listos = new Set(((es.data) || []).filter(x => x.listo).map(x => x.archivo_id));
+          ids = arch.filter(a => listos.has(a.id)).map(a => a.id);
+        }
+        S.arch = ids[0] || '';
+        const bc = await f104Pag(() => supabaseClient.from('balance_comprobacion').select('codigo, cuenta, saldo, sumaria').eq('cliente_id', cli).eq('anio', anio).eq('visita', vis).eq('sumaria', 'AF').order('codigo'));
+        if (S.arch && bc.length) {
+          const cu = await f104Pag(() => supabaseClient.from('mayor_resumen_cuentas').select('cuenta, nombre, saldo_inicial, debitos, creditos, saldo_final').eq('archivo_id', S.arch).order('cuenta'));
+          const may = {}; cu.forEach(x => { may[String(x.cuenta).trim()] = x; });
+          bc.forEach(b => {
+            const k = String(b.codigo).trim(); if (S.ctas[k]) return;
+            const m = may[k]; if (!m) return;
+            S.ctas[k] = { nombre: b.cuenta || m.nombre || '', si: Number(m.saldo_inicial) || 0, sf: Number(m.saldo_final) || 0, bal: Number(b.saldo) || 0 };
+            S.lista.push(k); S.sel.add(k);
+          });
+        }
+        S.cargado = true;
+        if (v2E.mi === S && v2E.tab === 'movinv') v2MiPintar();
+        if (S.arch && S.lista.length) await v2MiCalcular(S);
+      } catch (er) { S.error = (er && er.message) || String(er); S.cargado = true; }
+      if (v2E.mi === S && v2E.tab === 'movinv') v2MiPintar();
+    }
+    async function v2MiCalcular(S) {
+      const cuentas = S.lista.slice();
+      const es = await supabaseClient.rpc('mayor_inv_estado_app', { p_archivo: S.arch, p_cuentas: cuentas }); if (es.error) throw es.error;
+      const inf = es.data || {}, hechas = new Set(inf.hechas || []), pend = cuentas.filter(c => !hechas.has(c));
+      const ini = Number(inf.min_n) || 0, fin = Number(inf.max_n) || 0, PASO = 4, rangos = [];
+      if (pend.length) for (let d = ini; d <= fin; d += PASO) rangos.push(d);
+      S.total = rangos.length; S.calc = 0;
+      let ir = 0;
+      const obrero = async () => {
+        while (ir < rangos.length) {
+          if (v2E.mi !== S) return;
+          const d = rangos[ir++];
+          const r = await supabaseClient.rpc('mayor_inv_tanda_app', { p_archivo: S.arch, p_cuentas: pend, p_desde: d, p_hasta: d + PASO - 1 }); if (r.error) throw r.error;
+          S.calc++; if (v2E.mi === S && v2E.tab === 'movinv') v2MiPintar();
+        }
+      };
+      await Promise.all([obrero(), obrero()]);
+      if (v2E.mi !== S) return;
+      if (pend.length) { const ce = await supabaseClient.rpc('mayor_inv_cerrar_app', { p_archivo: S.arch, p_cuentas: pend }); if (ce.error) throw ce.error; }
+      const lee = await supabaseClient.rpc('mayor_inv_leer_app', { p_archivo: S.arch, p_cuentas: cuentas }); if (lee.error) throw lee.error;
+      cuentas.forEach(c => { S.cache[c] = []; });
+      (lee.data || []).forEach(r => { S.cache[r.cuenta].push(r); });
+      S.total = 0; S.listo = true;
+    }
+    async function v2MiRehacer() {
+      const S = v2E.mi; if (!S || !S.arch) return;
+      if (!await confirmarApp('Se volverá a leer el mayor y a clasificar todos los movimientos del inventario. ¿Continuar?')) return;
+      const r = await supabaseClient.rpc('mayor_inv_reiniciar_app', { p_archivo: S.arch, p_cuentas: S.lista }); if (r.error) { alert('No se pudo reiniciar: ' + r.error.message); return; }
+      S.cache = {}; S.listo = false; v2MiPintar();
+      try { await v2MiCalcular(S); } catch (er) { S.error = (er && er.message) || String(er); }
+      if (v2E.mi === S && v2E.tab === 'movinv') v2MiPintar();
+    }
+    function v2MiAlternar(c) { const S = v2E.mi; if (!S) return; if (S.sel.has(c)) S.sel.delete(c); else S.sel.add(c); v2MiPintar(); }
+    async function v2MiLineas(cat, mes) {
+      const S = v2E.mi; if (!S) return;
+      const fm = formatoNumeroAnexo, e = escapeHtml;
+      let m = document.getElementById('v2mi-modal');
+      if (!m) { m = document.createElement('div'); m.id = 'v2mi-modal'; m.className = 'fixed inset-0 z-[9000] flex items-start justify-center bg-black/40 p-4 overflow-y-auto'; document.body.appendChild(m); }
+      m.innerHTML = '<div class="bg-white rounded-xl shadow-xl w-full max-w-5xl my-6 p-4 text-xs text-slate-600">Leyendo los asientos…</div>'; m.style.display = 'flex';
+      const cuentas = S.lista.filter(c => S.sel.has(c) && (S.cache[c] || []).some(r => r.cat === cat && r.anio_mes === mes));
+      let filas = [];
+      for (const cu of cuentas) {
+        const r = await supabaseClient.rpc('mayor_inv_lineas_app', { p_archivo: S.arch, p_cuenta: cu, p_mes: mes, p_cat: cat });
+        if (r.error) { m.innerHTML = '<div class="bg-white rounded-xl shadow-xl w-full max-w-3xl my-6 p-4 text-xs text-red-600">No se pudo leer: ' + e(r.error.message) + ' <button class="underline ml-2" onclick="document.getElementById(\'v2mi-modal\').style.display=\'none\'">Cerrar</button></div>'; return; }
+        (r.data || []).forEach(x => filas.push({ cu, f: x.fecha, v: v2MiR((Number(x.deb) || 0) - (Number(x.cred) || 0)), t: x.texto }));
+      }
+      filas.sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+      const tot = v2MiR(filas.reduce((t, x) => t + x.v, 0)), nom = (V2MI_CATS.find(x => x[0] === cat) || ['', cat])[1];
+      m.innerHTML = '<div class="bg-white rounded-xl shadow-xl w-full max-w-5xl my-6"><div class="px-4 py-3 border-b flex items-center justify-between"><div class="font-bold text-slate-800 text-sm">' + e(nom) + ' · ' + e(mes) + '</div><button type="button" class="text-slate-500 hover:text-slate-800 text-lg px-2" onclick="document.getElementById(\'v2mi-modal\').style.display=\'none\'">✕</button></div><div class="p-3 overflow-x-auto"><div class="text-[11px] text-slate-500 mb-2">' + filas.length + ' asiento(s) mostrados (los más grandes primero, máximo 400 por cuenta). Débitos positivos, créditos negativos.</div><table class="w-full text-left text-[11px] text-slate-700 border-collapse"><thead class="text-slate-500 border-b border-slate-200"><tr><th class="px-2 py-1">Fecha</th><th class="px-2 py-1">Cuenta</th><th class="px-2 py-1">Detalle del asiento</th><th class="px-2 py-1 text-right">Valor</th></tr></thead><tbody>' + filas.map(x => '<tr class="border-b border-slate-100"><td class="px-2 py-0.5 whitespace-nowrap">' + e(x.f) + '</td><td class="px-2 py-0.5 whitespace-nowrap font-mono">' + e(x.cu) + '</td><td class="px-2 py-0.5">' + e(x.t) + '</td><td class="px-2 py-0.5 text-right whitespace-nowrap tabular-nums">' + fm(x.v) + '</td></tr>').join('') + '<tr class="font-bold"><td class="px-2 py-1" colspan="3">Total mostrado</td><td class="px-2 py-1 text-right tabular-nums">' + fm(tot) + '</td></tr></tbody></table></div></div>';
+    }
+    function v2MiPintar() {
+      const c = $im('v2-panel'), fm = formatoNumeroAnexo, e = escapeHtml;
+      if (!c) return;
+      if (!v2E.cliente) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Selecciona el cliente para comenzar.</p>'; return; }
+      const key = v2E.cliente + '|' + Number(v2E.anio) + '|' + v2E.visita;
+      if (!v2E.mi || v2E.mi.key !== key) { v2E.mi = { key, cargado: false }; v2MiCargar(); }
+      const S = v2E.mi;
+      if (!S.cargado) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Cargando…</p>'; return; }
+      if (S.error) { c.innerHTML = '<p class="text-xs text-red-600 font-bold p-4">No se pudo armar: ' + e(S.error) + '</p>'; return; }
+      if (!S.arch) { c.innerHTML = '<div class="p-6 text-sm text-slate-600">' + (S.nArch ? 'El mayor contable de esta visita todavía se está leyendo. Vuelve a abrir esta pestaña en unos minutos.' : 'Para armar el movimiento del inventario hace falta el mayor contable de esta visita. Cárgalo en «Mayor contable».') + '</div>'; return; }
+      if (!S.lista.length) { c.innerHTML = '<div class="p-6 text-sm text-slate-600">No hay cuentas del inventario (sumaria AF) del balance que estén también en el mayor cargado. Revisa que el balance de comprobación y el mayor estén cargados para esta visita.</div>'; return; }
+      const sel = S.lista.filter(k => S.sel.has(k));
+      const chips = '<div class="flex flex-wrap gap-x-4 gap-y-1 mb-3">' + S.lista.map(k => '<label class="flex items-center gap-1 text-[11px] text-slate-700 cursor-pointer"><input type="checkbox" ' + (S.sel.has(k) ? 'checked' : '') + ' onclick="v2MiAlternar(\'' + e(k) + '\')"><span class="font-mono">' + e(k) + '</span><span>' + e(S.ctas[k].nombre) + '</span></label>').join('') + '</div>';
+      const cab = '<div class="px-4 pt-4"><div class="text-sm font-bold text-slate-800">Movimiento del inventario mes a mes</div><div class="text-[11px] text-slate-500 mb-2">Armado por la aplicación con el mayor contable y el balance de comprobación. Débitos positivos, créditos negativos. Haz clic en un valor para ver los asientos que lo forman.</div>' + chips + '</div>';
+      if (!S.listo) { c.innerHTML = cab + '<div class="px-4 pb-4 text-xs text-slate-600">Leyendo y clasificando el mayor' + (S.total ? ' (' + S.calc + ' de ' + S.total + ')' : '') + '… la primera vez demora unos minutos; después queda guardado.</div>'; return; }
+      const meses = [...new Set(sel.flatMap(k => (S.cache[k] || []).map(r => r.anio_mes)))].sort();
+      const val = (cat, mes) => v2MiR(sel.reduce((t, k) => t + (S.cache[k] || []).filter(r => r.cat === cat && r.anio_mes === mes).reduce((u, r) => u + (Number(r.debitos) || 0) - (Number(r.creditos) || 0), 0), 0));
+      const nL = (cat, mes) => sel.reduce((t, k) => t + (S.cache[k] || []).filter(r => r.cat === cat && r.anio_mes === mes).reduce((u, r) => u + (Number(r.n) || 0), 0), 0);
+      const si0 = v2MiR(sel.reduce((t, k) => t + S.ctas[k].si, 0));
+      const cats = V2MI_CATS.filter(x => meses.some(m => nL(x[0], m) > 0));
+      let acum = si0; const ini = [], fin = [];
+      meses.forEach(m => { ini.push(acum); acum = v2MiR(acum + cats.reduce((t, x) => t + val(x[0], m), 0)); fin.push(acum); });
+      const lab = m => V2MI_MES[Number(m.slice(5, 7)) - 1] + '-' + m.slice(2, 4);
+      const th = 'px-2 py-1 text-right whitespace-nowrap', td = 'px-2 py-0.5 text-right whitespace-nowrap tabular-nums';
+      let h = '<table class="w-full text-left text-[11px] text-slate-700 border-collapse"><thead class="text-slate-500 border-b border-slate-300"><tr><th class="px-2 py-1">Concepto</th>' + meses.map(m => '<th class="' + th + '">' + lab(m) + '</th>').join('') + '<th class="' + th + ' font-bold">Total</th></tr></thead><tbody>';
+      h += '<tr class="border-b border-slate-200 font-semibold"><td class="px-2 py-0.5">Saldo inicial</td>' + meses.map((m, i) => '<td class="' + td + '">' + fm(ini[i]) + '</td>').join('') + '<td class="' + td + '">' + fm(si0) + '</td></tr>';
+      cats.forEach(x => {
+        let tot = 0;
+        h += '<tr class="border-b border-slate-100"><td class="px-2 py-0.5">' + x[1] + '</td>' + meses.map(m => { const v = val(x[0], m); tot += v; return nL(x[0], m) > 0 ? '<td class="' + td + ' cursor-pointer hover:underline" title="' + nL(x[0], m) + ' línea(s)" onclick="v2MiLineas(\'' + x[0] + '\', \'' + m + '\')">' + fm(v) + '</td>' : '<td class="' + td + ' text-slate-300">—</td>'; }).join('') + '<td class="' + td + ' font-semibold">' + fm(v2MiR(tot)) + '</td></tr>';
+      });
+      h += '<tr class="border-t border-slate-300 font-bold"><td class="px-2 py-1">Saldo final calculado</td>' + meses.map((m, i) => '<td class="' + td + '">' + fm(fin[i]) + '</td>').join('') + '<td class="' + td + '">' + fm(acum) + '</td></tr></tbody></table>';
+      const sfM = v2MiR(sel.reduce((t, k) => t + S.ctas[k].sf, 0)), sfB = v2MiR(sel.reduce((t, k) => t + S.ctas[k].bal, 0));
+      const dM = v2MiR(acum - sfM), dB = v2MiR(acum - sfB), ok = Math.abs(dM) <= 1 && Math.abs(dB) <= 1;
+      const cuadre = '<div class="mt-4 max-w-xl"><table class="w-full text-[11px] text-slate-700 border-collapse"><tbody><tr class="border-b border-slate-100"><td class="px-2 py-0.5">Saldo final calculado con el movimiento</td><td class="' + td + '">' + fm(acum) + '</td></tr><tr class="border-b border-slate-100"><td class="px-2 py-0.5">Saldo final según el mayor</td><td class="' + td + '">' + fm(sfM) + '</td></tr><tr class="border-b border-slate-100"><td class="px-2 py-0.5">Saldo según el balance de comprobación</td><td class="' + td + '">' + fm(sfB) + '</td></tr><tr class="font-bold"><td class="px-2 py-1">Diferencia (calculado menos mayor / balance)</td><td class="' + td + '" style="color:' + (ok ? '#1d6b3a' : '#b42318') + '">' + fm(dM) + ' / ' + fm(dB) + (ok ? ' ✓ Cuadra' : ' ⚠ Revisar') + '</td></tr></tbody></table><div class="mt-3 text-[11px] text-slate-500">La clasificación se hace leyendo el texto de cada asiento (compras, importaciones, facturación o costo de venta, notas de crédito, devoluciones, transferencias, ajustes, reversiones y anulaciones). Lo que no se reconoce queda en «Otros no identificados». El kárdex y las liquidaciones de importación servirán para afinar cuando el cliente los entregue.</div><div class="mt-2"><button type="button" class="text-[11px] underline text-slate-600 hover:text-slate-900" onclick="v2MiRehacer()">Volver a leer y clasificar el mayor</button></div></div>';
+      c.innerHTML = cab + '<div class="px-4 pb-4 overflow-x-auto">' + h + cuadre + '</div>';
+    }
     function v2IrTab(t) { v2E.tab = t; v2Pintar(); }
     // Revisión de documentación (voucheo): es la misma de Inventarios v1, ahora como pestaña de v2 (usa el mismo movimiento y las mismas importaciones)
     function v2VoucheoPintar() {
@@ -18929,6 +19050,7 @@ ${cont.innerHTML}
       if (v2E.tab === 'subir') { v2SubirPintar(); return; }
       if (v2E.tab === 'voucheo') { v2VoucheoPintar(); return; }
       if (v2E.tab === 'resultado') { v2ResPintar(); return; }
+      if (v2E.tab === 'movinv') { v2MiPintar(); return; }
       if (v2E.tab === 'cuadres') { v2CuaPintar(); return; }
       if (v2E.tab === 'conclusiones') { v2ConcPintar(); return; }
       const h = escapeHtml;
