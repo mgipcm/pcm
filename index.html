@@ -19330,13 +19330,13 @@ ${cont.innerHTML}
       flechasLados('sec-import2', 'v2-panel');
       const soloCv = !!v2E.soloCv;
       if (!soloCv && v2E.tab === 'movcv') v2E.tab = 'programa';
-      if (soloCv && v2E.tab !== 'movcv') v2E.tab = 'movcv';
+      if (soloCv && v2E.tab === 'movinv') v2E.tab = 'movcv';
       const mo = $im('v2-modos'), h1 = $im('v2-h1'), sb = $im('v2-sub');
       if (mo) mo.style.display = soloCv ? 'none' : '';
       if (h1) h1.textContent = soloCv ? 'RB Costo de ventas' : '2. Inventarios';
-      if (sb) sb.textContent = soloCv ? 'Movimiento del costo de ventas armado por la aplicación con el mayor contable y el balance de comprobación.' : 'Análisis guiado por el programa de auditoría: Claude elabora cada procedimiento y arma los papeles de trabajo; el auditor revisa.';
+      if (sb) sb.textContent = soloCv ? 'Análisis guiado por el programa de auditoría: Claude elabora cada procedimiento y arma los papeles de trabajo; el auditor revisa.' : 'Análisis guiado por el programa de auditoría: Claude elabora cada procedimiento y arma los papeles de trabajo; el auditor revisa.';
       const tb = $im('v2-tabs');
-      if (tb) tb.innerHTML = V2_TABS.filter(([k]) => soloCv ? k === 'movcv' : k !== 'movcv').map(([k, n]) => '<button type="button" onclick="v2IrTab(\'' + k + '\')" class="px-3 py-1.5 text-xs transition rounded-lg ' + (v2E.tab === k ? 'bg-slate-200 text-slate-900 font-semibold' : 'text-slate-600 hover:bg-slate-100 font-medium') + '">' + n + (k === 'subir' ? pcCobBadgeHtml('inventarios') : '') + (k === 'conclusiones' ? pcConcBadgeHtml('v2') : '') + '</button>').join('');
+      if (tb) tb.innerHTML = V2_TABS.filter(([k]) => soloCv ? k !== 'movinv' : k !== 'movcv').map(([k, n]) => '<button type="button" onclick="v2IrTab(\'' + k + '\')" class="px-3 py-1.5 text-xs transition rounded-lg ' + (v2E.tab === k ? 'bg-slate-200 text-slate-900 font-semibold' : 'text-slate-600 hover:bg-slate-100 font-medium') + '">' + n + (k === 'subir' ? pcCobBadgeHtml('inventarios') : '') + (k === 'conclusiones' ? pcConcBadgeHtml('v2') : '') + '</button>').join('');
       if (tb) pcCobBoton(tb, 'inventarios');
       if (v2E.tab === 'subir') { v2SubirPintar(); return; }
       if (v2E.tab === 'voucheo') { v2VoucheoPintar(); return; }
