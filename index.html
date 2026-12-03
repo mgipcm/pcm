@@ -20305,23 +20305,23 @@ ${cont.innerHTML}
         if (!rs.length) return;
         const l = Math.min.apply(null, rs.map(x => x.l)), r = Math.max.apply(null, rs.map(x => x.r));
         mk('rect', { x: l + 0.5, y: R0.t + 0.5, width: r - l - 1, height: R0.b - R0.t - 1, fill: 'none', stroke: COL, 'stroke-width': 0.8, 'stroke-dasharray': '2 2', opacity: 0.8 });
-        const tx = mk('text', { x: l + 3, y: R0.b - 3, 'font-size': 8, fill: COL, opacity: 0.85 }); tx.textContent = p[0] === 'd' ? 'declarado' : 'libros';
+        const tx = mk('text', { x: l + 3, y: R0.b - 3, 'font-size': 8, fill: COL, opacity: 0.85 }); tx.textContent = (td.getAttribute('data-et') ? td.getAttribute('data-et').split('|')[k] : '') || (p[0] === 'd' ? 'declarado' : 'libros');
       });
       wrap.appendChild(svg);
       // Ficha flotante con las cifras que se comparan, para verlas aunque estén fuera de la pantalla
       try {
         const tabla = td.closest('table'), th2 = tabla.tHead.rows[1], e = escapeHtml;
-        const val = el => { const i = el.querySelector('input'); const t = f104Num(i ? i.value : el.textContent.replace(/\u2014/g, '')); return t; };
+        const val = el => { const i = el.querySelector('input'); if (!i && tabla.classList.contains('t1')) { const tx = el.textContent.replace(/\u2014/g, '').trim(); const v = Number(tx.replace(/,/g, '')); return tx && Number.isFinite(v) ? v : null; } const t = f104Num(i ? i.value : el.textContent.replace(/\u2014/g, '')); return t; };
         const fm = x => x === null || x === undefined ? '—' : f104Fm(x);
         const nom = i => { const h = th2 && th2.children[i - 1]; return h ? h.textContent.trim() : ''; };
         let html = '';
         spec.split('|').forEach(g => {
           const p = g.split(':'), rg = p[1].split('-').map(Number), a = rg[0], b = rg[1] || rg[0]; let suma = 0, hay = false;
-          html += '<div style="font-weight:700;color:#2b2b27;margin-top:4px">' + (p[0] === 'd' ? 'Según la declaración' : 'Según los libros') + '</div>';
+          html += '<div style="font-weight:700;color:#2b2b27;margin-top:4px">' + (((td.getAttribute('data-et') || '').split('|')[spec.split('|').indexOf(g)]) ? 'Según ' + td.getAttribute('data-et').split('|')[spec.split('|').indexOf(g)] : (p[0] === 'd' ? 'Según la declaración' : 'Según los libros')) + '</div>';
           for (let i = a; i <= b; i++) { if (!cells[i]) continue; const v = val(cells[i]); if (v !== null) { suma += v; hay = true; } html += '<div style="display:flex;justify-content:space-between;gap:14px"><span>' + e(nom(i)) + '</span><span style="font-variant-numeric:tabular-nums">' + fm(v) + '</span></div>'; }
           if (b > a) html += '<div style="display:flex;justify-content:space-between;gap:14px;border-top:1px solid #dcdcd6;margin-top:1px"><span>Suma</span><span style="font-variant-numeric:tabular-nums">' + fm(hay ? f104R(suma) : null) + '</span></div>';
         });
-        html += '<div style="display:flex;justify-content:space-between;gap:14px;border-top:1px solid #b8b8b0;margin-top:4px;padding-top:2px;font-weight:700"><span>Diferencia (declarado − libros)</span><span style="font-variant-numeric:tabular-nums">' + fm(val(td)) + '</span></div>';
+        html += '<div style="display:flex;justify-content:space-between;gap:14px;border-top:1px solid #b8b8b0;margin-top:4px;padding-top:2px;font-weight:700"><span>' + (td.getAttribute('data-dif') || 'Diferencia (declarado − libros)') + '</span><span style="font-variant-numeric:tabular-nums">' + fm(val(td)) + '</span></div>';
         const tip = document.createElement('div'); tip.id = 'f104-tip'; tip.innerHTML = html;
         tip.style.cssText = 'position:fixed;z-index:99999;pointer-events:none;background:#fff;border:1px solid #cfcfc8;border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.12);padding:6px 10px;font-size:11px;line-height:1.35;color:#55554f;width:340px';
         document.body.appendChild(tip);
@@ -20780,6 +20780,8 @@ ${cont.innerHTML}
       const t1 = c.querySelector('table.t1');
       if (t1) { // marca los grupos de columnas (mayor | ATS | formulario 103 | diferencias) con una línea vertical y un tono propio
         t1.querySelectorAll('tbody tr').forEach(tr => Array.prototype.forEach.call(tr.children, (td, i) => { if (i === 1 || i === 3 || i === 4 || i === 8) td.classList.add('s'); if (i >= 4 && i <= 7) td.classList.add('c3'); if (i >= 8) td.classList.add('c4'); }));
+        const DC = { 8: ['m:2|f:4', 'mayor (créditos)|formulario 103 (499)', 'Diferencia (mayor − 103)'], 9: ['a:3|f:4', 'ATS|formulario 103 (499)', 'Diferencia (ATS − 103)'], 10: ['a:3|m:2', 'ATS|mayor (créditos)', 'Diferencia (ATS − mayor)'], 11: ['m:1|f:7', 'mayor (débitos)|formulario 103 (total pagado)', 'Diferencia (mayor − 103)'] };
+        t1.querySelectorAll('tbody tr:not(.tot)').forEach(tr => Object.keys(DC).forEach(i => { const td = tr.children[i]; if (!td) return; td.setAttribute('data-cmp', DC[i][0]); td.setAttribute('data-et', DC[i][1]); td.setAttribute('data-dif', DC[i][2]); td.addEventListener('mouseenter', () => f104Lineas(td, true)); td.addEventListener('mouseleave', () => f104Lineas(td, false)); }));
         const h2 = t1.querySelectorAll('thead tr')[1]; if (h2) Array.prototype.forEach.call(h2.children, (th, j) => { if (j === 0 || j === 2 || j === 3 || j === 7) th.classList.add('s'); });
       }
     }
