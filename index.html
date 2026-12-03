@@ -20347,7 +20347,9 @@ ${cont.innerHTML}
         filas: [['rt', 'Retenciones de IVA practicadas (créditos), sin separar por porcentaje', ['normal', 'nc', 'provision', 'reverso', 'cierre', 'ajuste']], ['r1', 'Retención de IVA por pagar del 10%', []], ['r2', 'Retención de IVA por pagar del 20%', []], ['r3', 'Retención de IVA por pagar del 30%', []], ['r4', 'Retención de IVA por pagar del 50%', []], ['r5', 'Retención de IVA por pagar del 70%', []], ['r6', 'Retención de IVA por pagar del 100%', []], ['pag', 'Traspasos al cierre de impuestos, pagos al SRI y otros débitos', ['normal', 'provision', 'cierre', 'ajuste']], ['nd', 'Registros que no se declaran', [], 'Registros que no se declaran: ajustes que no deben compensar y partidas que no se deben pagar']],
         subt: [{ tras: 'r6', ks: ['rt', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6'], t: 'Total retenciones de IVA por pagar del mes (para comparar con el 799)' }] },
       { k: 'ivav', hojas: ['impuestos'], pref: ['21503'], tit: '4. Movimiento del IVA en ventas por mes', sub: 'Cuentas de la sumaria PH', sum: ['PH'], nat: 'cr', saldos: true, def: n => /iva|i\.v\.a/i.test(n) && !/retenc/i.test(n),
-        filas: [['mov', 'IVA en ventas, neto de notas de crédito', ['normal', 'nc', 'provision', 'reverso']], ['cie', 'Cierre de impuestos', ['cierre']], ['aj', 'Ajustes', ['ajuste']]] }
+        filas: [['mov', 'IVA en ventas, neto de notas de crédito', ['normal', 'nc', 'provision', 'reverso']], ['cie', 'Cierre de impuestos', ['cierre']], ['aj', 'Ajustes', ['ajuste']]] },
+      { k: 'retg', hojas: ['pasivosimp'], pref: ['21503'], modo: { rt: 'c', pag: 'd' }, tit: '3. Pagos al SRI de las retenciones en la fuente: cuenta general', sub: 'Solo para empresas que cierran las cuentas de retención por porcentaje contra una cuenta general de retenciones en la fuente por pagar (y no la marcaron en el cuadro 1): los débitos de esa cuenta son los pagos al SRI (el formulario de un mes se paga el mes siguiente) y los créditos son los traspasos de los cierres. Marque aquí solo esa cuenta general; si no la marca, el anexo del 103 compara los pagos con los débitos del cuadro 1', sum: ['PH'], nat: 'cr', saldos: true, mayor: true, def: () => false,
+        filas: [['rt', 'Traspasos de los cierres de las cuentas de retención (créditos)', ['normal', 'nc', 'provision', 'reverso', 'cierre', 'ajuste']], ['pag', 'Pagos al SRI y otros débitos', ['normal', 'provision', 'cierre', 'ajuste']], ['nd', 'Registros que no se declaran', [], 'Registros que no se declaran: ajustes que no deben compensar y partidas que no se deben pagar']] }
     ];
     function mvBlqVis() { return MV_BLQ.filter(b => !b.hojas || b.hojas.includes(NM_CTX.hoja)); }
     function mvTit(b, i) { return String(b.tit).replace(/^\d+\.\s*/, (i + 1) + '. '); }
@@ -20744,13 +20746,13 @@ ${cont.innerHTML}
       if (F.error) { c.innerHTML = '<p class="text-xs text-red-600 font-bold p-4">No se pudo cargar: ' + e(F.error) + '</p>'; return; }
       if (!nmE.mv || nmE.mv.key !== llave) mvCargar();
       const sc = c.scrollTop, RCOL = '#b42318', TOL = (typeof NMC_TOL !== 'undefined' ? NMC_TOL : 1);
-      const S = nmE.mv, bf = MV_BLQ.find(x => x.k === 'retf'), bp = MV_BLQ.find(x => x.k === 'retp');
-      let vf = null, vp = null, motivo = '';
+      const S = nmE.mv, bf = MV_BLQ.find(x => x.k === 'retf'), bp = MV_BLQ.find(x => x.k === 'retp'), bg = MV_BLQ.find(x => x.k === 'retg');
+      let vf = null, vp = null, vg = null, motivo = '';
       if (!S || !S.cargado) motivo = 'Cargando el mayor…';
       else if (S.error) motivo = 'No se pudo leer el mayor: ' + S.error;
       else if (!S.ids.length) motivo = 'No hay un mayor contable completo ya resumido para este cliente, año y visita (súbalo en «Mayor contable»).';
-      else if (S.busy || [].concat(mvSel(bf), mvSel(bp)).some(cu => !(cu in S.cache))) motivo = 'Calculando los movimientos del mayor (solo la primera vez)…';
-      else { try { vf = mvValores('retf'); vp = mvValores('retp'); } catch (x) { motivo = 'No se pudo calcular el mayor.'; } }
+      else if (S.busy || [].concat(mvSel(bf), mvSel(bp), mvSel(bg)).some(cu => !(cu in S.cache))) motivo = 'Calculando los movimientos del mayor (solo la primera vez)…';
+      else { try { vf = mvValores('retf'); vp = mvValores('retp'); if (mvSel(bg).length) vg = mvValores('retg'); } catch (x) { motivo = 'No se pudo calcular el mayor.'; } }
       const sinCtas = vf && !mvSel(bf).length;
       const f2 = x => (x === null || x === undefined) ? '<span style="color:#d4d4cd">—</span>' : mvF(x);
       const d = (a, b) => { if (a === null || b === null || a === undefined || b === undefined) return '<span style="color:#d4d4cd">—</span>'; const x = mvR(a - b); return Math.abs(x) > TOL ? '<b style="color:' + RCOL + '">' + mvF(x) + '</b>' : '<span style="color:#2f7a4d">' + mvF(x) + '</span>'; };
@@ -20761,7 +20763,7 @@ ${cont.innerHTML}
         const dec = F.dec[m] || {}, at = F.ats[m] || null;
         const d3 = dec['352'] === undefined ? null : dec['352']; // el ATS de compras no trae las retenciones en relación de dependencia (casilla 352 del 103): se suman al ATS para compararlo
         const mr = vf ? vf.rt[m - 1] : null, mps = vf ? Math.abs(vf.pag[m - 1]) : null, ar = at ? mvR(at.rr + (d3 || 0)) : null, arCrudo = at ? at.rr : null;
-        const mp = (vf && m < M) ? Math.abs(vf.pag[m]) : null; // lo retenido en el mes se paga al SRI el mes siguiente
+        const pv = vg || vf, mp = (pv && m < M) ? Math.abs(pv.pag[m]) : null; // lo retenido en el mes se paga al SRI el mes siguiente
         const dprev = (F.dec[m] || {})['499'] === undefined ? null : F.dec[m]['499'];
         const d4 = dec['499'] === undefined ? null : dec['499'], d9 = dec['902'] === undefined ? null : dec['902'], d8 = dec['890'] === undefined ? null : dec['890'];
         const tp = (d8 === null && d9 === null) ? null : mvR((d8 || 0) + (d9 || 0)); // total pagado = pago previo (890) + impuesto a pagar (902); la 999 incluye intereses y multas y altera la comparación
