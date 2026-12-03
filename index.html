@@ -20342,9 +20342,9 @@ ${cont.innerHTML}
       { k: 'ret', hojas: ['impuestos'], pref: ['11402'], tit: '3. Movimiento de retenciones de IVA recibidas por mes', sub: 'Cuentas de la sumaria AH', sum: ['AH'], nat: 'db', saldos: true, def: n => /retenc/i.test(n) && /iva|i\.v\.a/i.test(n),
         filas: [['mov', 'Retenciones de IVA recibidas', ['normal', 'nc', 'provision', 'reverso', 'ajuste']], ['cie', 'Cierre de impuestos', ['cierre']]] },
       { k: 'retf', pref: ['21503'], modo: { rt: 'c', pag: 'd' }, hojas: ['pasivosimp'], tit: '6. Movimiento de retenciones en la fuente de renta por pagar por mes', sub: 'Retenciones del impuesto a la renta practicadas a proveedores, empleados y otros: créditos de la cuenta (menos reversos) = retenido en el mes; débitos = pagos al SRI y traspasos. Marque las cuentas de retención en la fuente por porcentaje o la cuenta general, pero no ambas, para no duplicar. Cuentas de pasivo por impuestos (sumaria PH); si no salen aquí, agréguelas con el buscador', sum: ['PH'], nat: 'cr', saldos: true, mayor: true, def: n => /retenc|fuente|renta/i.test(n) && !/iva|i\.v\.a|percepci/i.test(n),
-        filas: [['rt', 'Retenciones en la fuente practicadas (créditos)', ['normal', 'nc', 'provision', 'reverso', 'cierre', 'ajuste']], ['pag', 'Traspasos al cierre de impuestos, pagos al SRI y otros débitos', ['normal', 'provision', 'cierre', 'ajuste']]] },
+        filas: [['rt', 'Retenciones en la fuente practicadas (créditos)', ['normal', 'nc', 'provision', 'reverso', 'cierre', 'ajuste']], ['pag', 'Traspasos al cierre de impuestos, pagos al SRI y otros débitos', ['normal', 'nc', 'provision', 'cierre', 'ajuste']]] },
       { k: 'retp', hojas: ['pasivosimp'], pref: ['21503'], modo: { rt: 'c', pag: 'd' }, tit: '5. Movimiento de retenciones de IVA por pagar por mes', sub: 'Retenciones de IVA practicadas a proveedores: créditos de la cuenta (menos reversos) = retenido en el mes; débitos = pagos al SRI. Marque las cuentas por porcentaje (10%, 20%, 30%, 70%, 100%) o la cuenta general, pero no ambas, para no duplicar. Cuentas de pasivo por impuestos (sumaria PH); si no salen aquí, agréguelas con el buscador', sum: ['PH'], nat: 'cr', saldos: true, mayor: true, def: n => /iva|i\.v\.a/i.test(n) && !/percepci|cr[eé]dito tributario/i.test(n) && /(^|[^\d.])(10|20|30|50|70|100)\s*%/.test(n),
-        filas: [['rt', 'Retenciones de IVA practicadas (créditos), sin separar por porcentaje', ['normal', 'nc', 'provision', 'reverso', 'cierre', 'ajuste']], ['r1', 'Retención de IVA por pagar del 10%', []], ['r2', 'Retención de IVA por pagar del 20%', []], ['r3', 'Retención de IVA por pagar del 30%', []], ['r4', 'Retención de IVA por pagar del 50%', []], ['r5', 'Retención de IVA por pagar del 70%', []], ['r6', 'Retención de IVA por pagar del 100%', []], ['pag', 'Traspasos al cierre de impuestos, pagos al SRI y otros débitos', ['normal', 'provision', 'cierre', 'ajuste']]],
+        filas: [['rt', 'Retenciones de IVA practicadas (créditos), sin separar por porcentaje', ['normal', 'nc', 'provision', 'reverso', 'cierre', 'ajuste']], ['r1', 'Retención de IVA por pagar del 10%', []], ['r2', 'Retención de IVA por pagar del 20%', []], ['r3', 'Retención de IVA por pagar del 30%', []], ['r4', 'Retención de IVA por pagar del 50%', []], ['r5', 'Retención de IVA por pagar del 70%', []], ['r6', 'Retención de IVA por pagar del 100%', []], ['pag', 'Traspasos al cierre de impuestos, pagos al SRI y otros débitos', ['normal', 'nc', 'provision', 'cierre', 'ajuste']]],
         subt: [{ tras: 'r6', ks: ['rt', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6'], t: 'Total retenciones de IVA por pagar del mes (para comparar con el 799)' }] },
       { k: 'ivav', hojas: ['impuestos'], pref: ['21503'], tit: '4. Movimiento del IVA en ventas por mes', sub: 'Cuentas de la sumaria PH', sum: ['PH'], nat: 'cr', saldos: true, def: n => /iva|i\.v\.a/i.test(n) && !/retenc/i.test(n),
         filas: [['mov', 'IVA en ventas, neto de notas de crédito', ['normal', 'nc', 'provision', 'reverso']], ['cie', 'Cierre de impuestos', ['cierre']], ['aj', 'Ajustes', ['ajuste']]] }
@@ -20484,13 +20484,11 @@ ${cont.innerHTML}
     function mvQuitarRe(k, i) { const b = MV_BLQ.find(x => x.k === k), l = mvRe(b); l.splice(i, 1); mvGuardarRe(b, l); }
     // ===== Facturas una por una: se mueven por número de comprobante (todas las líneas de ese comprobante en la cuenta y el mes) =====
     function mvLiClave(b) { return 'mv_li_' + b.k + '_' + nmE.anio; }
-    function mvLi(b) { const S = nmE.mv, g = (S && S.mapeo[mvLiClave(b)]) || []; return g.map(x => { const q = String(x).split('|'); const o = { c: q[0], m: Number(q[1]), comp: q[2], f: q[3], t: q[4], v: Number(q[5]) || 0 }; if (q.length > 6) { o.cr = Number(q[6]) || 0; o.db = Number(q[7]) || 0; o.rcr = Number(q[8]) || 0; o.rdb = Number(q[9]) || 0; o.cat = q[10] || ''; } return o; }).filter(r => r.c && r.comp && r.f && r.t); }
-    // lo que una factura movida aporta a un renglón: en los cuadros por créditos/débitos cuenta según el lado de ese renglón (créditos = retenido, débitos = pagos)
-    function mvLiTerm(b, fk, r) { if (r.cr === undefined || !(b && b.modo)) return r.v; return mvTerm(b, fk, b.nat, { creditos: r.cr - r.rcr, debitos: r.db - r.rdb, cat: 'n' }) + mvTerm(b, fk, b.nat, { creditos: r.rcr, debitos: r.rdb, cat: 'reverso' }); }
-    function mvLiDelta(LIs, cu, m, fk, efe, b) { let d = 0; LIs.forEach(r => { if (r.c !== cu || r.m !== m) return; if ((efe(cu, m, r.f) || r.f) === fk) d -= mvLiTerm(b, fk, r); if (r.t === fk) { const yaEsta = b && b.modo && r.cat && (b.filas.find(f => f[0] === fk) || [, , []])[2].includes(r.cat); if (!yaEsta) d += mvLiTerm(b, fk, r); } }); return d; }
+    function mvLi(b) { const S = nmE.mv, g = (S && S.mapeo[mvLiClave(b)]) || []; return g.map(x => { const q = String(x).split('|'); return { c: q[0], m: Number(q[1]), comp: q[2], f: q[3], t: q[4], v: Number(q[5]) || 0 }; }).filter(r => r.c && r.comp && r.f && r.t); }
+    function mvLiDelta(LIs, cu, m, fk, efe) { let d = 0; LIs.forEach(r => { if (r.c !== cu || r.m !== m) return; if ((efe(cu, m, r.f) || r.f) === fk) d -= r.v; if (r.t === fk) d += r.v; }); return d; }
     async function mvLiGuardar(b, lista) {
       const S = nmE.mv; if (!S) return;
-      const arr = lista.map(r => [r.c, r.m, r.comp, r.f, r.t, mvR(r.v)].concat(r.cr === undefined ? [] : [mvR(r.cr), mvR(r.db), mvR(r.rcr || 0), mvR(r.rdb || 0), r.cat || '']).join('|')); S.mapeo[mvLiClave(b)] = arr; mvPintar(true); if (S.li) mvLiPintar();
+      const arr = lista.map(r => [r.c, r.m, r.comp, r.f, r.t, mvR(r.v)].join('|')); S.mapeo[mvLiClave(b)] = arr; mvPintar(true); if (S.li) mvLiPintar();
       const r = await supabaseClient.from('f104_mapeo').upsert({ cliente_id: nmE.cliente, clave: mvLiClave(b), cuentas: arr, modo: null, updated_at: new Date().toISOString() }, { onConflict: 'cliente_id,clave' });
       if (r.error) alert('No se pudo guardar el movimiento de facturas: ' + r.error.message);
       else if (nmE.tab === 'f104') { try { f104Pintar(true); } catch (x) { } }
@@ -20524,12 +20522,11 @@ ${cont.innerHTML}
       const S = nmE.mv, L = S.li, b = MV_BLQ.find(x => x.k === L.k), fila = b.filas.find(x => x[0] === L.f), g = {}; let sin = 0, sinV = 0;
       const REs = mvRe(b), efeR = (cu, m, fk) => (REs.find(r => r.c === cu && r.m === m && r.f === fk) || REs.find(r => r.c === cu && r.m === 0 && r.f === fk) || {}).t || mvDefRe(b, cu, fk);
       // entran también las líneas de otros renglones que la app reasignó a este (por ejemplo, reversos de cuentas de ventas que se netean con la facturación)
-      const md = b.modo && b.modo[L.f], lado = x => !md || (md === 'd' ? Number(x.db) > 0.004 : (Number(x.cr) > 0.004 || ((x.cat === 'reverso' || x.cat === 'nc') && Number(x.db) > 0.004)));
-      const entra = x => { if (fila[2].includes(x.cat)) return lado(x) && !efeR(L.cu, Number(String(x.m).slice(5, 7)), L.f); return b.filas.some(f2 => f2[0] !== L.f && f2[2].includes(x.cat) && efeR(L.cu, Number(String(x.m).slice(5, 7)), f2[0]) === L.f); };
+      const entra = x => { if (fila[2].includes(x.cat)) return !efeR(L.cu, Number(String(x.m).slice(5, 7)), L.f); return b.filas.some(f2 => f2[0] !== L.f && f2[2].includes(x.cat) && efeR(L.cu, Number(String(x.m).slice(5, 7)), f2[0]) === L.f); };
       (S.lin[L.cu] || []).filter(x => String(x.m).slice(0, 4) === String(nmE.anio) && entra(x)).forEach(x => {
         const mm = Number(String(x.m).slice(5, 7)), v = b.nat === 'cr' ? Number(x.cr) - Number(x.db) : Number(x.db) - Number(x.cr);
         if (!x.comp) { sin++; sinV += v; return; }
-        const key = mm + '|' + x.comp, q = g[key] || (g[key] = { key, m: mm, comp: x.comp, v: 0, d: x.d, t: x.t, n: 0, cr: 0, db: 0, cat: x.cat, ls: [] }); q.ls.push({ d: x.d, t: x.t, db: Number(x.db) || 0, cr: Number(x.cr) || 0, cat: x.cat }); q.v += v; q.n++; q.cr += Number(x.cr) || 0; q.db += Number(x.db) || 0; if (x.cat === 'reverso') { q.rcr = (q.rcr || 0) + (Number(x.cr) || 0); q.rdb = (q.rdb || 0) + (Number(x.db) || 0); }
+        const key = mm + '|' + x.comp, q = g[key] || (g[key] = { key, m: mm, comp: x.comp, v: 0, d: x.d, t: x.t, n: 0, cr: 0, db: 0, cat: x.cat, ls: [] }); q.ls.push({ d: x.d, t: x.t, db: Number(x.db) || 0, cr: Number(x.cr) || 0, cat: x.cat }); q.v += v; q.n++; q.cr += Number(x.cr) || 0; q.db += Number(x.db) || 0;
       });
       return { lista: Object.values(g).sort((p, q) => p.m - q.m || p.comp.localeCompare(q.comp)), sin, sinV };
     }
@@ -20586,7 +20583,7 @@ ${cont.innerHTML}
       if (!d || !d.value) { alert('Elija a qué renglón se mueven las facturas marcadas.'); return; }
       if (!L.sel.size) { alert('Marque al menos una factura.'); return; }
       const { lista } = mvLiGrupos(); let nueva = mvLi(b);
-      lista.filter(x => L.sel.has(x.key)).forEach(x => { nueva = nueva.filter(r => !(r.c === L.cu && r.m === x.m && r.comp === x.comp && r.f === L.f)); nueva.push({ c: L.cu, m: x.m, comp: x.comp, f: L.f, t: d.value, v: x.v, cr: x.cr, db: x.db, rcr: x.rcr || 0, rdb: x.rdb || 0, cat: x.cat }); });
+      lista.filter(x => L.sel.has(x.key)).forEach(x => { nueva = nueva.filter(r => !(r.c === L.cu && r.m === x.m && r.comp === x.comp && r.f === L.f)); nueva.push({ c: L.cu, m: x.m, comp: x.comp, f: L.f, t: d.value, v: x.v }); });
       L.sel = new Set(); L.aviso = ''; mvLiGuardar(b, nueva);
     }
     // ===== Tarifa 0% sin derecho a crédito tributario: se toma del reporte de ventas (ATS) y se busca por número de factura en el mayor =====
@@ -20648,7 +20645,7 @@ ${cont.innerHTML}
     function mvOjo(k) { const S = nmE.mv; if (!S) return; if (S.ab.has(k)) S.ab.delete(k); else S.ab.add(k); mvPintar(true); }
     // En ingresos las reversiones son solo las de cuentas de provisión (regla compartida por el cuadro y por el anexo del formulario 104)
     // Término de cada línea del mayor en una fila: por defecto crédito − débito (o al revés); algunas filas toman solo créditos o solo débitos (modo 'c' / 'd')
-    function mvTerm(b, fk, nat, r) { const md = b && b.modo && b.modo[fk]; if (md === 'c') return nat === 'cr' ? Number(r.creditos) - (r.cat === 'reverso' || r.cat === 'nc' ? Number(r.debitos) : 0) : Number(r.debitos) - (r.cat === 'reverso' || r.cat === 'nc' ? Number(r.creditos) : 0); // la nota de crédito del proveedor reversa la retención: va contra lo retenido, no contra los pagos if (md === 'd') return nat === 'cr' ? -Number(r.debitos) : -Number(r.creditos); return nat === 'cr' ? Number(r.creditos) - Number(r.debitos) : Number(r.debitos) - Number(r.creditos); }
+    function mvTerm(b, fk, nat, r) { const md = b && b.modo && b.modo[fk]; if (md === 'c') return nat === 'cr' ? Number(r.creditos) - (r.cat === 'reverso' ? Number(r.debitos) : 0) : Number(r.debitos) - (r.cat === 'reverso' ? Number(r.creditos) : 0); if (md === 'd') return nat === 'cr' ? -Number(r.debitos) : -Number(r.creditos); return nat === 'cr' ? Number(r.creditos) - Number(r.debitos) : Number(r.debitos) - Number(r.creditos); }
     function mvDefRe(b, cu, fk) { const S = nmE.mv; if (b.k === 'retp') { if (fk !== 'rt') return null; const mt = /(^|[^\d])(10|20|30|50|70|100)\s*%/.exec(((S && S.ctas[cu]) || {}).nombre || ''); return mt ? 'r' + (['10', '20', '30', '50', '70', '100'].indexOf(mt[2]) + 1) : null; } return (b.k === 'ing' && fk === 'rev' && !/provisi|por facturar/i.test(((S && S.ctas[cu]) || {}).nombre || '')) ? 'fac' : null; }
     // Valores mensuales (enero a diciembre) de cada fila de un cuadro de Movimientos mensuales, con las mismas reasignaciones que se ven en pantalla
     function mvValores(bk) {
@@ -20657,7 +20654,7 @@ ${cont.innerHTML}
       const net = (cu, m, cats, fk) => (S.cache[cu] || []).filter(r => r.anio_mes === ym(m) && cats.includes(r.cat)).reduce((t, r) => t + mvTerm(b, fk, nat, r), 0);
       const efe = (cu, m, fk) => (REs.find(r => r.c === cu && r.m === m && r.f === fk) || REs.find(r => r.c === cu && r.m === 0 && r.f === fk) || {}).t || mvDefRe(b, cu, fk);
       const propio = (cu, m, fk) => net(cu, m, b.filas.find(x => x[0] === fk)[2], fk);
-      const fv = (cu, m, fk) => { let v = efe(cu, m, fk) ? 0 : propio(cu, m, fk); b.filas.forEach(f2 => { if (f2[0] !== fk && efe(cu, m, f2[0]) === fk) v += propio(cu, m, f2[0]); }); return v + mvLiDelta(LIs, cu, m, fk, efe, b); };
+      const fv = (cu, m, fk) => { let v = efe(cu, m, fk) ? 0 : propio(cu, m, fk); b.filas.forEach(f2 => { if (f2[0] !== fk && efe(cu, m, f2[0]) === fk) v += propio(cu, m, f2[0]); }); return v + mvLiDelta(LIs, cu, m, fk, efe); };
       const out = {}; b.filas.forEach(([k]) => { out[k] = Array.from({ length: 12 }, (_, i) => mvR(sel.reduce((t, cu) => t + fv(cu, i + 1, k), 0))); });
       return out;
     }
@@ -21184,7 +21181,7 @@ ${cont.innerHTML}
         const defRe = (cu, fk) => mvDefRe(b, cu, fk);
         const efe = (cu, m, fk) => (REs.find(r => r.c === cu && r.m === m && r.f === fk) || REs.find(r => r.c === cu && r.m === 0 && r.f === fk) || {}).t || defRe(cu, fk);
         const propio = (cu, m, fk) => net(cu, m, b.filas.find(x => x[0] === fk)[2], nat, fk, b);
-        const fv = (cu, m, fk) => { let v = efe(cu, m, fk) ? 0 : propio(cu, m, fk); b.filas.forEach(f2 => { if (f2[0] !== fk && efe(cu, m, f2[0]) === fk) v += propio(cu, m, f2[0]); }); return v + mvLiDelta(LIs, cu, m, fk, efe, b); };
+        const fv = (cu, m, fk) => { let v = efe(cu, m, fk) ? 0 : propio(cu, m, fk); b.filas.forEach(f2 => { if (f2[0] !== fk && efe(cu, m, f2[0]) === fk) v += propio(cu, m, f2[0]); }); return v + mvLiDelta(LIs, cu, m, fk, efe); };
         const filas = b.filas.map(([k, t, cats]) => ({ k, t, cats, v: meses.map(m => mvR(sel.reduce((s, cu) => s + fv(cu, m, k), 0))) }));
         const movTot = meses.map((m, i) => mvR(filas.filter(f => f.k !== 'nie').reduce((s, f) => s + f.v[i], 0)));
         const nieV = (filas.find(f => f.k === 'nie') || { v: meses.map(() => 0) }).v; // «Registros que no son ingresos»: no entra al total de ingresos, se suma después para llegar al saldo contable
