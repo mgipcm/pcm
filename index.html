@@ -1203,15 +1203,15 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Cliente</label>
-            <select id="pc-cliente" class="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm outline-none"></select>
+            <select id="pc-cliente" onchange="try{pcCargarListasCuentas()}catch(e){}" class="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm outline-none"></select>
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Año a evaluar</label>
-            <select id="pc-anio" class="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm outline-none"></select>
+            <select id="pc-anio" onchange="try{pcCargarListasCuentas()}catch(e){}" class="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm outline-none"></select>
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Visita</label>
-            <select id="pc-visita" class="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm outline-none">
+            <select id="pc-visita" onchange="try{pcCargarListasCuentas()}catch(e){}" class="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm outline-none">
               <option value="preliminar">Visita preliminar</option>
               <option value="final">Visita final</option>
             </select>
@@ -1237,15 +1237,18 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
           </div>
           <div id="pc-ctas-cv-caja" class="hidden">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Cuentas de costo de ventas (opcional)</label>
-            <input type="text" id="pc-ctas-cv" placeholder="Códigos contables separados por coma. Ej. 5101xxxxx, 5101yyyyy" class="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm outline-none">
+            <input type="text" id="pc-ctas-cv" oninput="pcPintarListasCuentas()" placeholder="Códigos contables separados por coma. Ej. 5101xxxxx, 5101yyyyy" class="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm outline-none">
+            <div id="pc-lista-cv" class="mt-1"></div>
             <p class="mt-1 text-[11px] text-slate-400">Si el mayor trae el costo de ventas, indica los códigos de esas cuentas. Con el mismo mayor, Claude armará mes a mes el costo de esas cuentas, para cruzarlo con las salidas del inventario.</p>
           </div>
           <div id="pc-ctas-caja" class="hidden">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Cuentas del inventario para la venta (obligatorio)</label>
-            <input type="text" id="pc-ctas-inv" placeholder="Códigos contables separados por coma. Ej. 1103xxxxx, 1103yyyyy" class="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm outline-none">
+            <input type="text" id="pc-ctas-inv" oninput="pcPintarListasCuentas()" placeholder="Códigos contables separados por coma. Ej. 1103xxxxx, 1103yyyyy" class="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm outline-none">
+            <div id="pc-lista-inv" class="mt-1"></div>
             <p class="mt-1 text-[11px] text-slate-400">Indica los códigos de las cuentas que son inventario para la venta. Claude solo armará el movimiento de esas cuentas. La materia prima y la producción en proceso se trabajan en sus propias hojas.</p>
             <label class="block text-xs font-semibold text-slate-600 mb-1 mt-3">Cuenta de importaciones en tránsito (opcional)</label>
-            <input type="text" id="pc-ctas-tr" placeholder="Código contable de la cuenta de importaciones en tránsito. Ej. 1103zzzzz" class="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm outline-none">
+            <input type="text" id="pc-ctas-tr" oninput="pcPintarListasCuentas()" placeholder="Código contable de la cuenta de importaciones en tránsito. Ej. 1103zzzzz" class="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm outline-none">
+            <div id="pc-lista-tr" class="mt-1"></div>
             <p class="mt-1 text-[11px] text-slate-400">Si el cliente importa, indica la cuenta de importaciones en tránsito. Con el mismo mayor, Claude armará también su movimiento (saldo inicial, compras, liquidaciones y saldo final).</p>
           </div>
           <div>
@@ -4971,11 +4974,51 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       const i = l.indexOf('Otro');
       return i < 0 ? l.concat([PC_TODO]) : l.slice(0, i).concat([PC_TODO], l.slice(i));
     }
+    /* Lista de cuentas del balance para marcar con un clic al pedir inventarios o costo de ventas */
+    let pcCuentasBal = { clave: '', filas: [] };
+    function pcMarcarCuenta(inputId, cod, marcado, unica) {
+      const el = document.getElementById(inputId); if (!el) return;
+      let l = el.value.split(/[\s,;]+/).filter(Boolean);
+      if (unica) l = [];
+      l = l.filter(x => x !== cod); if (marcado) l.push(cod);
+      el.value = l.join(', ');
+      pcPintarListasCuentas();
+    }
+    function pcPintarListasCuentas() {
+      const f = pcCuentasBal.filas || [];
+      const fmt = n => Number(n || 0).toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const dibuja = (cont, inputId, lista, unica) => {
+        const box = document.getElementById(cont), el = document.getElementById(inputId); if (!box || !el) return;
+        if (!lista.length) { box.innerHTML = '<div class="text-[11px] text-slate-400">No hay cuentas del balance para elegir; escriba los códigos.</div>'; return; }
+        const sel = el.value.split(/[\s,;]+/).filter(Boolean);
+        box.innerHTML = '<div class="max-h-44 overflow-y-auto border border-slate-200 rounded-lg bg-white">' + lista.map(x => '<label class="flex items-center gap-2 px-2 py-0.5 text-[11px] text-slate-700 cursor-pointer"><input type="' + (unica ? 'radio' : 'checkbox') + '" name="' + cont + '" ' + (sel.includes(x.codigo) ? 'checked' : '') + ' onclick="pcMarcarCuenta(\'' + inputId + '\', \'' + escapeHtml(x.codigo) + '\', ' + (unica ? 'true' : 'this.checked') + ', ' + (unica ? 'true' : 'false') + ')"><span class="font-mono">' + escapeHtml(x.codigo) + '</span><span class="flex-1 truncate">' + escapeHtml(x.cuenta || '') + '</span><span class="tabular-nums text-slate-500">' + fmt(x.saldo) + '</span></label>').join('') + '</div>';
+      };
+      const inv = f.filter(x => x.sumaria === 'AF');
+      const cv = f.filter(x => /^51/.test(x.codigo || '') || /costo\s+de\s+(venta|mercader)/i.test(x.cuenta || ''));
+      dibuja('pc-lista-inv', 'pc-ctas-inv', inv, false);
+      dibuja('pc-lista-tr', 'pc-ctas-tr', inv, true);
+      dibuja('pc-lista-cv', 'pc-ctas-cv', cv, false);
+    }
+    async function pcCargarListasCuentas() {
+      const cli = valorAnalisis('pc-cliente'), anio = valorAnalisis('pc-anio'), vis = valorAnalisis('pc-visita') || 'final';
+      if (!cli || !anio || valorAnalisis('pc-sumaria') !== 'AF') return;
+      const clave = cli + '|' + anio + '|' + vis;
+      if (pcCuentasBal.clave !== clave) {
+        pcCuentasBal = { clave, filas: [] };
+        try {
+          let { data } = await supabaseClient.from('balance_comprobacion').select('codigo, cuenta, saldo, sumaria').eq('cliente_id', cli).eq('anio', Number(anio)).eq('visita', vis).order('codigo').limit(5000);
+          if (!data || !data.length) { const r = await supabaseClient.from('balance_comprobacion').select('codigo, cuenta, saldo, sumaria').eq('cliente_id', cli).eq('anio', Number(anio)).order('codigo').limit(5000); data = r.data; }
+          pcCuentasBal.filas = data || [];
+        } catch (e) { }
+      }
+      pcPintarListasCuentas();
+    }
     function pcCambioCuenta() {
       const caja = document.getElementById('pc-hoja-caja'), sum = valorAnalisis('pc-sumaria'), esAA = !!PC_HOJAS_SUM[sum];
       if (caja) caja.classList.toggle('hidden', !esAA);
       const cc = document.getElementById('pc-ctas-caja'); if (cc) cc.classList.toggle('hidden', !(sum === 'AF' && valorAnalisis('pc-hoja') === 'venta'));
       { const cv2 = document.getElementById('pc-ctas-cv-caja'); if (cv2) cv2.classList.toggle('hidden', !(sum === 'AF' && ['venta', 'costo_ventas'].includes(valorAnalisis('pc-hoja')))); }
+      try { pcCargarListasCuentas(); } catch (e) { }
       const h = document.getElementById('pc-hoja');
       if (h) {
         if (esAA) {
@@ -5776,6 +5819,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       const poner = (id, v) => { const el = document.getElementById(id); if (el && v && [...el.options].some(o => o.value === String(v))) { el.value = String(v); el.dispatchEvent(new Event('change')); el.disabled = true; return true; } return !v; };
       poner('pc-cliente', cli); poner('pc-anio', anio); poner('pc-visita', vis); poner('pc-sumaria', sumaria); poner('pc-hoja', hoja);
       const msg = document.getElementById('pc-msg'); if (msg) { msg.textContent = ''; msg.className = 'text-[11px] min-h-[1rem] text-slate-500'; }
+      try { pcCargarListasCuentas(); } catch (e) { }
       const t = document.getElementById('pc-form-titulo'); if (t) { const c = (catalogoCuentas || []).find(k => k.sumaria === sumaria); t.textContent = 'Pedido: ' + (c ? c.cuenta : (sumaria || '')) + (hoja ? ' · ' + pcNombreHoja(hoja) : ''); }
     }
     let pcDestinoAbierto = '';
