@@ -21234,6 +21234,7 @@ ${cont.innerHTML}
             const sgS = nat === 'cr' ? -1 : 1, nomS = b.sum.join(' y ');
             const bcT = mvR(sumBC.reduce((t, r2) => t + sgS * Number(r2.saldo), 0));
             const myT = mvR(sumBC.reduce((t, r2) => { const c2 = S.ctas[String(r2.codigo).trim()]; return t + (c2 && c2.sf !== undefined ? sgS * c2.sf : 0); }, 0));
+            sumBC.forEach(r2 => { const c2 = String(r2.codigo).trim(); chk += filaChk('<span style="color:#6b6b63">' + e(c2 + ' — ' + (r2.cuenta || (S.ctas[c2] || {}).nombre || '')) + '</span>', mvR(sgS * Number(r2.saldo)), false); });
             chk += filaChk('Total de la sumaria ' + e(nomS) + ' según balance de comprobación (saldo al corte, no el movimiento del año)', bcT, false) + filaChk('Total de la sumaria ' + e(nomS) + ' según los mayores de sus cuentas (saldo al corte)', myT, false) + filaChk('Diferencia balance − mayores, total de la sumaria ' + e(nomS), mvR(bcT - myT), true);
           }
         } else {
