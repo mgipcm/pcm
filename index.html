@@ -20368,8 +20368,8 @@ ${cont.innerHTML}
         }
         S.ids = ids; S.nArch = arch.length;
         if (ids.length) {
-          const cu = await f104Pag(() => supabaseClient.from('mayor_resumen_cuentas').select('cuenta, nombre, saldo_inicial, archivo_id').in('archivo_id', ids).order('cuenta'));
-          cu.forEach(x => { const k = String(x.cuenta).trim(); if (!S.ctas[k]) { S.ctas[k] = { nombre: x.nombre || '', si: Number(x.saldo_inicial) || 0, arch: x.archivo_id }; S.lista.push(k); } });
+          const cu = await f104Pag(() => supabaseClient.from('mayor_resumen_cuentas').select('cuenta, nombre, saldo_inicial, saldo_final, archivo_id').in('archivo_id', ids).order('cuenta'));
+          cu.forEach(x => { const k = String(x.cuenta).trim(); if (!S.ctas[k]) { S.ctas[k] = { nombre: x.nombre || '', si: Number(x.saldo_inicial) || 0, sf: (x.saldo_final === null || x.saldo_final === undefined) ? undefined : Number(x.saldo_final), arch: x.archivo_id }; S.lista.push(k); } });
         }
         const [bc, mp] = await Promise.all([
           f104Pag(() => supabaseClient.from('balance_comprobacion').select('codigo, cuenta, saldo, sumaria, fecha_corte').eq('cliente_id', cli).eq('anio', anio).eq('visita', vis).order('codigo')),
@@ -21223,7 +21223,17 @@ ${cont.innerHTML}
           cuerpo.push('<tr class="tot"><td class="l">' + ojo('fin') + 'Saldo final</td>' + celdas(fin) + '<td class="n">' + mvFd(fin[fin.length - 1]) + '</td></tr>' + detalle('fin', (cu, m) => saldoRun(cu, m)));
           const bcS = mvR(sel.reduce((s, cu) => { const r = S.bc.find(x => String(x.codigo).trim() === cu); return s + (r ? (nat === 'cr' ? -Number(r.saldo) : Number(r.saldo)) : 0); }, 0)), fl = fin[fin.length - 1], dif = mvR(bcS - fl);
           chk = [bcS, dif, fl];
-          chk = '<tr><td class="l">Saldo según balance de comprobación</td>' + meses.map((m, i) => '<td></td>').join('') + '<td class="n">' + mvFd(bcS) + '</td></tr><tr><td class="l">Diferencia con el mayor</td>' + meses.map(() => '<td></td>').join('') + '<td class="n">' + (Math.abs(dif) > TOL ? '<b style="color:' + RCOL + '">' + mvFd(dif) + '</b>' : mvFd(dif)) + '</td></tr>';
+          const faltaBc = sel.filter(cu => !S.bc.some(x => String(x.codigo).trim() === cu)).length;
+          const filaChk = (t, v, esDif) => '<tr><td class="l">' + t + '</td>' + meses.map(() => '<td></td>').join('') + '<td class="n">' + (esDif && Math.abs(v) > TOL ? '<b style="color:' + RCOL + '">' + mvFd(v) + '</b>' : mvFd(v)) + '</td></tr>';
+          chk = filaChk('Saldo según balance de comprobación, cuentas marcadas' + (faltaBc ? ' <span style="color:#8a5a00;font-weight:400">(' + faltaBc + ' de las ' + sel.length + ' cuentas marcadas no están en el balance: ver el total de la sumaria)</span>' : ''), bcS, false) + filaChk('Diferencia con el mayor, cuentas marcadas', dif, true);
+          // Total de la sumaria: balance de comprobación contra el saldo final de esas mismas cuentas en el mayor contable
+          const sumBC = S.bc.filter(r2 => b.sum.includes(String(r2.sumaria || '').trim()));
+          if (sumBC.length) {
+            const sgS = nat === 'cr' ? -1 : 1, nomS = b.sum.join(' y ');
+            const bcT = mvR(sumBC.reduce((t, r2) => t + sgS * Number(r2.saldo), 0));
+            const myT = mvR(sumBC.reduce((t, r2) => { const c2 = S.ctas[String(r2.codigo).trim()]; return t + (c2 && c2.sf !== undefined ? sgS * c2.sf : 0); }, 0));
+            chk += filaChk('Total de la sumaria ' + e(nomS) + ' según balance de comprobación', bcT, false) + filaChk('Total de la sumaria ' + e(nomS) + ' según los mayores de sus cuentas', myT, false) + filaChk('Diferencia balance − mayores, total de la sumaria ' + e(nomS), mvR(bcT - myT), true);
+          }
         } else {
           const gt = b.inv ? -1 : 1; cuerpo.push('<tr class="tot"><td class="l">' + e(b.tot) + '</td>' + celdas(movTot.map(x => mvR(gt * x))) + '<td class="n">' + mvFd(gt * sumF(movTot)) + '</td></tr>');
           const fN = filas.find(f => f.k === 'nie');
