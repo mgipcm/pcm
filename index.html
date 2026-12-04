@@ -18892,7 +18892,7 @@ ${cont.innerHTML}
       const cuentas = S.lista.slice();
       const es = await supabaseClient.rpc('mayor_inv_estado_app', { p_archivo: S.arch, p_cuentas: cuentas }); if (es.error) throw es.error;
       const inf = es.data || {}, hechas = new Set(inf.hechas || []), pend = cuentas.filter(c => !hechas.has(c));
-      const ini = Number(inf.min_n) || 0, fin = Number(inf.max_n) || 0, PASO = 4, rangos = [];
+      const ini = Number(inf.min_n) || 0, fin = Number(inf.max_n) || 0, PASO = 1, rangos = [];
       if (pend.length) for (let d = ini; d <= fin; d += PASO) rangos.push(d);
       S.total = rangos.length; S.calc = 0;
       let ir = 0;
@@ -18904,7 +18904,7 @@ ${cont.innerHTML}
           S.calc++; if (v2E.mi === S && v2E.tab === 'movinv') v2MiPintar();
         }
       };
-      await Promise.all([obrero(), obrero()]);
+      await Promise.all([obrero(), obrero(), obrero()]);
       if (v2E.mi !== S) return;
       if (pend.length) { const ce = await supabaseClient.rpc('mayor_inv_cerrar_app', { p_archivo: S.arch, p_cuentas: pend }); if (ce.error) throw ce.error; }
       const lee = await supabaseClient.rpc('mayor_inv_leer_app', { p_archivo: S.arch, p_cuentas: cuentas }); if (lee.error) throw lee.error;
@@ -19094,7 +19094,7 @@ ${cont.innerHTML}
       const cuentas = S.lista.slice();
       const es = await supabaseClient.rpc('mayor_inv_estado_app', { p_archivo: S.arch, p_cuentas: cuentas }); if (es.error) throw es.error;
       const inf = es.data || {}, hechas = new Set(inf.hechas || []), pend = cuentas.filter(c => !hechas.has(c));
-      const ini = Number(inf.min_n) || 0, fin = Number(inf.max_n) || 0, PASO = 4, rangos = [];
+      const ini = Number(inf.min_n) || 0, fin = Number(inf.max_n) || 0, PASO = 1, rangos = [];
       if (pend.length) for (let d = ini; d <= fin; d += PASO) rangos.push(d);
       S.total = rangos.length; S.calc = 0;
       let ir = 0;
@@ -19106,7 +19106,7 @@ ${cont.innerHTML}
           S.calc++; if (v2E.cv === S && v2E.tab === 'movcv') v2CvPintar();
         }
       };
-      await Promise.all([obrero(), obrero()]);
+      await Promise.all([obrero(), obrero(), obrero()]);
       if (v2E.cv !== S) return;
       if (pend.length) { const ce = await supabaseClient.rpc('mayor_inv_cerrar_app', { p_archivo: S.arch, p_cuentas: pend }); if (ce.error) throw ce.error; }
       const lee = await supabaseClient.rpc('mayor_inv_leer_app', { p_archivo: S.arch, p_cuentas: cuentas }); if (lee.error) throw lee.error;
