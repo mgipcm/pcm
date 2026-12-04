@@ -21329,6 +21329,7 @@ ${cont.innerHTML}
       const caja = (tx, col, bg) => '<div style="margin:6px 14px;padding:8px 10px;border:1px solid ' + col + ';background:' + bg + ';border-radius:8px;font-size:12px;color:#5a4a1c">' + tx + '</div>';
       let html = '<style>.f103t{border-collapse:collapse;font-size:12px;color:#2b2b27;width:100%}.f103t th{background:#f4f4f1;border:1px solid #dfdfdb;padding:3px 6px;font-weight:700;font-size:11px;text-align:center;line-height:1.25}.f103t th.g{background:#ecece8}.f103t td{border-bottom:1px solid #ecece8;padding:2px 6px}.f103t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.f103t td.l{text-align:left;font-weight:600;min-width:84px}.f103t tr.tot td{font-weight:700;background:#f4f4f1}.f103t.t1 th.g1{background:#ecece8}.f103t.t1 th.g2{background:#e3e3dd}.f103t.t1 th.g3{background:#d8d8d0}.f103t.t1 th.g4{background:#e9e0d3}.f103t.t1 th.s,.f103t.t1 td.s{border-left:2px solid #9a9a90}.f103t.t1 td.c3{background:#f6f6f2}.f103t.t1 td.c4{background:#faf6ef}.f103t.t1 tr.tot td.c4{background:#f1e9dc}.f103t.t1 tr.tot td.c3{background:#ebebe5}</style>'
         + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Retenciones practicadas: formulario 103, ATS y mayor</div><div style="font-size:12px;color:#6b6b63;margin-top:2px;line-height:1.5">Compara mes a mes lo retenido según el mayor (créditos de las cuentas de retenciones por pagar marcadas en «Movimientos mensuales»), lo que informa el ATS de compras del cliente y lo declarado en el formulario 103. El ATS de compras no incluye las retenciones en relación de dependencia (casilla 352 del 103, retenidas en los roles), por eso se suman al ATS para compararlo. Si subió los formularios 103 en «Subir información», se leen solos; también puede escribir o corregir el valor en cada casillero.</div></div>';
+      html += '<div style="display:flex;justify-content:flex-end;padding:0 14px"><button type="button" onclick="nmF104Excel({sel:\'table.f103t\',nombre:\'Anexo retenciones (formulario 103)\',arch:\'Anexo_Retenciones_F103\'})" style="padding:4px 4px;font-size:12px;font-weight:700;background:transparent;border:0;color:#449964;cursor:pointer">⬇ Descargar Excel</button></div>';
       if (motivo) html += caja(e(motivo), '#e8d9a8', '#fbf6e4');
       if (sinCtas) html += caja('No hay cuentas marcadas en el cuadro «Movimiento de retenciones en la fuente de renta por pagar» de Movimientos mensuales. Márquelas allí y esta tabla se completa sola.', '#e8d9a8', '#fbf6e4');
       if (F.aviso) html += caja(e(F.aviso), '#e8d9a8', '#fbf6e4');
@@ -24591,17 +24592,19 @@ ${cont.innerHTML}
     }
     // Excel con todos los cuadros del Resumen (uno por hoja), tomados tal como se ven en pantalla, con sus notas y explicaciones
     // Descarga a Excel (formato de la firma) todos los cuadros de la pestaña «Anexo IVA (formulario 104)»
-    async function nmF104Excel() {
+    async function nmF104Excel(opc) {
+      opc = opc || {}; const SEL = opc.sel || 'table.f104', NOMBRE = opc.nombre || 'Anexo IVA (formulario 104)', ARCH = opc.arch || 'Anexo_IVA_F104';
       if (!window.ExcelJS) { alert('No se pudo cargar el generador de Excel. Revisa tu conexión a internet y presiona Ctrl+F5.'); return; }
       const panel = $im('nm-panel'); if (!panel) return;
       const num = t => { const x = String(t).trim(); return /^-?\d{1,3}(\.\d{3})*,\d{2}$|^-?\d+,\d{2}$/.test(x) ? Number(x.replace(/\./g, '').replace(',', '.')) : null; };
       const limpia = td => { const inp = td.querySelector('input,select'); let tc = td; if (td.querySelector('a[onclick*="f104ExAbrir"]')) { tc = td.cloneNode(true); tc.querySelectorAll('a[onclick*="f104ExAbrir"]').forEach(x => x.remove()); } const t = inp ? (inp.tagName === 'SELECT' ? (inp.selectedOptions[0] || {}).textContent : inp.value) : tc.textContent; return String(t || '').replace(/\s+/g, ' ').trim(); };
       const celda = td => { const t = limpia(td); if (t === '—' || t === '-') return ''; const n = num(t); return n !== null ? n : t; };
       const bloques = [];
-      panel.querySelectorAll('table.f104').forEach(tabla => {
+      panel.querySelectorAll(SEL).forEach(tabla => {
         let tit = '';
         const det = tabla.closest('details'); if (det && det.querySelector('summary')) tit = det.querySelector('summary').textContent;
         if (!tit) { let p = tabla.closest('div.overflow-x-auto') || tabla; while (p && p.previousElementSibling && !tit) { p = p.previousElementSibling; if (p.classList && p.classList.contains('f104-h')) tit = p.textContent; } }
+        if (!tit && opc.sel) { const pv = (tabla.closest('div.overflow-x-auto') || tabla).previousElementSibling; if (pv) tit = pv.textContent; }
         tit = (tit || 'Cuadro').replace(/\s+/g, ' ').trim();
         // encabezado de dos niveles: se expande rowspan/colspan
         const filasH = [...tabla.querySelectorAll('thead tr')], grid = [];
@@ -24629,13 +24632,13 @@ ${cont.innerHTML}
       if (!bloques.length) { alert('No hay cuadros para descargar. Espera a que termine de cargar la pantalla.'); return; }
       const info = [['Año', nmE.anio], ['Visita', nmE.visita], ['Preparado por', (typeof nombreUsuarioActivo === 'function' && nombreUsuarioActivo()) || '']];
       const cli = ($im('nm-cliente').selectedOptions[0] || {}).textContent || nmE.cliente;
-      const hojas = [{ nombre: 'Índice', aoa: [[], ['N.º', 'Cuadro'], ...bloques.map((b, i) => [i + 1, b.tit])], anchos: [{ wch: 8 }, { wch: 110 }], op: { titulo: 'Anexo IVA (formulario 104): índice', info, ent: [0] } }];
+      const hojas = [{ nombre: 'Índice', aoa: [[], ['N.º', 'Cuadro'], ...bloques.map((b, i) => [i + 1, b.tit])], anchos: [{ wch: 8 }, { wch: 110 }], op: { titulo: NOMBRE + ': índice', info, ent: [0] } }];
       bloques.forEach((b, i) => {
         const corto = b.tit.replace(/^\d+\.\s*/, '').replace(/[\\\/?*\[\]:]/g, '').slice(0, 24).trim();
         hojas.push({ nombre: String(i + 1).padStart(2, '0') + ' ' + corto, aoa: b.aoa, anchos: [{ wch: 22 }], op: { titulo: b.tit, info } });
       });
-      const carN = await nmCaratulaDatos(cli, 'Anexo IVA (formulario 104)');
-      try { await arrXlsxConFormato(hojas, cli, 'Anexo_IVA_F104_' + NM_CTX.corto.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_') + '_' + String(nmE.cliente).replace(/[^A-Za-z0-9]+/g, '_') + '_' + nmE.anio + '.xlsx', carN); } catch (e) { alert('No se pudo generar el Excel: ' + (e.message || e)); }
+      const carN = await nmCaratulaDatos(cli, NOMBRE);
+      try { await arrXlsxConFormato(hojas, cli, ARCH + '_' + NM_CTX.corto.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_') + '_' + String(nmE.cliente).replace(/[^A-Za-z0-9]+/g, '_') + '_' + nmE.anio + '.xlsx', carN); } catch (e) { alert('No se pudo generar el Excel: ' + (e.message || e)); }
     }
     async function nmCuaExcelTodo() {
       if (!window.ExcelJS) { alert('No se pudo cargar el generador de Excel. Revisa tu conexión a internet y presiona Ctrl+F5.'); return; }
