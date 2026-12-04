@@ -19410,7 +19410,7 @@ ${cont.innerHTML}
       if (h1) h1.textContent = soloCv ? 'RB Costo de ventas' : '2. Inventarios';
       if (sb) sb.textContent = soloCv ? 'Análisis guiado por el programa de auditoría: Claude elabora cada procedimiento y arma los papeles de trabajo; el auditor revisa.' : 'Análisis guiado por el programa de auditoría: Claude elabora cada procedimiento y arma los papeles de trabajo; el auditor revisa.';
       const tb = $im('v2-tabs');
-      if (tb) tb.innerHTML = V2_TABS.filter(([k]) => soloCv ? k !== 'movinv' : k !== 'movcv').map(([k, n]) => '<button type="button" onclick="v2IrTab(\'' + k + '\')" class="px-3 py-1.5 text-xs transition rounded-lg ' + (v2E.tab === k ? 'bg-slate-200 text-slate-900 font-semibold' : 'text-slate-600 hover:bg-slate-100 font-medium') + '">' + n + (k === 'subir' ? pcCobBadgeHtml('inventarios') : '') + (k === 'conclusiones' ? pcConcBadgeHtml('v2') : '') + '</button>').join('');
+      if (tb) tb.innerHTML = V2_TABS.filter(([k]) => soloCv ? k !== 'movinv' : k !== 'movcv').map(([k, n]) => [k, soloCv && k === 'cuadres' ? 'Resumen cruce costo de ventas - inventario' : n]).map(([k, n]) => '<button type="button" onclick="v2IrTab(\'' + k + '\')" class="px-3 py-1.5 text-xs transition rounded-lg ' + (v2E.tab === k ? 'bg-slate-200 text-slate-900 font-semibold' : 'text-slate-600 hover:bg-slate-100 font-medium') + '">' + n + (k === 'subir' ? pcCobBadgeHtml('inventarios') : '') + (k === 'conclusiones' ? pcConcBadgeHtml('v2') : '') + '</button>').join('');
       if (tb) pcCobBoton(tb, 'inventarios');
       if (v2E.tab === 'subir') { v2SubirPintar(); return; }
       if (v2E.tab === 'voucheo') { v2VoucheoPintar(); return; }
