@@ -18849,7 +18849,7 @@ ${cont.innerHTML}
     const V2_TABS = [['programa', 'Programa'], ['subir', 'Subir información'], ['resultado', 'Resultado del análisis – Claude (mayor e inventarios)'], ['movinv', 'Movimiento del inventario'], ['movcv', 'Movimiento del costo de ventas'], ['cuadres', 'Resumen de cuadres y cruces'], ['voucheo', 'Revisión de documentación (voucheo)'], ['conclusiones', 'Conclusiones de la cuenta']];
     function v2IrProg(cod) { v2E.tab = 'programa'; v2Pintar(); setTimeout(() => irFilaResaltada('v2-prog-' + cod), 40); }
     /* ===== Movimiento del inventario armado por la aplicación (desde el mayor contable y el balance) ===== */
-    const V2MI_CATS = [['compras', '(+) Compras'], ['importaciones', '(+) Importaciones y nacionalizaciones'], ['devoluciones', '(+) Devoluciones de clientes'], ['notas_credito', '(−) Notas de crédito y devoluciones a proveedores'], ['salidas', '(−) Salidas por ventas (costo)'], ['consumos', '(±) Consumos y órdenes de trabajo'], ['transferencias', '(±) Transferencias entre bodegas y cuentas'], ['ajustes', '(±) Ajustes'], ['reversiones', '(±) Reversiones y anulaciones'], ['provision', '(±) Provisión y deterioro'], ['otros', '(±) Otros no identificados']];
+    const V2MI_CATS = [['compras', '(+) Compras'], ['importaciones', '(+) Importaciones y nacionalizaciones'], ['devoluciones', '(+) Devoluciones de clientes'], ['notas_credito', '(−) Notas de crédito de proveedores'], ['salidas', '(−) Salidas por ventas (costo)'], ['consumos', '(±) Consumos y órdenes de trabajo'], ['transferencias', '(±) Transferencias entre bodegas y cuentas'], ['ajustes', '(±) Ajustes'], ['reversiones', '(±) Reversiones y anulaciones'], ['provision', '(±) Provisión y deterioro'], ['otros', '(±) Otros no identificados']];
     const V2MI_MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     function v2MiR(x) { return Math.round((Number(x) || 0) * 100) / 100; }
     async function v2MiCargar() {
@@ -18910,22 +18910,7 @@ ${cont.innerHTML}
       const lee = await supabaseClient.rpc('mayor_inv_leer_app', { p_archivo: S.arch, p_cuentas: cuentas }); if (lee.error) throw lee.error;
       cuentas.forEach(c => { S.cache[c] = []; });
       (lee.data || []).forEach(r => { S.cache[r.cuenta].push(r); });
-      v2MiSepararDevProv(S);
       S.total = 0; S.listo = true;
-    }
-    // En el inventario, un crédito clasificado como devolución es una devolución a proveedor (las de clientes entran como débito): se pasa a notas de crédito de proveedores.
-    function v2MiSepararDevProv(S) {
-      Object.keys(S.cache).forEach(cu => {
-        const nuevo = [];
-        (S.cache[cu] || []).forEach(r => {
-          const cr = Number(r.creditos) || 0;
-          if (r.cat === 'devoluciones' && cr > 0) {
-            nuevo.push(Object.assign({}, r, { creditos: 0, n: Number(r.n) || 0 }));
-            nuevo.push({ cuenta: r.cuenta, anio_mes: r.anio_mes, cat: 'notas_credito', debitos: 0, creditos: cr, n: 0 });
-          } else nuevo.push(r);
-        });
-        S.cache[cu] = nuevo;
-      });
     }
     async function v2MiRehacer() {
       const S = v2E.mi; if (!S || !S.arch) return;
