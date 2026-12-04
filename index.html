@@ -12672,6 +12672,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
             if (inicioDatos === null && !total) inicioDatos = r;
             fila.forEach((v, j) => {
               const c = row.getCell(j + 1); c.border = bordes;
+              if (fila.notas && fila.notas[j]) c.note = { texts: [{ text: fila.notas[j], font: { size: 9 } }], margins: { insetmode: 'custom', inset: [0.1, 0.1, 0.1, 0.1] } };
               if ((op.fecha || []).includes(j) && aFecha(v)) { c.value = aFecha(v); c.numFmt = FMT_FECHA; c.alignment = { horizontal: 'right' }; }
               else if (typeof v === 'number') { c.value = v; c.numFmt = (op.pct || []).includes(j) ? FMT_PCT : ((op.ent || []).includes(j) ? '0' : FMT_NUM); c.alignment = { horizontal: 'right' }; }
               else { c.value = v; c.alignment = { horizontal: v === 'Cuadra' || v === 'Revisar' ? 'right' : 'left', wrapText: j > 0 }; if (v === 'Cuadra') c.font = { bold: true, color: { argb: 'FF0F766E' } }; if (v === 'Revisar') c.font = { bold: true, color: { argb: 'FFDC2626' } }; }
@@ -24615,7 +24616,21 @@ ${cont.innerHTML}
         const nc = Math.max(0, ...grid.map(g => g.length));
         const cab = []; for (let j = 0; j < nc; j++) { const partes = []; grid.forEach(g => { const v = g[j]; if (v && partes[partes.length - 1] !== v) partes.push(v); }); cab.push(partes.join(' · ')); }
         const aoa = [[]]; if (cab.length) aoa.push(cab);
-        tabla.querySelectorAll('tbody tr').forEach(tr => { const fila = [...tr.cells].map(celda); if (fila.some(v => v !== '')) { if (tr.classList.contains('tot')) fila.tipo = 't'; aoa.push(fila); } });
+        const EXD2 = ((nmE.conc && nmE.conc.cargado && nmE.conc.datos && nmE.conc.datos.dif) || {}), notasFin = [];
+        tabla.querySelectorAll('tbody tr').forEach(tr => {
+          const fila = [...tr.cells].map(celda);
+          [...tr.cells].forEach((td, j) => {
+            const a = td.querySelector('a[onclick*="f104ExAbrir"]'); if (!a) return;
+            const m = /f104ExAbrir\('([^']*)','([^']*)',(\d+)\)/.exec(a.getAttribute('onclick') || ''); if (!m) return;
+            const key = m[1] + '|' + m[2] + '|' + m[3], nota = EXD2[key]; if (!nota || !(nota.aud || nota.cont)) return;
+            const inf = (nmE.f104Montos || {})[key] || {}, cabez = [inf.concepto, inf.tipo, inf.mes].filter(Boolean).join(' · ');
+            const txt = (cabez ? cabez + '\n' : '') + (nota.aud ? 'Auditor: ' + nota.aud : '') + (nota.cont ? (nota.aud ? '\n' : '') + 'Contador: ' + nota.cont : '');
+            fila.notas = fila.notas || {}; fila.notas[j] = txt;
+            notasFin.push('Nota (' + cabez + '): ' + txt.split('\n').slice(cabez ? 1 : 0).join(' / '));
+          });
+          if (fila.some(v => v !== '')) { if (tr.classList.contains('tot')) fila.tipo = 't'; aoa.push(fila); }
+        });
+        notasFin.forEach(t => aoa.push([t]));
         if (aoa.length > 2) bloques.push({ tit, aoa });
       });
       if (!bloques.length) { alert('No hay cuadros para descargar. Espera a que termine de cargar la pantalla.'); return; }
