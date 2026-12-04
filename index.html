@@ -20897,7 +20897,7 @@ ${cont.innerHTML}
     // ===== Movimientos mensuales de impuestos (ingresos, IVA en compras, retenciones de IVA recibidas e IVA en ventas) =====
     // Cada cuadro toma las cuentas que el auditor marca con un check (salen de las sumarias del balance) y clasifica los movimientos del mayor mes por mes.
     const MV_BLQ = [
-      { k: 'ing', hojas: ['impuestos', 'ingresos'], pref: ['4'], inv: ['fac', 'aj', 'fac0', 'aj0', 'fac0s', 'aj0s', 'pro', 'rev', 'nie'], tit: '1. Movimiento de ingresos por mes', sub: 'Cuentas de ingresos de las sumarias RA y RF', sum: ['RA', 'RF'], nat: 'cr', saldos: false, defBC: true, mayor: true, defMy: n => /por facturar|provisi/i.test(n),
+      { k: 'ing', hojas: ['impuestos', 'ingresos'], pref: ['4'], inv: ['fac', 'aj', 'fac0', 'aj0', 'fac0s', 'aj0s', 'pro', 'rev', 'nie'], tit: '1. Movimiento de ingresos por mes', sub: 'Cuentas de ingresos de las sumarias RA y RF (en Ingresos ordinarios, solo RA)', sum: ['RA', 'RF'], nat: 'cr', saldos: false, defBC: true, mayor: true, defMy: n => /por facturar|provisi/i.test(n),
         filas: [['fac', 'Ingresos por facturación, compensada con las notas de crédito', ['normal', 'nc']], ['aj', 'Ajustes y otros', ['ajuste', 'cierre']], ['fac0', 'Ingresos por facturación, compensada con N/C', [], 'Tarifa 0% con derecho a crédito: ingresos por facturación'], ['aj0', 'Ajustes y otros', [], 'Tarifa 0% con derecho a crédito: ajustes y otros'], ['fac0s', 'Ingresos por facturación, compensada con N/C', [], 'Tarifa 0% sin derecho a crédito: ingresos por facturación'], ['aj0s', 'Ajustes y otros', [], 'Tarifa 0% sin derecho a crédito: ajustes y otros'], ['pro', 'Provisiones de ingresos', ['provision']], ['rev', 'Reversiones de provisiones de ingresos', ['reverso']], ['nie', 'Registros que no son ingresos', []]], tot: 'Total ingresos del mes',
         titulos: [{ antes: 'fac0', t: 'Tarifa 0% con derecho a crédito tributario' }, { antes: 'fac0s', t: 'Tarifa 0% sin derecho a crédito tributario' }],
         subt: [{ tras: 'aj', ks: ['fac', 'aj'], t: 'Ingresos para declaración (facturación más ajustes y otros)' }, { tras: 'aj0', ks: ['fac0', 'aj0'], t: 'Ingresos por facturación tarifa 0% (facturación más ajustes y otros)' }, { tras: 'aj0s', ks: ['fac0s', 'aj0s'], t: 'Ingresos por facturación tarifa 0% (facturación más ajustes y otros)' }, { tras: 'rev', ks: ['pro', 'rev'], t: 'Provisiones de ingresos, netas de reversiones (signo del mayor: créditos −, débitos +)' }] },
@@ -20951,17 +20951,19 @@ ${cont.innerHTML}
       if (S.cargado && !S.error) mvCalcular(tok);
     }
     // Cuentas que se ofrecen en cada cuadro: las de la sumaria en el balance y las del mayor con código parecido
+    const mvK = b => 'mv_' + b.k + ((b.k === 'ing' && NM_CTX.hoja === 'ingresos') ? '_ord' : '');
+    const mvS = b => (b.k === 'ing' && NM_CTX.hoja === 'ingresos') ? ['RA'] : b.sum;
     function mvCands(b) {
       const S = nmE.mv, out = [], vistos = new Set(), pref = [];
-      S.bc.filter(r => b.sum.includes(String(r.sumaria || '').trim())).forEach(r => { const c = String(r.codigo).trim(); if (vistos.has(c)) return; vistos.add(c); out.push({ c, nombre: r.cuenta || (S.ctas[c] || {}).nombre || '', bc: true, saldo: Number(r.saldo) || 0 }); pref.push(c.slice(0, Math.max(4, c.length - 2))); });
+      S.bc.filter(r => mvS(b).includes(String(r.sumaria || '').trim())).forEach(r => { const c = String(r.codigo).trim(); if (vistos.has(c)) return; vistos.add(c); out.push({ c, nombre: r.cuenta || (S.ctas[c] || {}).nombre || '', bc: true, saldo: Number(r.saldo) || 0 }); pref.push(c.slice(0, Math.max(4, c.length - 2))); });
             // Se ofrecen las cuentas que el balance asigna a las sumarias del bloque y, en los bloques de impuestos, todas las cuentas del mayor de esa clase (activos por impuestos corrientes 11402…, pasivos por impuestos corrientes 21503…) aunque terminen en cero, porque pueden tener movimientos. Cualquier otra se agrega a mano con el buscador
-      const otraSum = new Set(S.bc.filter(r => !b.sum.includes(String(r.sumaria || '').trim())).map(r => String(r.codigo).trim()));
+      const otraSum = new Set(S.bc.filter(r => !mvS(b).includes(String(r.sumaria || '').trim())).map(r => String(r.codigo).trim()));
       if (b.pref) S.lista.forEach(c => { if (vistos.has(c) || otraSum.has(c) || !b.pref.some(p => c.startsWith(p))) return; vistos.add(c); out.push({ c, nombre: S.ctas[c].nombre, bc: false, saldo: null }); });
-      ((S.mapeo['mv_' + b.k]) || []).forEach(c => { if (vistos.has(c)) return; vistos.add(c); out.push({ c, nombre: (S.ctas[c] || {}).nombre || '(no está en el mayor)', bc: false, saldo: null, man: true }); });
+      ((S.mapeo[mvK(b)]) || []).forEach(c => { if (vistos.has(c)) return; vistos.add(c); out.push({ c, nombre: (S.ctas[c] || {}).nombre || '(no está en el mayor)', bc: false, saldo: null, man: true }); });
       return out;
     }
     function mvSel(b) {
-      const S = nmE.mv, g = S.mapeo['mv_' + b.k];
+      const S = nmE.mv, g = S.mapeo[mvK(b)];
       if (g) return g.filter(c => c);
       const cd = mvCands(b);
       return cd.filter(x => b.defBC ? (x.bc || (b.defMy ? b.defMy(x.nombre) : false)) : (b.def ? b.def(x.nombre) : false)).map(x => x.c);
@@ -21013,8 +21015,8 @@ ${cont.innerHTML}
     async function mvGuardar(b, cuentas) {
       const S = nmE.mv; if (!S) return;
       cuentas = [...new Set(cuentas)];
-      S.mapeo['mv_' + b.k] = cuentas; mvPintar(true);
-      const r = await supabaseClient.from('f104_mapeo').upsert({ cliente_id: nmE.cliente, clave: 'mv_' + b.k, cuentas, modo: null, updated_at: new Date().toISOString() }, { onConflict: 'cliente_id,clave' });
+      S.mapeo[mvK(b)] = cuentas; mvPintar(true);
+      const r = await supabaseClient.from('f104_mapeo').upsert({ cliente_id: nmE.cliente, clave: mvK(b), cuentas, modo: null, updated_at: new Date().toISOString() }, { onConflict: 'cliente_id,clave' });
       if (r.error) { alert('No se pudo guardar la selección: ' + r.error.message); return; }
       mvCalcular(nmE.mvTok);
     }
@@ -21738,7 +21740,7 @@ ${cont.innerHTML}
         const enCurso = (pe || []).find(x => x.estado === 'solicitado' || !x.detenido_motivo);
         if (enCurso) { alert('Ya hay un pedido de esta hoja en curso (' + (enCurso.estado === 'solicitado' ? 'esperando autorización' : 'autorizado, Claude lo está trabajando') + '). Espere a que termine.'); return; }
         if (!await confirmarApp('Se enviará un pedido para que Claude revise a fondo el movimiento de los ingresos que armó la aplicación, corrija lo mal ubicado y explique las diferencias.\n\nQuedará esperando la autorización del Socio o Supervisor. ¿Continuar?')) return;
-        const S = nmE.mv, ctas = S && S.mapeo && S.mapeo['mv_ing'] ? S.mapeo['mv_ing'].join(', ') : '';
+        const S = nmE.mv, ctas = S && S.mapeo && S.mapeo.mv_ing_ord ? S.mapeo.mv_ing_ord.join(', ') : '';
         const nota = 'REVISIÓN A FONDO DEL MOVIMIENTO DE LOS INGRESOS ORDINARIOS ARMADO POR LA APLICACIÓN (pestaña «Movimientos mensuales» de Ingresos ordinarios, sumaria RA). ' + (ctas ? 'Cuentas marcadas: ' + ctas + '. ' : '') + 'Usar el mayor contable y el balance ya cargados. Revisar el texto de los asientos que la aplicación dejó en «Ajustes y otros», provisiones y reversos, y los más grandes de facturación y notas de crédito; comparar mes a mes contra el IVA en ventas y el reporte de ventas si están cargados; explicar las diferencias con el balance y proponer las reclasificaciones o ajustes. En «Qué falta pedir» y en detenido_motivo listar solo la información que falta del cliente.';
         const fila = { cliente_id: cli, anio, visita: vis, sumaria: 'RA', hoja: 'ingresos', carpeta: null, nota, doc_confirmada_por: nombreUsuarioActivo(), doc_confirmada_at: new Date().toISOString(), solicitado_por: nombreUsuarioActivo(), solicitado_email: usuarioActivo.email || null };
         const { data: ins, error } = await supabaseClient.from('pedidos_claude').insert([fila]).select('id').single();
@@ -21844,11 +21846,11 @@ ${cont.innerHTML}
           const filaChk = (t, v, esDif) => '<tr><td class="l">' + t + '</td>' + meses.map(() => '<td></td>').join('') + '<td class="n">' + (esDif && Math.abs(v) > TOL ? '<b style="color:' + RCOL + '">' + mvFd(v) + '</b>' : mvFd(v)) + '</td></tr>';
           chk = filaChk('Saldo según balance de comprobación, cuentas marcadas' + (faltaBc ? ' <span style="color:#8a5a00;font-weight:400">(' + faltaBc + ' de las ' + sel.length + ' cuentas marcadas no están en el balance: ver el total de la sumaria)</span>' : ''), bcS, false) + filaChk('Diferencia con el mayor, cuentas marcadas', dif, true);
           // Total de la sumaria: balance de comprobación contra el saldo final de esas mismas cuentas en el mayor contable
-          const sumBC = S.bc.filter(r2 => b.sum.includes(String(r2.sumaria || '').trim()));
-          const bloquesSum = MV_BLQ.filter(x2 => x2.saldos !== false && x2.sum && x2.sum.join() === b.sum.join() && (!x2.hojas || x2.hojas.includes(NM_CTX.hoja)));
+          const sumBC = S.bc.filter(r2 => mvS(b).includes(String(r2.sumaria || '').trim()));
+          const bloquesSum = MV_BLQ.filter(x2 => x2.saldos !== false && x2.sum && x2.sum.join() === b.sum.join() && mvS(x2).join() === mvS(b).join() && (!x2.hojas || x2.hojas.includes(NM_CTX.hoja)));
           const ultimoDeSum = !bloquesSum.length || bloquesSum[bloquesSum.length - 1] === b; // el total de la sumaria es el mismo para todos los cuadros de la sumaria: se muestra una sola vez, en el último
           if (sumBC.length && ultimoDeSum) {
-            const sgS = nat === 'cr' ? -1 : 1, nomS = b.sum.join(' y ');
+            const sgS = nat === 'cr' ? -1 : 1, nomS = mvS(b).join(' y ');
             const bcT = mvR(sumBC.reduce((t, r2) => t + sgS * Number(r2.saldo), 0));
             const myT = mvR(sumBC.reduce((t, r2) => { const c2 = S.ctas[String(r2.codigo).trim()]; return t + (c2 && c2.sf !== undefined ? sgS * c2.sf : 0); }, 0));
             sumBC.forEach(r2 => { const c2 = String(r2.codigo).trim(); chk += filaChk('<span style="color:#6b6b63">' + e(c2 + ' — ' + (r2.cuenta || (S.ctas[c2] || {}).nombre || '')) + '</span>', mvR(sgS * Number(r2.saldo)), false); });
@@ -21866,10 +21868,10 @@ ${cont.innerHTML}
           chk = '<tr><td class="l">Saldo según balance de comprobación (ingresos acumulados al corte)</td>' + meses.map(() => '<td></td>').join('') + '<td class="n">' + mvFd(gt * bcS) + '</td></tr><tr><td class="l">Diferencia con el mayor</td>' + meses.map(() => '<td></td>').join('') + '<td class="n">' + (Math.abs(dif) > TOL ? '<b style="color:' + RCOL + '">' + mvFd(gt * dif) + '</b>' : mvFd(gt * dif)) + '</td></tr>';
         }
         const lis = cands.map(x => '<label title="' + e(x.c + ' — ' + x.nombre) + '"><input type="checkbox"' + (sel.includes(x.c) ? ' checked' : '') + ' onchange="mvToggle(\'' + b.k + '\',\'' + e(x.c) + '\',this.checked)"><span><span style="color:#6b6b63">' + e(x.c) + '</span> ' + e(x.nombre) + (x.saldo !== null ? ' <span style="color:#8a8a82">(' + mvFd(x.saldo).replace(/<[^>]+>/g, '') + ')</span>' : (x.man ? ' <span style="color:#8a8a82">(agregada)</span>' : '')) + '</span></label>').join('');
-        const guardada = !!S.mapeo['mv_' + b.k];
+        const guardada = !!S.mapeo[mvK(b)];
         html += '<div class="mv-h">' + e(mvTit(b, bIdx)) + '</div><div style="font-size:11px;color:#6b6b63;padding:0 14px">' + e(b.sub) + ' · ' + sel.length + ' cuenta(s) marcada(s)' + (guardada ? '' : ' · selección sugerida: ajústela con los checks') + '</div>'
           + (b.k === 'ing' ? mvAutoCaja() : '') + '<details class="mv-det mv-sel" data-k="' + b.k + '"' + (abiertos.has(b.k) ? ' open' : '') + '><summary>Cuentas que entran en este cuadro</summary><div style="padding:0 12px 4px;font-size:11px"><a href="#" onclick="mvTodas(\'' + b.k + '\',true);return false" style="text-decoration:underline">Marcar todas</a> · <a href="#" onclick="mvTodas(\'' + b.k + '\',false);return false" style="text-decoration:underline">Quitar todas</a></div>'
-          + (cands.length ? '<div class="mv-lis">' + lis + '</div>' : '<div style="padding:4px 12px;font-size:12px;color:#6b6b63">No hay cuentas de ' + e(b.sum.join(' / ')) + ' en el balance de este cliente, año y visita; agréguelas con el buscador.</div>')
+          + (cands.length ? '<div class="mv-lis">' + lis + '</div>' : '<div style="padding:4px 12px;font-size:12px;color:#6b6b63">No hay cuentas de ' + e(mvS(b).join(' / ')) + ' en el balance de este cliente, año y visita; agréguelas con el buscador.</div>')
           + '<div style="padding:0 12px 8px"><input list="mv-cuentas" type="text" placeholder="+ Agregar otra cuenta del mayor (código o nombre)" onchange="mvAgregar(\'' + b.k + '\',this)" style="width:100%;max-width:520px;border:1px solid #dcdcd6;border-radius:6px;padding:3px 6px;font-size:12px;background:#fff"></div></details>'
           + '<div class="overflow-x-auto" style="overflow-x:auto;padding:4px 14px 6px"><table class="mvt" style="min-width:' + (420 + meses.length * 92) + 'px"><thead><tr><th style="text-align:left">Concepto</th>' + meses.map(m => '<th>' + F104_MESES[m - 1] + '</th>').join('') + '<th>' + (b.saldos ? 'Total / saldo' : 'Total') + '</th></tr></thead><tbody>' + cuerpo.join('') + (noCalc ? '' : chk) + '</tbody></table>' + (REs.length ? '<details class="mv-mov" data-k="' + b.k + ':re"' + (abMov.has(b.k + ':re') ? ' open' : '') + ' style="font-size:11px;color:#55554f;padding-top:4px"><summary style="cursor:pointer"><b>Reasignaciones hechas a mano (' + REs.length + ')</b> · clic para ver</summary>' + REs.map((r, i) => e(r.c) + ' · ' + (r.m ? F104_MESES[r.m - 1] : 'todos los meses') + ': ' + e(nomFila(r.f)) + ' → ' + e(nomFila(r.t)) + ' <a href="#" onclick="mvQuitarRe(\'' + b.k + '\',' + i + ');return false" style="text-decoration:underline">deshacer</a>').join(' · ') + '</details>' : '') + (LIs.length ? '<details class="mv-mov" data-k="' + b.k + ':li"' + (abMov.has(b.k + ':li') ? ' open' : '') + ' style="font-size:11px;color:#55554f;padding-top:4px"><summary style="cursor:pointer"><b>Facturas movidas una por una (' + LIs.length + ')</b> · clic para ver</summary>' + LIs.map((r, i) => e(r.comp) + ' · ' + e(r.c) + ' · ' + F104_MESES[r.m - 1] + ' · ' + mvR(r.v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ': ' + e(nomFila(r.f)) + ' → ' + e(nomFila(r.t)) + ' <a href="#" onclick="mvLiQuitar(\'' + b.k + '\',' + i + ');return false" style="text-decoration:underline">deshacer</a>').join(' · ') + '</details>' : '') + (noCalc && S.ids.length ? '<div style="font-size:11px;color:#8a8a82;padding-top:2px">Calculando…</div>' : '') + '</div>';
       });
