@@ -21374,6 +21374,7 @@ ${cont.innerHTML}
       base_no_obj: ['basenograiva'], base_0: ['baseimponible'], base_grav: ['baseimpgrav'], base_exe: ['baseimpexe'], iva: ['montoiva'],
       ret_iva: ['valorretiva', 'totalriva'], ret_renta: ['valorretrenta', 'totalrir'], id_sistema: ['nenelsistema', 'noenelsistema'],
       registro: ['tipoderegistro'],
+      concepto: ['tipodeventa', 'tipoventa', 'tipodeingreso', 'tipoingreso', 'conceptodeventa', 'concepto', 'lineadeventa', 'lineadenegocio', 'linea', 'rubro', 'categoria', 'grupo', 'tipodeproducto', 'descripciondelaventa', 'detalle'],
       estab: ['establecimiento'], pto: ['puntoemision'], sec: ['secuencial'],
       r1: ['valretbien10'], r2: ['valretserv20'], r3: ['valorretbienes'], r4: ['valretserv50'], r5: ['valorretservicios'], r6: ['valretserv100'], r7: ['valretserv30']
     };
@@ -21405,7 +21406,7 @@ ${cont.innerHTML}
         let hi = -1, ix = {};
         for (let i = 0; i < Math.min(m.length, 25) && hi < 0; i++) {
           const fila = (m[i] || []).map(ATS_SIN), f = k => fila.indexOf(k);
-          if (f('fechadeemision') >= 0 && f('documento') >= 0 && f('venta') >= 0 && f('iva') >= 0) { hi = i; ix = { fecha: f('fechadeemision'), doc: f('documento'), pto: f('punto'), sec: f('secuencial'), ruc: Math.max(f('ruccliente'), f('ruc')), cli: f('cliente'), venta: f('venta'), iva: f('iva') }; }
+          if (f('fechadeemision') >= 0 && f('documento') >= 0 && f('venta') >= 0 && f('iva') >= 0) { hi = i; ix = { conc: (() => { for (const k of ATS_SIN_COL.concepto) { const j = f(k); if (j >= 0) return j; } return -1; })(), fecha: f('fechadeemision'), doc: f('documento'), pto: f('punto'), sec: f('secuencial'), ruc: Math.max(f('ruccliente'), f('ruc')), cli: f('cliente'), venta: f('venta'), iva: f('iva') }; }
         }
         if (hi < 0) return;
         let n = 0;
@@ -21415,7 +21416,7 @@ ${cont.innerHTML}
           const sec = atsTxt(r[ix.sec]), pto = atsTxt(r[ix.pto]);
           const comp = sec ? (pto ? pto + '-' : '') + String(sec).padStart(9, '0') : null;
           const venta = Math.abs(atsNum(r[ix.venta])), iva = Math.abs(atsNum(r[ix.iva]));
-          out.ventas.push({ tipo: 'V', comprobante: comp, tipo_comp: tc, fecha: fec, tercero_id: atsTxt(r[ix.ruc]), tercero: atsTxt(r[ix.cli]), base_no_obj: 0, base_0: iva ? 0 : venta, base_grav: iva ? venta : 0, base_exe: 0, iva, ret_iva: 0, ret_renta: 0, id_sistema: null, registro: 'VTA' });
+          out.ventas.push({ tipo: 'V', comprobante: comp, tipo_comp: tc, fecha: fec, concepto: ix.conc >= 0 ? atsTxt(r[ix.conc]) : null, tercero_id: atsTxt(r[ix.ruc]), tercero: atsTxt(r[ix.cli]), base_no_obj: 0, base_0: iva ? 0 : venta, base_grav: iva ? venta : 0, base_exe: 0, iva, ret_iva: 0, ret_renta: 0, id_sistema: null, registro: 'VTA' });
           n++;
         }
         if (n) { out.multi = true; out.avisos.push('Hoja «' + nom + '»: reporte de ventas de varios meses (' + n + ' comprobantes), repartido por la fecha de emisión.'); }
@@ -21441,7 +21442,7 @@ ${cont.innerHTML}
           if (!comp && !atsNum(g(r, 'base_grav')) && !atsNum(g(r, 'iva'))) continue;
           const ret = esV ? atsNum(g(r, 'ret_iva')) : ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7'].reduce((t, k) => t + atsNum(g(r, k)), 0);
           const fec = atsFecha(esC && ix.fecha_reg !== undefined ? g(r, 'fecha_reg') : g(r, 'fecha')) || atsFecha(g(r, 'fecha'));
-          const fila = { tipo: esV ? 'V' : 'C', comprobante: comp, tipo_comp: atsTxt(g(r, 'tipo_comp')), fecha: fec, tercero_id: atsTxt(g(r, 'tercero_id')), tercero: atsTxt(g(r, 'tercero')),
+          const fila = { tipo: esV ? 'V' : 'C', comprobante: comp, tipo_comp: atsTxt(g(r, 'tipo_comp')), fecha: fec, concepto: atsTxt(g(r, 'concepto')), tercero_id: atsTxt(g(r, 'tercero_id')), tercero: atsTxt(g(r, 'tercero')),
             base_no_obj: atsNum(g(r, 'base_no_obj')), base_0: atsNum(g(r, 'base_0')), base_grav: atsNum(g(r, 'base_grav')), base_exe: atsNum(g(r, 'base_exe')), iva: atsNum(g(r, 'iva')), ret_iva: Math.round(ret * 100) / 100, ret_renta: atsNum(g(r, 'ret_renta')), id_sistema: atsTxt(g(r, 'id_sistema')), registro: atsTxt(g(r, 'registro')) };
           (esV ? out.ventas : out.compras).push(fila);
         }
@@ -21727,7 +21728,8 @@ ${cont.innerHTML}
     async function repVentasCargar() {
       const key = nmE.cliente + '|' + Number(nmE.anio) + '|' + nmE.visita;
       nmE.rv = { key, cargado: false, res: [], error: '' }; const S = nmE.rv;
-      try { const r = await supabaseClient.rpc('ats_ventas_resumen_app', { p_cliente: nmE.cliente, p_anio: Number(nmE.anio), p_visita: nmE.visita }); if (r.error) throw r.error; S.res = r.data || []; }
+      S.conc = [];
+      try { const r = await supabaseClient.rpc('ats_ventas_resumen_app', { p_cliente: nmE.cliente, p_anio: Number(nmE.anio), p_visita: nmE.visita }); if (r.error) throw r.error; S.res = r.data || []; try { const q = await supabaseClient.rpc('ats_ventas_concepto_app', { p_cliente: nmE.cliente, p_anio: Number(nmE.anio), p_visita: nmE.visita }); S.conc = q.error ? [] : (q.data || []); } catch (x2) { S.conc = []; } }
       catch (er) { S.error = (er && er.message) || String(er); }
       S.cargado = true; if (nmE.rv === S && nmE.tab === 'repventas') repVentasPintar();
     }
@@ -21757,10 +21759,25 @@ ${cont.innerHTML}
       const totFila = '<tr class="tot"><td class="mes">TOTAL</td>' + tipos.map(t => '<td class="n">' + tot.t[t].n + '</td><td class="n">' + f2(tot.t[t].b) + '</td>').join('') + '<td class="n">' + f2(tot.neto) + '</td><td class="n">' + f2(tot.iva) + '</td><td class="n">' + (MVD ? f2(tot.may) : '—') + '</td><td class="n">' + (MVD ? f2(tot.dif) : '—') + '</td></tr>';
       const css = '<style>.rvt{border-collapse:collapse;font-size:12px;color:#2b2b27;width:100%}.rvt th{background:#f1f1ef;border:1px solid #dfdfdb;padding:3px 6px;font-weight:700;font-size:10.5px;text-align:center;line-height:1.25}.rvt th.g{background:#e9e9e5}.rvt td{border:1px solid #e6e6e2;padding:2px 6px;line-height:1.3}.rvt td.n{text-align:right;font-variant-numeric:tabular-nums}.rvt td.mes{font-weight:600;white-space:nowrap}.rvt tr.tot td{font-weight:700;background:#f1f1ef}</style>';
       const vacio = !S.res.length;
+      let tConc = '';
+      const conSin = (S.conc || []).filter(x => x.concepto !== '(sin concepto)');
+      if (!vacio) {
+        if (!conSin.length) tConc = '<div style="padding:6px 14px 2px;font-size:12px;color:#6b6b63;line-height:1.5"><b>Por tipo de ingreso.</b> Los reportes guardados no traen una columna con el tipo de venta o concepto (por ejemplo «Tipo de venta», «Línea», «Concepto» o «Rubro»). Si el reporte del cliente la tiene, vuelva a subirlo en «Subir información» y aquí se desglosa por esa columna.</div>';
+        else {
+          const tot = {}; S.conc.forEach(x => { tot[x.concepto] = (tot[x.concepto] || 0) + N(x.base); });
+          const orden = Object.keys(tot).sort((a, b) => Math.abs(tot[b]) - Math.abs(tot[a])), TOP = 10, cols = orden.slice(0, TOP), resto = orden.slice(TOP);
+          const val = (m, k) => (k === '__o' ? resto : [k]).reduce((t, cn) => t + S.conc.filter(x => x.mes === m && x.concepto === cn).reduce((u, x) => u + N(x.base), 0), 0);
+          const cab = cols.concat(resto.length ? ['__o'] : []), colTot = {}; cab.forEach(k => { colTot[k] = 0; });
+          let filasC = '';
+          meses.forEach(m => { let t = 0; const tds = cab.map(k => { const v = val(m, k); colTot[k] += v; t += v; return '<td class="n">' + f2(v) + '</td>'; }).join(''); filasC += '<tr><td class="mes">' + F104_MESES[m - 1] + '</td>' + tds + '<td class="n"><b>' + f2(t) + '</b></td></tr>'; });
+          const gt = cab.reduce((t, k) => t + colTot[k], 0);
+          tConc = '<div style="padding:10px 14px 2px"><div style="font-size:13px;font-weight:800;color:#2b2b27">Por tipo de ingreso (columna de concepto del reporte)</div><div style="font-size:11px;color:#6b6b63">Ventas netas sin IVA; las notas de crédito restan.' + (resto.length ? ' Los ' + resto.length + ' conceptos menores se agrupan en «Otros conceptos».' : '') + '</div></div><div style="overflow-x:auto;padding:6px 14px 6px"><table class="rvt"><tr><th class="mes">Mes</th>' + cab.map(k => '<th>' + (k === '__o' ? 'Otros conceptos' : e(k)) + '</th>').join('') + '<th>Total</th></tr>' + filasC + '<tr class="tot"><td class="mes">TOTAL</td>' + cab.map(k => '<td class="n">' + f2(colTot[k]) + '</td>').join('') + '<td class="n">' + f2(gt) + '</td></tr></table></div>';
+        }
+      }
       c.innerHTML = css + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Reporte de ventas por mes y por tipo de comprobante</div><div style="font-size:12px;color:#6b6b63;margin-top:2px;line-height:1.5">Todo sale de los reportes de ventas que entregó el cliente. Las notas de crédito restan. «Ingresos según el mayor» es el movimiento de ventas del cuadro de Movimientos mensuales (facturación y ajustes de ventas, sin devoluciones ni descuentos).</div></div>'
         + (S.error ? '<div style="margin:8px 14px;font-size:12px;color:#b42318">No se pudo leer el reporte: ' + e(S.error) + '</div>' : '')
         + (vacio && !S.error ? '<p style="padding:8px 14px;font-size:12px;color:#6b6b63">Todavía no hay reportes de ventas guardados para este cliente, año y visita (' + e(String(nmE.cliente)) + ' · ' + e(String(nmE.anio)) + ' · ' + e(String(nmE.visita)) + '). Súbalos en «Subir información».</p>' : '')
-        + (!vacio ? '<div style="overflow-x:auto;padding:8px 14px 6px"><table class="rvt">' + H + cuerpo + totFila + '</table></div>' + (MVD ? '' : '<div style="padding:0 14px 6px;font-size:11px;color:#6b6b63">Cargando el mayor para comparar…</div>') : '')
+        + (!vacio ? '<div style="overflow-x:auto;padding:8px 14px 6px"><table class="rvt">' + H + cuerpo + totFila + '</table></div>' + (MVD ? '' : '<div style="padding:0 14px 6px;font-size:11px;color:#6b6b63">Cargando el mayor para comparar…</div>') + tConc : '')
         + '<div style="padding:8px 14px 16px;display:flex;flex-wrap:wrap;gap:14px;align-items:center"><button type="button" onclick="nmIngPedirRevision()" class="px-3 py-1.5 rounded-lg text-xs transition bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold ic-claude">Pedir revisión a Claude</button><a href="#" onclick="nmE.rv=null;repVentasPintar();return false" style="font-size:11px;text-decoration:underline;color:#55554f">Volver a leer el reporte de ventas</a><a href="#" onclick="nmIrTab(\'subir\');return false" style="font-size:11px;text-decoration:underline;color:#55554f">Subir reporte de ventas</a></div>';
       nmE.rvTry = MVD ? 0 : (nmE.rvTry || 0) + 1;
       if (!MVD && nmE.rvTry <= 10) setTimeout(() => { if (nmE.tab === 'repventas' && nmE.rv === S) repVentasPintar(); }, 2500);
