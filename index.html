@@ -19009,6 +19009,7 @@ ${cont.innerHTML}
       m.innerHTML = '<div class="bg-white rounded-xl shadow-xl w-full max-w-6xl my-6"><div class="px-4 py-3 border-b flex items-center justify-between"><div class="font-bold text-slate-800 text-sm">' + e(nom) + ' · ' + (M.mes ? e(M.mes) : 'todos los meses') + '</div><button type="button" class="text-slate-500 hover:text-slate-800 text-lg px-2" onclick="document.getElementById(\'v2mi-modal\').style.display=\'none\'">✕</button></div><div class="p-3 overflow-x-auto"><div style="font-size:11px;color:#6b6b63;margin-bottom:6px">' + M.lista.length + ' asiento(s) mostrados (los más grandes primero, máximo 400 por cuenta y mes). Débitos positivos, créditos negativos. Para reclasificar un asiento elige su nuevo concepto; queda guardado para este cliente y año.</div><div style="font-size:11px;margin-bottom:6px">Pasar todas las líneas mostradas a: <select onchange="if(this.value){v2MiMoverTodas(this.value);this.value=\'\'}" style="border:1px solid #dcdcd6;border-radius:6px;padding:1px 4px;font-size:11px;background:#fff"><option value="">Elegir…</option>' + opts('') + '</select></div><table style="width:100%;border-collapse:collapse;font-size:11px;color:#2b2b27"><thead><tr style="background:#f4f4f1"><th style="padding:3px 6px;text-align:left">Fecha</th><th style="padding:3px 6px;text-align:left">Cuenta</th><th style="padding:3px 6px;text-align:left">Detalle del asiento</th><th style="padding:3px 6px;text-align:right">Valor</th><th style="padding:3px 6px;text-align:left">Reclasificar a</th></tr></thead><tbody>' + filas + '<tr style="font-weight:700;background:#f4f4f1"><td style="padding:3px 6px" colspan="3">Total mostrado</td><td style="padding:3px 6px;text-align:right;font-variant-numeric:tabular-nums">' + fm(tot) + '</td><td></td></tr></tbody></table></div></div>';
     }
     function v2MiPintar() {
+      if (v2E.tab !== 'movinv') { if (v2E.soloCv && v2E.tab === 'cuadres') v2CcPintar(); return; }
       const c = $im('v2-panel'), fm = formatoNumeroAnexo, e = escapeHtml;
       if (!c) return;
       if (!v2E.cliente) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Selecciona el cliente para comenzar.</p>'; return; }
@@ -19142,6 +19143,73 @@ ${cont.innerHTML}
         try { pcRefrescarAvisos(); } catch (er) { }
       } catch (er) { alert('No se pudo enviar: ' + (er.message || er)); }
     }
+    async function v2CcPedirRevision() {
+      if (!usuarioActivo || !nombreUsuarioActivo()) { alert('Ingresa con tu usuario para enviar pedidos.'); return; }
+      const cli = v2E.cliente, anio = Number(v2E.anio), vis = v2E.visita || 'final';
+      if (!cli) return;
+      try {
+        const { data: pe } = await supabaseClient.from('pedidos_claude').select('id, estado, detenido_motivo').eq('cliente_id', cli).eq('anio', anio).eq('visita', vis).eq('sumaria', 'AF').eq('hoja', 'costo_ventas').in('estado', ['solicitado', 'autorizado']);
+        const enCurso = (pe || []).find(x => x.estado === 'solicitado' || !x.detenido_motivo);
+        if (enCurso) { alert('Ya hay un pedido de esta hoja en curso (' + (enCurso.estado === 'solicitado' ? 'esperando autorización' : 'autorizado, Claude lo está trabajando') + '). Espere a que termine.'); return; }
+        if (!await confirmarApp('Se enviará un pedido para que Claude haga un análisis a fondo del cuadre entre el movimiento del inventario y el del costo de ventas, revisando asientos y detalles.\n\nQuedará esperando la autorización del Socio o Supervisor. ¿Continuar?')) return;
+        const S = v2E.cv, ctas = S && S.lista ? S.lista.filter(c => S.sel.has(c)).join(', ') : '';
+        const nota = 'REVISIÓN A FONDO DEL CUADRE ENTRE EL MOVIMIENTO DEL INVENTARIO Y EL MOVIMIENTO DEL COSTO DE VENTAS (pestaña «Resumen de cuadres y cruces» de Costo de ventas, armada por la aplicación). ' + (ctas ? 'Cuentas de costo de ventas marcadas: ' + ctas + '. ' : '') + 'Usar el mayor contable y el balance ya cargados. Para cada mes, cruzar las salidas por ventas del movimiento del inventario (cuentas de inventario, sumaria AF) con el costo de ventas del movimiento del costo de ventas, separando facturación, devoluciones de clientes, anulaciones, reversiones, ajustes y transferencias. Revisar asiento por asiento (texto, fecha, documento) las diferencias de cada mes hasta explicarlas o dejarlas identificadas como diferencia real. Corregir lo mal ubicado guardándolo como reclasificaciones del cliente y año: claves mi_li_<año> (inventario) y cv_li_<año> (costo de ventas) de f104_mapeo, formato cuenta|mes|fecha|valor|origen|destino|texto, sin cambiar saldos. Débitos positivos y créditos negativos. Informar las palabras que se repitan para sumarlas a las reglas generales. En pendientes, solo información que falte del cliente.';
+        const fila = { cliente_id: cli, anio, visita: vis, sumaria: 'AF', hoja: 'costo_ventas', carpeta: null, nota, doc_confirmada_por: nombreUsuarioActivo(), doc_confirmada_at: new Date().toISOString(), solicitado_por: nombreUsuarioActivo(), solicitado_email: usuarioActivo.email || null };
+        const { data: ins, error } = await supabaseClient.from('pedidos_claude').insert([fila]).select('id').single();
+        if (error) { alert('No se pudo enviar: ' + (error.message || error)); return; }
+        try { await avisarPedidoCorreo(ins.id, 'solicitado'); await autoAutorizarSiJefe(ins.id, 'pedido'); } catch (er) { }
+        registrarActividad('Pidió a Claude revisar el cuadre inventario contra costo de ventas', 'AF · venta · ' + vis, { cliente: cli, anio: String(anio) });
+        cargarPedidosClaude();
+        alert('Pedido enviado. Quedó en «Pedidos y aprobaciones» esperando la autorización del Socio o Supervisor.');
+        try { pcRefrescarAvisos(); } catch (er) { }
+      } catch (er) { alert('No se pudo enviar: ' + (er.message || er)); }
+    }
+    /* ===== Cuadre mensual: salidas por ventas del inventario contra el costo de ventas (armado por la aplicación) ===== */
+    function v2CcVal(S, cat, mes) {
+      const sel = S.lista.filter(k => S.sel.has(k)), movs = (S.mov || []).filter(q => S.sel.has(q.cu));
+      return v2CvR(sel.reduce((t, k) => t + (S.cache[k] || []).filter(r => r.cat === cat && r.anio_mes === mes).reduce((u, r) => u + (Number(r.debitos) || 0) - (Number(r.creditos) || 0), 0), 0) + movs.filter(q => q.mes === mes && q.d === cat).reduce((t, q) => t + q.v, 0) - movs.filter(q => q.mes === mes && q.o === cat).reduce((t, q) => t + q.v, 0));
+    }
+    function v2CcN(S, cat, mes) {
+      const sel = S.lista.filter(k => S.sel.has(k)), movs = (S.mov || []).filter(q => S.sel.has(q.cu));
+      return sel.reduce((t, k) => t + (S.cache[k] || []).filter(r => r.cat === cat && r.anio_mes === mes).reduce((u, r) => u + (Number(r.n) || 0), 0), 0) + movs.filter(q => q.mes === mes && (q.d === cat || q.o === cat)).length;
+    }
+    function v2CcPintar() {
+      const c = $im('v2-panel'), fm = formatoNumeroAnexo, e = escapeHtml;
+      if (!c) return;
+      if (!v2E.cliente) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Selecciona el cliente para comenzar.</p>'; return; }
+      const key = v2E.cliente + '|' + Number(v2E.anio) + '|' + v2E.visita;
+      if (!v2E.mi || v2E.mi.key !== key) { v2E.mi = { key, cargado: false }; v2MiCargar(); }
+      if (!v2E.cv || v2E.cv.key !== key) { v2E.cv = { key, cargado: false }; v2CvCargar(); }
+      const I = v2E.mi, V = v2E.cv;
+      const espera = () => { clearTimeout(v2E.ccT); v2E.ccT = setTimeout(() => { if (v2E.tab === 'cuadres' && v2E.soloCv) v2CcPintar(); }, 1500); };
+      if (!I.cargado || !V.cargado) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Cargando…</p>'; espera(); return; }
+      if (I.error || V.error) { c.innerHTML = '<p class="text-xs text-red-600 font-bold p-4">No se pudo armar: ' + e(I.error || V.error) + '</p>'; return; }
+      if (!I.arch || !V.arch) { c.innerHTML = '<div class="p-6 text-sm text-slate-600">Para armar este cuadre hace falta el mayor contable de esta visita. Cárgalo en «Mayor contable».</div>'; return; }
+      if (!I.lista.length) { c.innerHTML = '<div class="p-6 text-sm text-slate-600">No hay cuentas del inventario (sumaria AF) del balance que estén también en el mayor cargado.</div>'; return; }
+      if (!V.lista.length) { c.innerHTML = '<div class="p-6 text-sm text-slate-600">No se encontraron cuentas de costo de ventas del balance que estén también en el mayor cargado.</div>'; return; }
+      const CSS = '<style>.mvt{border-collapse:collapse;font-size:12px;color:#2b2b27;width:100%}.mvt th{background:#f4f4f1;border:1px solid #dfdfdb;padding:3px 6px;font-weight:700;font-size:11px;text-align:center}.mvt td{border-bottom:1px solid #ecece8;padding:2px 6px;line-height:1.3}.mvt td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.mvt td.cl{cursor:pointer}.mvt td.cl:hover{text-decoration:underline}.mvt tr.tot td{font-weight:700;background:#f4f4f1;border-top:1px solid #cfcfc8}.mvt tr.st td{font-weight:700;background:#fbfbf9;border-top:1px solid #dfdfdb}.mvt td.l{min-width:340px}.mv-h{font-size:13px;font-weight:800;color:#2b2b27;padding:14px 14px 2px}</style>';
+      const cab = CSS + '<div class="mv-h">Cuadre mensual: salidas del inventario contra costo de ventas</div><div style="font-size:11px;color:#6b6b63;padding:0 14px">Armado por la aplicación con los movimientos del inventario y del costo de ventas (mayor contable y balance) · débitos positivos, créditos negativos · clic en un valor para ver los asientos y reclasificar</div>';
+      if (!I.listo || !V.listo) { c.innerHTML = cab + '<div style="padding:8px 14px 14px;font-size:12px;color:#55554f">Leyendo y clasificando el mayor' + ((I.total || V.total) ? ' (inventario ' + (I.listo ? 'listo' : I.calc + ' de ' + I.total) + ', costo de ventas ' + (V.listo ? 'listo' : V.calc + ' de ' + V.total) + ')' : '') + '… la primera vez demora unos minutos; después queda guardado.</div>'; espera(); return; }
+      const meses = [...new Set([I, V].flatMap(S => S.lista.filter(k => S.sel.has(k)).flatMap(k => (S.cache[k] || []).map(r => r.anio_mes))))].sort();
+      const lab = m => V2MI_MES[Number(m.slice(5, 7)) - 1] + '-' + m.slice(2, 4);
+      const R = v2CvR, ok1 = x => Math.abs(x) <= 1;
+      const iSal = meses.map(m => v2CcVal(I, 'salidas', m)), iDev = meses.map(m => v2CcVal(I, 'devoluciones', m));
+      const vSal = meses.map(m => v2CcVal(V, 'salidas', m)), vDev = meses.map(m => v2CcVal(V, 'devoluciones', m));
+      const iNet = meses.map((m, i) => R(iSal[i] + iDev[i])), vNet = meses.map((m, i) => R(vSal[i] + vDev[i]));
+      const vTot = meses.map(m => R(V2CV_CATS.reduce((t, x) => t + v2CcVal(V, x[0], m), 0)));
+      const dif = meses.map((m, i) => R(iNet[i] + vNet[i])), difB = meses.map((m, i) => R(iSal[i] + vSal[i])), difT = meses.map((m, i) => R(iNet[i] + vTot[i])), otros = meses.map((m, i) => R(vTot[i] - vNet[i]));
+      const sum = a => R(a.reduce((t, x) => t + x, 0));
+      const celda = (v, S, cat, m, fn) => (S && v2CcN(S, cat, m) > 0) ? '<td class="n cl" title="' + v2CcN(S, cat, m) + ' línea(s)" onclick="' + fn + '(\'' + cat + '\', \'' + m + '\')">' + fm(v) + '</td>' : '<td class="n" style="color:#c9c9c2">—</td>';
+      const fila = (t, arr, S, cat, fn, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="l">' + t + '</td>' + meses.map((m, i) => S ? celda(arr[i], S, cat, m, fn) : '<td class="n">' + fm(arr[i]) + '</td>').join('') + '<td class="n" style="font-weight:700">' + fm(sum(arr)) + '</td></tr>';
+      const difFila = (t, arr) => '<tr class="st"><td class="l">' + t + '</td>' + meses.map((m, i) => '<td class="n" style="color:' + (ok1(arr[i]) ? '#1d6b3a' : '#b42318') + '">' + fm(arr[i]) + '</td>').join('') + '<td class="n" style="color:' + (ok1(sum(arr)) ? '#1d6b3a' : '#b42318') + '">' + fm(sum(arr)) + (ok1(sum(arr)) ? ' ✓' : ' ⚠') + '</td></tr>';
+      let h = '<table class="mvt" style="min-width:' + (420 + meses.length * 92) + 'px"><thead><tr><th style="text-align:left">Concepto</th>' + meses.map(m => '<th>' + lab(m) + '</th>').join('') + '<th>Total</th></tr></thead><tbody>';
+      h += fila('Inventario · (−) Salidas por ventas (costo)', iSal, I, 'salidas', 'v2MiLineas') + fila('Inventario · (+) Devoluciones de clientes', iDev, I, 'devoluciones', 'v2MiLineas') + fila('Salida neta del inventario', iNet, null, '', '', 'tot');
+      h += fila('Costo de ventas · (+) Costo por facturación y salidas', vSal, V, 'salidas', 'v2CvLineas') + fila('Costo de ventas · (−) Devoluciones de clientes', vDev, V, 'devoluciones', 'v2CvLineas') + fila('Costo de ventas por ventas, neto', vNet, null, '', '', 'tot');
+      h += difFila('Diferencia neta (salida neta del inventario + costo neto)', dif) + difFila('Diferencia solo salidas contra facturación (sin devoluciones)', difB);
+      h += fila('Costo de ventas total del mes (todos los conceptos)', vTot, null, '', '') + fila('Otros conceptos del costo que no vienen de las ventas', otros, null, '', '') + difFila('Diferencia del costo total contra la salida neta del inventario', difT) + '</tbody></table>';
+      const nota = '<div style="padding:8px 0 4px;font-size:11px;color:#6b6b63;line-height:1.55"><b>Cómo se lee.</b> Las salidas del inventario son créditos (negativos) y el costo de ventas son débitos (positivos): si todo cuadra, la diferencia es cero. La primera diferencia compara lo que sale del inventario por ventas, neto de devoluciones, contra el costo de ventas por facturación, neto de devoluciones. La última compara contra todo lo que se registró en las cuentas de costo de ventas. Haz clic en un valor para ver los asientos y, si están mal ubicados, reclasificarlos; el cuadro se recalcula solo. Para un análisis más profundo, asiento por asiento, usa el botón.</div><div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center"><button type="button" onclick="v2CcPedirRevision()" class="px-3 py-1.5 rounded-lg text-xs transition bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold ic-claude">Pedir revisión a Claude</button></div>';
+      c.innerHTML = cab + '<div style="overflow-x:auto;padding:4px 14px 14px">' + h + nota + '</div>';
+    }
     function v2CvTodas(on) { const S = v2E.cv; if (!S) return; S.sel = new Set(on ? S.lista : []); v2CvPintar(); }
     function v2CvAlternar(c) { const S = v2E.cv; if (!S) return; if (S.sel.has(c)) S.sel.delete(c); else S.sel.add(c); v2CvPintar(); }
     function v2CvClave(x) { return [x.cu, x.mes, x.f, v2CvR(x.v).toFixed(2), String(x.t || '').slice(0, 60).replace(/\|/g, '/')].join('|'); }
@@ -19210,6 +19278,7 @@ ${cont.innerHTML}
       m.innerHTML = '<div class="bg-white rounded-xl shadow-xl w-full max-w-6xl my-6"><div class="px-4 py-3 border-b flex items-center justify-between"><div class="font-bold text-slate-800 text-sm">' + e(nom) + ' · ' + (M.mes ? e(M.mes) : 'todos los meses') + '</div><button type="button" class="text-slate-500 hover:text-slate-800 text-lg px-2" onclick="document.getElementById(\'v2cv-modal\').style.display=\'none\'">✕</button></div><div class="p-3 overflow-x-auto"><div style="font-size:11px;color:#6b6b63;margin-bottom:6px">' + M.lista.length + ' asiento(s) mostrados (los más grandes primero, máximo 400 por cuenta y mes). Débitos positivos, créditos negativos. Para reclasificar un asiento elige su nuevo concepto; queda guardado para este cliente y año.</div><div style="font-size:11px;margin-bottom:6px">Pasar todas las líneas mostradas a: <select onchange="if(this.value){v2CvMoverTodas(this.value);this.value=\'\'}" style="border:1px solid #dcdcd6;border-radius:6px;padding:1px 4px;font-size:11px;background:#fff"><option value="">Elegir…</option>' + opts('') + '</select></div><table style="width:100%;border-collapse:collapse;font-size:11px;color:#2b2b27"><thead><tr style="background:#f4f4f1"><th style="padding:3px 6px;text-align:left">Fecha</th><th style="padding:3px 6px;text-align:left">Cuenta</th><th style="padding:3px 6px;text-align:left">Detalle del asiento</th><th style="padding:3px 6px;text-align:right">Valor</th><th style="padding:3px 6px;text-align:left">Reclasificar a</th></tr></thead><tbody>' + filas + '<tr style="font-weight:700;background:#f4f4f1"><td style="padding:3px 6px" colspan="3">Total mostrado</td><td style="padding:3px 6px;text-align:right;font-variant-numeric:tabular-nums">' + fm(tot) + '</td><td></td></tr></tbody></table></div></div>';
     }
     function v2CvPintar() {
+      if (v2E.tab !== 'movcv') { if (v2E.soloCv && v2E.tab === 'cuadres') v2CcPintar(); return; }
       const c = $im('v2-panel'), fm = formatoNumeroAnexo, e = escapeHtml;
       if (!c) return;
       if (!v2E.cliente) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Selecciona el cliente para comenzar.</p>'; return; }
@@ -19838,6 +19907,7 @@ ${cont.innerHTML}
       v2E.tab = 'resultado'; v2Pintar(); if (i >= 0) setTimeout(() => v2ResIr(i), 50);
     }
     function v2CuaPintar() {
+      if (v2E.soloCv) { v2CcPintar(); return; }
       const c = $im('v2-panel'), R = v2E.res, B = v2E.bal, fm = formatoNumeroAnexo, e = escapeHtml;
       if (!v2E.cliente || !R) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Selecciona el cliente para comenzar.</p>'; return; }
       if (!R.cargado || !B || !B.cargado) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Cargando…</p>'; return; }
