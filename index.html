@@ -19213,7 +19213,27 @@ ${cont.innerHTML}
       const nota = '<div style="padding:8px 0 4px;font-size:11px;color:#6b6b63;line-height:1.55"><b>Cómo se lee.</b> Las salidas del inventario son créditos (negativos) y el costo de ventas son débitos (positivos): si todo cuadra, la diferencia es cero. La primera diferencia compara lo que sale del inventario por ventas, neto de devoluciones, contra el costo de ventas por facturación, neto de devoluciones. La última compara contra todo lo que se registró en las cuentas de costo de ventas. Haz clic en un valor para ver los asientos y, si están mal ubicados, reclasificarlos; el cuadro se recalcula solo. Para un análisis más profundo, asiento por asiento, usa el botón.</div><div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center"><button type="button" onclick="v2CcPedirRevision()" class="px-3 py-1.5 rounded-lg text-xs transition bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold ic-claude">Pedir revisión a Claude</button></div>';
       const RS = v2E.res && v2E.res.data;
       const claude = RS && (RS.bloques || []).length ? '<div style="margin-top:14px;border-top:1px solid #dfdfdb;padding-top:8px"><div style="font-size:12px;font-weight:700;color:#2b2b27;margin-bottom:2px">Análisis de Claude' + (RS.elaborado_at ? ' · ' + e(v2Fmt(RS.elaborado_at)) : '') + '</div><style>' + V2R_CSS + '</style><div class="v2r">' + v2ResHtml(RS.bloques, false) + '</div></div>' : '';
-      c.innerHTML = cab + '<div style="overflow-x:auto;padding:4px 14px 14px">' + h + nota + claude + '</div>';
+      if (!v2E.ccConc || v2E.ccConc.key !== key) { v2E.ccConc = { key, cargado: false, texto: '' }; v2CcConcCargar(key); }
+      const CN = v2E.ccConc;
+      const casilla = '<div style="margin-top:16px;border-top:1px solid #dfdfdb;padding-top:10px"><div style="font-size:12px;font-weight:700;color:#2b2b27;margin-bottom:2px">Explicación y conclusión del auditor sobre el conjunto de las diferencias</div><div style="font-size:11px;color:#6b6b63;margin-bottom:6px;line-height:1.5">Escribe aquí tu explicación y tu conclusión de todas las diferencias entre el inventario y el costo de ventas, considerando el cuadro de arriba y el análisis de Claude. Se guarda al salir de la casilla.</div>'
+        + (CN.cargado ? '<textarea id="v2-cc-conc" class="border border-slate-300 rounded-lg w-full" rows="7" style="padding:8px 10px;font-size:12px;line-height:1.55;resize:vertical" placeholder="Explicación de las diferencias y conclusión de la auditoría…" onblur="v2CcConcGuardar(this.value)">' + e(CN.texto) + '</textarea>' : '<div style="font-size:11px;color:#6b6b63">Cargando…</div>')
+        + '<div id="v2-cc-conc-est" style="font-size:11px;color:#6b6b63;margin-top:3px;min-height:14px">' + (CN.cargado && CN.cuando ? 'Guardado ' + e(CN.cuando) : '') + '</div></div>';
+      c.innerHTML = cab + '<div style="overflow-x:auto;padding:4px 14px 14px">' + h + nota + claude + casilla + '</div>';
+    }
+    async function v2CcConcCargar(key) {
+      const cli = v2E.cliente, anio = Number(v2E.anio), vis = v2E.visita;
+      const r = await supabaseClient.from('f104_mapeo').select('modo, updated_at').eq('cliente_id', cli).eq('clave', 'cvc:' + anio + ':' + vis).maybeSingle();
+      if (!v2E.ccConc || v2E.ccConc.key !== key) return;
+      v2E.ccConc = { key, cargado: true, texto: (r.data && r.data.modo) || '', cuando: r.data && r.data.updated_at ? new Date(r.data.updated_at).toLocaleString('es-EC') : '' };
+      if (v2E.tab === 'cuadres' && v2E.soloCv) v2CcPintar();
+    }
+    async function v2CcConcGuardar(txt) {
+      const CN = v2E.ccConc; if (!CN || !CN.cargado || txt === CN.texto) return;
+      const est = document.getElementById('v2-cc-conc-est'); if (est) est.textContent = 'Guardando…';
+      const r = await supabaseClient.from('f104_mapeo').upsert({ cliente_id: v2E.cliente, clave: 'cvc:' + Number(v2E.anio) + ':' + v2E.visita, cuentas: [], modo: txt || null, updated_at: new Date().toISOString() }, { onConflict: 'cliente_id,clave' });
+      if (r.error) { if (est) { est.style.color = '#b42318'; est.textContent = 'No se pudo guardar: ' + (r.error.message || r.error); } return; }
+      CN.texto = txt; CN.cuando = new Date().toLocaleString('es-EC');
+      const e2 = document.getElementById('v2-cc-conc-est'); if (e2) { e2.style.color = '#6b6b63'; e2.textContent = 'Guardado ' + CN.cuando; }
     }
     function v2CvTodas(on) { const S = v2E.cv; if (!S) return; S.sel = new Set(on ? S.lista : []); v2CvPintar(); }
     function v2CvAlternar(c) { const S = v2E.cv; if (!S) return; if (S.sel.has(c)) S.sel.delete(c); else S.sel.add(c); v2CvPintar(); }
