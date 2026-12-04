@@ -20966,6 +20966,7 @@ ${cont.innerHTML}
       const S = nmE.mv, g = S.mapeo[mvK(b)];
       if (g) return g.filter(c => c);
       const cd = mvCands(b);
+      if (b.k === 'ing' && NM_CTX.hoja === 'ingresos') return cd.map(x => x.c); // ingresos ordinarios: todas las cuentas de la sumaria y las del mayor con el mismo código de ingresos
       return cd.filter(x => b.defBC ? (x.bc || (b.defMy ? b.defMy(x.nombre) : false)) : (b.def ? b.def(x.nombre) : false)).map(x => x.c);
     }
     // El mayor se recorre por tandas de partes (todas las cuentas marcadas a la vez) y el resultado queda guardado: la segunda vez es inmediato
