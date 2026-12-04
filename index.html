@@ -396,6 +396,11 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
 #sidebar-rail { position:absolute; left:0; top:0; bottom:0; width:100%; display:flex; flex-direction:column; align-items:center; padding-top:14px; gap:12px; color:#3f4b5b; cursor:pointer; transition:opacity .08s; }
 #sidebar-rail .vert { writing-mode:vertical-rl; transform:rotate(180deg); font-size:11px; letter-spacing:.14em; font-weight:700; color:#5b5f66; }
 #sidebar:hover #sidebar-rail, #sidebar.abierto #sidebar-rail, #sidebar.fijo #sidebar-rail { opacity:0; pointer-events:none; }
+/* Cuentas de cada grupo: panel que se abre a la derecha del menú */
+.fly-rubro { display:none; position:fixed; z-index:70; min-width:250px; max-width:340px; max-height:calc(100vh - 24px); overflow-y:auto; padding:8px; background:#faf9f6; border:1px solid #dcdcd6; border-radius:12px; box-shadow:0 10px 30px rgba(15,23,42,.16); }
+.fly-rubro.on { display:block; }
+.fly-rubro > button, .fly-rubro > div > button { border:1px solid #dcdcd6; background:#fff; margin-bottom:5px; }
+.fly-rubro > button:last-child { margin-bottom:0; }
 </style>
 </head>
 <body class="mgi-bg min-h-screen text-slate-800 font-sans flex relative">
@@ -3875,12 +3880,12 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         const cuentas = items.length ? items.map(i => i.html).join('') : '<p class="px-3 py-1 text-[11px] italic text-slate-400">Aún sin cuentas</p>';
         const extras = '';
         return `
-          <div class="space-y-1">
+          <div class="space-y-1" onmouseenter="flyRubro('${r}',true)" onmouseleave="flyRubro('${r}',false)">
             <button type="button" onclick="toggleRubroAnalisis('${r}')" id="nav-rubro-${r}" class="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:bg-slate-800 hover:text-white transition">
               <span>${letras[i] || ''}) ${escapeHtml(def.titulo)}</span>
               <span id="icon-rubro-${r}" class="inline-block text-[11px] leading-none transition-transform duration-200">▾</span>
             </button>
-            <div id="submenu-rubro-${r}" class="hidden pl-2 space-y-1">${cuentas}${extras}</div>
+            <div id="submenu-rubro-${r}" class="fly-rubro">${cuentas}${extras}</div>
           </div>`;
       }).join('');
       if (typeof aplicarEstadoMenu === 'function') aplicarEstadoMenu();
@@ -3909,13 +3914,20 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       caja.classList.toggle('hidden', !abrir);
       if (flecha) flecha.classList.toggle('rotate-180', abrir);
     }
+    // Panel flotante con las cuentas del grupo: se abre al pasar el mouse (o con clic/toque) y se cierra al salir
+    const flyTimers = {};
+    function flyRubro(rubro, abrir, forzar) {
+      const caja = document.getElementById('submenu-rubro-' + rubro); if (!caja) return;
+      clearTimeout(flyTimers[rubro]);
+      if (!abrir) { flyTimers[rubro] = setTimeout(() => { caja.classList.remove('on'); const f = document.getElementById('icon-rubro-' + rubro); if (f) f.classList.remove('rotate-180'); }, 180); return; }
+      document.querySelectorAll('.fly-rubro.on').forEach(o => { if (o !== caja) o.classList.remove('on'); });
+      const btn = document.getElementById('nav-rubro-' + rubro), sb = document.getElementById('sidebar');
+      if (btn && sb) { const rb = btn.getBoundingClientRect(), rs = sb.getBoundingClientRect(); caja.style.left = (Math.max(rs.right, rs.left + 288) + 4) + 'px'; caja.style.top = Math.max(8, Math.min(rb.top, window.innerHeight - 60)) + 'px'; }
+      caja.classList.add('on');
+    }
     function toggleRubroAnalisis(rubro) {
-      const caja = document.getElementById('submenu-rubro-' + rubro);
-      const flecha = document.getElementById('icon-rubro-' + rubro);
-      if (!caja) return;
-      const abrir = caja.classList.contains('hidden');
-      caja.classList.toggle('hidden', !abrir);
-      if (flecha) flecha.classList.toggle('rotate-180', abrir);
+      const caja = document.getElementById('submenu-rubro-' + rubro); if (!caja) return;
+      flyRubro(rubro, true);
     }
 
     function abrirAnalisis(rubro, cuenta) {
