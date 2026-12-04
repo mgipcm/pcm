@@ -19808,7 +19808,7 @@ ${cont.innerHTML}
       v2E.res = cli ? { cargado: false } : null;
       if (!cli) return;
       if (v2E.tab === 'resultado') v2ResPintar();
-      const r = await supabaseClient.from('v2_resultado').select('*').eq('cliente_id', cli).eq('anio', anio).eq('visita', vis).eq('sumaria', 'AF').eq('hoja', 'venta').maybeSingle();
+      const r = await supabaseClient.from('v2_resultado').select('*').eq('cliente_id', cli).eq('anio', anio).eq('visita', vis).eq('sumaria', v2E.soloCv ? 'RB' : 'AF').eq('hoja', v2E.soloCv ? 'costo_ventas' : 'venta').maybeSingle();
       if (id !== v2E.resId) return;
       v2E.res = { cargado: true, error: r.error ? (r.error.message || String(r.error)) : '', data: r.data || null };
       if (v2E.tab === 'resultado') v2ResPintar();
