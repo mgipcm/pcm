@@ -462,13 +462,14 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       <nav class="p-3 space-y-1">
         <div class="space-y-1">
           <button onclick="tabAlternar()" id="nav-tablero" class="w-full flex items-center px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition"><span>Mi tablero</span><span id="icon-tablero" class="ml-auto text-[10px]">▸</span></button>
+          <div onmouseenter="flyRubro('planificacion',true)" onmouseleave="flyRubro('planificacion',false)">
           <button onclick="toggleSubmenuPlanificacion()" id="nav-planificacion" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition">
             <div class="flex items-center gap-3">
               <span>1. Auditoría/Planificación</span>
             </div>
-            <span id="icon-planificacion" class="inline-block text-[11px] leading-none transition-transform duration-200 rotate-180">▾</span>
+            <span id="icon-planificacion" class="inline-block text-[11px] leading-none transition-transform duration-200">▾</span>
           </button>
-          <div id="submenu-planificacion" class="pl-2 space-y-0">
+          <div id="submenu-planificacion" class="fly-rubro">
             <button onclick="navegarMenu('auditoria')" id="nav-auditoria" class="w-full text-left px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-md transition flex items-center gap-2">
               <span style="white-space:nowrap">a) Cuestionarios de evaluación</span>
             </button>
@@ -481,6 +482,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
             <button onclick="navegarMenu('asignacion')" id="nav-asignacion" class="w-full text-left px-2 py-1 rounded-lg text-xs font-medium text-slate-400 hover:bg-slate-800 hover:text-white transition flex items-center gap-2">
               <span style="white-space:nowrap">d) Asignación de cuentas</span>
             </button>
+          </div>
           </div>
         </div>
 
@@ -495,7 +497,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
           <div id="submenu-analisis" class="hidden pl-0 space-y-1"></div>
         </div>
 
-        <div class="space-y-1">
+        <div class="space-y-1" onmouseenter="flyRubro('herramientas',true)" onmouseleave="flyRubro('herramientas',false)">
           <button onclick="toggleSubmenuHerramientas()" id="nav-herramientas" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition">
             <div class="flex items-center gap-3">
               <span>3. Herramientas de auditoría</span>
@@ -503,7 +505,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
             <span id="icon-herramientas" class="inline-block text-[11px] leading-none transition-transform duration-200">▾</span>
           </button>
           
-          <div id="submenu-herramientas" class="hidden pl-2 space-y-0">
+          <div id="submenu-herramientas" class="fly-rubro">
             <button onclick="navegarMenu('indices')" id="nav-indices" class="w-full text-left px-2 py-1 rounded-lg text-xs font-medium text-slate-400 hover:bg-slate-800 hover:text-white transition flex items-center gap-2">
               <span style="white-space:nowrap">a) Índices financieros</span>
             </button>
@@ -3217,24 +3219,9 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       }
     }
 
-    function toggleSubmenuPlanificacion() {
-      const submenu = document.getElementById('submenu-planificacion');
-      const icon = document.getElementById('icon-planificacion');
-      if (submenu.classList.contains('hidden')) { submenu.classList.remove('hidden'); icon.classList.add('rotate-180'); }
-      else { submenu.classList.add('hidden'); icon.classList.remove('rotate-180'); }
-    }
+    function toggleSubmenuPlanificacion() { flyRubro('planificacion', true); }
 
-    function toggleSubmenuHerramientas() {
-      const submenu = document.getElementById('submenu-herramientas');
-      const icon = document.getElementById('icon-herramientas');
-      if (submenu.classList.contains('hidden')) {
-        submenu.classList.remove('hidden');
-        icon.classList.add('rotate-180');
-      } else {
-        submenu.classList.add('hidden');
-        icon.classList.remove('rotate-180');
-      }
-    }
+    function toggleSubmenuHerramientas() { flyRubro('herramientas', true); }
 
     function agregarNuevoAnioAuditoria() {
       const input = document.getElementById('input-nuevo-anio');
@@ -3748,13 +3735,11 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
             document.getElementById('icon-config').classList.add('rotate-180');
           } else if (grupoSubmenu(seccion) === 'planificacion') {
             document.getElementById('submenu-planificacion').classList.remove('hidden');
-            document.getElementById('icon-planificacion').classList.add('rotate-180');
           } else if (grupoSubmenu(seccion) === 'analisis') {
             document.getElementById('submenu-analisis').classList.remove('hidden');
             document.getElementById('icon-analisis').classList.add('rotate-180');
           } else {
             document.getElementById('submenu-herramientas').classList.remove('hidden');
-            document.getElementById('icon-herramientas').classList.add('rotate-180');
           }
         } else {
           activeBtn.className = "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white shadow-lg transition";
@@ -3913,20 +3898,18 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
     }
     // Panel flotante con las cuentas del grupo: se abre al pasar el mouse (o con clic/toque) y se cierra al salir
     const flyTimers = {};
-    function flyRubro(rubro, abrir, forzar) {
-      const caja = document.getElementById('submenu-rubro-' + rubro); if (!caja) return;
+    const flyIds = r => (r === 'planificacion' || r === 'herramientas') ? { caja: 'submenu-' + r, btn: 'nav-' + r, ico: 'icon-' + r } : { caja: 'submenu-rubro-' + r, btn: 'nav-rubro-' + r, ico: 'icon-rubro-' + r };
+    function flyRubro(rubro, abrir) {
+      const I = flyIds(rubro), caja = document.getElementById(I.caja); if (!caja) return;
       clearTimeout(flyTimers[rubro]);
-      if (!abrir) { flyTimers[rubro] = setTimeout(() => { caja.classList.remove('on'); const f = document.getElementById('icon-rubro-' + rubro); if (f) f.classList.remove('rotate-180'); }, 180); return; }
-      document.querySelectorAll('.fly-rubro.on').forEach(o => { if (o !== caja) { o.classList.remove('on'); const f2 = document.getElementById(o.id.replace('submenu-rubro-', 'icon-rubro-')); if (f2) f2.classList.remove('rotate-180'); } });
-      const btn = document.getElementById('nav-rubro-' + rubro), sb = document.getElementById('sidebar');
+      if (!abrir) { flyTimers[rubro] = setTimeout(() => { caja.classList.remove('on'); const f = document.getElementById(I.ico); if (f) f.classList.remove('rotate-180'); }, 180); return; }
+      document.querySelectorAll('.fly-rubro.on').forEach(o => { if (o !== caja) { o.classList.remove('on'); const f2 = document.querySelector('[id^="icon-"][id$="' + o.id.replace(/^submenu-(rubro-)?/, '') + '"]'); if (f2) f2.classList.remove('rotate-180'); } });
+      const btn = document.getElementById(I.btn), sb = document.getElementById('sidebar');
       if (btn && sb) { const rb = btn.getBoundingClientRect(), rs = sb.getBoundingClientRect(); caja.style.left = (Math.max(rs.right, rs.left + 288) + 4) + 'px'; caja.style.top = Math.max(8, Math.min(rb.top, window.innerHeight - 60)) + 'px'; }
       caja.classList.add('on');
-      const fl = document.getElementById('icon-rubro-' + rubro); if (fl) fl.classList.add('rotate-180');
+      const fl = document.getElementById(I.ico); if (fl) fl.classList.add('rotate-180');
     }
-    function toggleRubroAnalisis(rubro) {
-      const caja = document.getElementById('submenu-rubro-' + rubro); if (!caja) return;
-      flyRubro(rubro, true);
-    }
+    function toggleRubroAnalisis(rubro) { flyRubro(rubro, true); }
 
     function abrirAnalisis(rubro, cuenta) {
       const clave = RUBROS_ANALISIS[rubro] ? rubro : 'activos';
