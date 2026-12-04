@@ -3720,8 +3720,6 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         document.getElementById('icon-analisis').classList.add('rotate-180');
         const caja = document.getElementById('submenu-rubro-' + rubro);
         if (caja) caja.classList.remove('hidden');
-        const flecha = document.getElementById('icon-rubro-' + rubro);
-        if (flecha) flecha.classList.add('rotate-180');
         abrirAnalisis(rubro, cuentaElegida);
       }
 
@@ -3735,7 +3733,6 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         document.getElementById('submenu-analisis').classList.remove('hidden');
         document.getElementById('icon-analisis').classList.add('rotate-180');
         const cj = document.getElementById('submenu-rubro-' + rubroNav); if (cj) cj.classList.remove('hidden');
-        const fl = document.getElementById('icon-rubro-' + rubroNav); if (fl) fl.classList.add('rotate-180');
         const gr = bx ? bx.closest('[id^="submenu-grupo-"]') : null;
         if (gr) { gr.classList.remove('hidden'); const ic = document.getElementById(gr.id.replace('submenu-grupo-', 'icon-grupo-')); if (ic) ic.classList.add('rotate-180'); }
       }
@@ -3920,10 +3917,11 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       const caja = document.getElementById('submenu-rubro-' + rubro); if (!caja) return;
       clearTimeout(flyTimers[rubro]);
       if (!abrir) { flyTimers[rubro] = setTimeout(() => { caja.classList.remove('on'); const f = document.getElementById('icon-rubro-' + rubro); if (f) f.classList.remove('rotate-180'); }, 180); return; }
-      document.querySelectorAll('.fly-rubro.on').forEach(o => { if (o !== caja) o.classList.remove('on'); });
+      document.querySelectorAll('.fly-rubro.on').forEach(o => { if (o !== caja) { o.classList.remove('on'); const f2 = document.getElementById(o.id.replace('submenu-rubro-', 'icon-rubro-')); if (f2) f2.classList.remove('rotate-180'); } });
       const btn = document.getElementById('nav-rubro-' + rubro), sb = document.getElementById('sidebar');
       if (btn && sb) { const rb = btn.getBoundingClientRect(), rs = sb.getBoundingClientRect(); caja.style.left = (Math.max(rs.right, rs.left + 288) + 4) + 'px'; caja.style.top = Math.max(8, Math.min(rb.top, window.innerHeight - 60)) + 'px'; }
       caja.classList.add('on');
+      const fl = document.getElementById('icon-rubro-' + rubro); if (fl) fl.classList.add('rotate-180');
     }
     function toggleRubroAnalisis(rubro) {
       const caja = document.getElementById('submenu-rubro-' + rubro); if (!caja) return;
