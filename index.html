@@ -21719,6 +21719,27 @@ ${cont.innerHTML}
         setTimeout(() => cs.forEach(x => { x.style.backgroundColor = ''; }), 3500);
       }, 100);
     }
+    async function nmIngPedirRevision() {
+      if (!usuarioActivo || !nombreUsuarioActivo()) { alert('Ingresa con tu usuario para enviar pedidos.'); return; }
+      const cli = nmE.cliente, anio = Number(nmE.anio), vis = nmE.visita || 'final';
+      if (!cli) return;
+      try {
+        const { data: pe } = await supabaseClient.from('pedidos_claude').select('id, estado, detenido_motivo').eq('cliente_id', cli).eq('anio', anio).eq('visita', vis).eq('sumaria', 'RA').eq('hoja', 'ingresos').in('estado', ['solicitado', 'autorizado']);
+        const enCurso = (pe || []).find(x => x.estado === 'solicitado' || !x.detenido_motivo);
+        if (enCurso) { alert('Ya hay un pedido de esta hoja en curso (' + (enCurso.estado === 'solicitado' ? 'esperando autorización' : 'autorizado, Claude lo está trabajando') + '). Espere a que termine.'); return; }
+        if (!await confirmarApp('Se enviará un pedido para que Claude revise a fondo el movimiento de los ingresos que armó la aplicación, corrija lo mal ubicado y explique las diferencias.\n\nQuedará esperando la autorización del Socio o Supervisor. ¿Continuar?')) return;
+        const S = nmE.mv, ctas = S && S.mapeo && S.mapeo['mv_ing'] ? S.mapeo['mv_ing'].join(', ') : '';
+        const nota = 'REVISIÓN A FONDO DEL MOVIMIENTO DE LOS INGRESOS ORDINARIOS ARMADO POR LA APLICACIÓN (pestaña «Movimientos mensuales» de Ingresos ordinarios, sumaria RA). ' + (ctas ? 'Cuentas marcadas: ' + ctas + '. ' : '') + 'Usar el mayor contable y el balance ya cargados. Revisar el texto de los asientos que la aplicación dejó en «Ajustes y otros», provisiones y reversos, y los más grandes de facturación y notas de crédito; comparar mes a mes contra el IVA en ventas y el reporte de ventas si están cargados; explicar las diferencias con el balance y proponer las reclasificaciones o ajustes. En «Qué falta pedir» y en detenido_motivo listar solo la información que falta del cliente.';
+        const fila = { cliente_id: cli, anio, visita: vis, sumaria: 'RA', hoja: 'ingresos', carpeta: null, nota, doc_confirmada_por: nombreUsuarioActivo(), doc_confirmada_at: new Date().toISOString(), solicitado_por: nombreUsuarioActivo(), solicitado_email: usuarioActivo.email || null };
+        const { data: ins, error } = await supabaseClient.from('pedidos_claude').insert([fila]).select('id').single();
+        if (error) { alert('No se pudo enviar: ' + (error.message || error)); return; }
+        try { await avisarPedidoCorreo(ins.id, 'solicitado'); await autoAutorizarSiJefe(ins.id, 'pedido'); } catch (er) { }
+        registrarActividad('Pidió a Claude revisar el movimiento de los ingresos', 'RA · ingresos · ' + vis, { cliente: cli, anio: String(anio) });
+        cargarPedidosClaude();
+        alert('Pedido enviado. Quedó en «Pedidos y aprobaciones» esperando la autorización del Socio o Supervisor.');
+        try { pcRefrescarAvisos(); } catch (er) { }
+      } catch (er) { alert('No se pudo enviar: ' + (er.message || er)); }
+    }
     function mvPintar(mantener) {
       const c = $im('nm-panel'), e = escapeHtml;
       if (!nmE.cliente) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Selecciona el cliente para comenzar.</p>'; return; }
@@ -21842,7 +21863,8 @@ ${cont.innerHTML}
           + '<div style="padding:0 12px 8px"><input list="mv-cuentas" type="text" placeholder="+ Agregar otra cuenta del mayor (código o nombre)" onchange="mvAgregar(\'' + b.k + '\',this)" style="width:100%;max-width:520px;border:1px solid #dcdcd6;border-radius:6px;padding:3px 6px;font-size:12px;background:#fff"></div></details>'
           + '<div class="overflow-x-auto" style="overflow-x:auto;padding:4px 14px 6px"><table class="mvt" style="min-width:' + (420 + meses.length * 92) + 'px"><thead><tr><th style="text-align:left">Concepto</th>' + meses.map(m => '<th>' + F104_MESES[m - 1] + '</th>').join('') + '<th>' + (b.saldos ? 'Total / saldo' : 'Total') + '</th></tr></thead><tbody>' + cuerpo.join('') + (noCalc ? '' : chk) + '</tbody></table>' + (REs.length ? '<details class="mv-mov" data-k="' + b.k + ':re"' + (abMov.has(b.k + ':re') ? ' open' : '') + ' style="font-size:11px;color:#55554f;padding-top:4px"><summary style="cursor:pointer"><b>Reasignaciones hechas a mano (' + REs.length + ')</b> · clic para ver</summary>' + REs.map((r, i) => e(r.c) + ' · ' + (r.m ? F104_MESES[r.m - 1] : 'todos los meses') + ': ' + e(nomFila(r.f)) + ' → ' + e(nomFila(r.t)) + ' <a href="#" onclick="mvQuitarRe(\'' + b.k + '\',' + i + ');return false" style="text-decoration:underline">deshacer</a>').join(' · ') + '</details>' : '') + (LIs.length ? '<details class="mv-mov" data-k="' + b.k + ':li"' + (abMov.has(b.k + ':li') ? ' open' : '') + ' style="font-size:11px;color:#55554f;padding-top:4px"><summary style="cursor:pointer"><b>Facturas movidas una por una (' + LIs.length + ')</b> · clic para ver</summary>' + LIs.map((r, i) => e(r.comp) + ' · ' + e(r.c) + ' · ' + F104_MESES[r.m - 1] + ' · ' + mvR(r.v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ': ' + e(nomFila(r.f)) + ' → ' + e(nomFila(r.t)) + ' <a href="#" onclick="mvLiQuitar(\'' + b.k + '\',' + i + ');return false" style="text-decoration:underline">deshacer</a>').join(' · ') + '</details>' : '') + (noCalc && S.ids.length ? '<div style="font-size:11px;color:#8a8a82;padding-top:2px">Calculando…</div>' : '') + '</div>';
       });
-      html += dl + '<div style="padding:4px 14px 16px;font-size:11px;color:#6b6b63;line-height:1.55"><b>Cómo se clasifica.</b> Cada línea del mayor se ubica por su texto: «cierre de impuestos», reversos o anulaciones, provisiones, notas de crédito, ajustes y reclasificaciones (incluye los asientos de diario manuales); lo demás es la facturación o compra normal. Las notas de crédito se compensan dentro de la facturación. El saldo inicial es el del mayor al inicio del año. Los valores van con el signo de naturaleza del mayor: débitos positivos y créditos negativos. La diferencia contra el balance de comprobación debe ser cero.</div>';
+      const btnIng = NM_CTX.hoja === 'ingresos' ? '<div style="padding:8px 14px 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" onclick="nmIngPedirRevision()" class="px-4 py-2 rounded-lg text-xs font-bold text-white ic-claude" style="background:#44443f">Pedir revisión a Claude</button><span style="font-size:11px;color:#6b6b63">Claude revisa a fondo el movimiento de los ingresos que armó la aplicación y explica las diferencias.</span></div>' : '';
+      html += dl + btnIng + '<div style="padding:4px 14px 16px;font-size:11px;color:#6b6b63;line-height:1.55"><b>Cómo se clasifica.</b> Cada línea del mayor se ubica por su texto: «cierre de impuestos», reversos o anulaciones, provisiones, notas de crédito, ajustes y reclasificaciones (incluye los asientos de diario manuales); lo demás es la facturación o compra normal. Las notas de crédito se compensan dentro de la facturación. El saldo inicial es el del mayor al inicio del año. Los valores van con el signo de naturaleza del mayor: débitos positivos y créditos negativos. La diferencia contra el balance de comprobación debe ser cero.</div>';
       c.innerHTML = html; c.scrollTop = sc; c.scrollLeft = hs;
     }
     function nmFmt(t) { return t ? new Date(t).toLocaleString('es-EC', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
