@@ -20312,7 +20312,7 @@ ${cont.innerHTML}
         { n: 'ATS (anexo transaccional)', req: false, et: ['ATS (anexo transaccional)'] },
         { n: 'Facturas y notas de crédito de ventas (muestra)', req: false, et: ['Facturas y notas de crédito de ventas'] },
         { n: 'Contratos con clientes', req: false, et: ['Contratos con clientes'] }
-      ], tabs: [['programa', 'Programa'], ['subir', 'Subir información'], ['resultado', 'Resultado del análisis – Claude'], ['movs', 'Movimientos mensuales'], ['conclusiones', 'Conclusiones de la cuenta']], tab0: 'movs', sum: 'RA', hoja: 'ingresos', titulo: '2. RA Ingresos ordinarios', subtit: 'Análisis guiado por el programa de auditoría: la aplicación arma el movimiento mensual de los ingresos desde el mayor y el balance, y Claude hace la revisión de fondo; el auditor revisa.', nombre: 'RA - Ingresos ordinarios', ref: 'RA · Ingresos ordinarios', corto: 'Ingresos ordinarios', txtSubir: 'Aquí se sube todo en un solo pedido: el mayor contable de las cuentas de ingresos, el reporte de ventas de todos los meses, los formularios 104 y, si hay, el ATS, facturas y notas de crédito de muestra y contratos con clientes. Claude lo lee junto y las demás pestañas leen de aquí. Cuando el pedido pase a "hecho", presiona «Actualizar».' };
+      ], tabs: [['programa', 'Programa'], ['subir', 'Subir información'], ['resultado', 'Resultado del análisis – Claude'], ['movs', 'Movimientos mensuales'], ['repventas', 'Reporte de ventas'], ['conclusiones', 'Conclusiones de la cuenta']], tab0: 'movs', sum: 'RA', hoja: 'ingresos', titulo: '2. RA Ingresos ordinarios', subtit: 'Análisis guiado por el programa de auditoría: la aplicación arma el movimiento mensual de los ingresos desde el mayor y el balance, y Claude hace la revisión de fondo; el auditor revisa.', nombre: 'RA - Ingresos ordinarios', ref: 'RA · Ingresos ordinarios', corto: 'Ingresos ordinarios', txtSubir: 'Aquí se sube todo en un solo pedido: el mayor contable de las cuentas de ingresos, el reporte de ventas de todos los meses, los formularios 104 y, si hay, el ATS, facturas y notas de crédito de muestra y contratos con clientes. Claude lo lee junto y las demás pestañas leen de aquí. Cuando el pedido pase a "hecho", presiona «Actualizar».' };
     NM_CFGS.obligaciones = { cob: [
         { n: 'Mayor contable completo (se carga en la pantalla Mayor contable)', req: true, et: ['Mayor contable completo'] },
         { n: 'Tablas de amortización de cada crédito', req: true, et: ['Tabla de amortización'] },
@@ -21721,6 +21721,49 @@ ${cont.innerHTML}
         if (cs[m]) cs[m].style.backgroundColor = '#fde9a8';
         setTimeout(() => cs.forEach(x => { x.style.backgroundColor = ''; }), 3500);
       }, 100);
+    }
+    // ===== Ingresos ordinarios › Reporte de ventas: totales por mes y por tipo de comprobante, contra el mayor =====
+    const RV_TIPOS = { '01': 'Facturas', '04': 'Notas de crédito', '05': 'Notas de débito', '18': 'Documentos autorizados en ventas', '41': 'Comprobantes de venta por reembolso' };
+    async function repVentasCargar() {
+      const key = nmE.cliente + '|' + Number(nmE.anio) + '|' + nmE.visita;
+      nmE.rv = { key, cargado: false, res: [], error: '' }; const S = nmE.rv;
+      try { const r = await supabaseClient.rpc('ats_ventas_resumen_app', { p_cliente: nmE.cliente, p_anio: Number(nmE.anio), p_visita: nmE.visita }); if (r.error) throw r.error; S.res = r.data || []; }
+      catch (er) { S.error = (er && er.message) || String(er); }
+      S.cargado = true; if (nmE.rv === S && nmE.tab === 'repventas') repVentasPintar();
+    }
+    function repVentasPintar() {
+      const c = $im('nm-panel'), e = escapeHtml; if (!c) return;
+      if (!nmE.cliente) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Selecciona el cliente para comenzar.</p>'; return; }
+      let S = nmE.rv; if (S && S.key !== nmE.cliente + '|' + Number(nmE.anio) + '|' + nmE.visita) S = nmE.rv = null;
+      if (!S) { repVentasCargar(); c.innerHTML = '<p class="text-xs text-slate-500 p-4">Cargando el reporte de ventas…</p>'; return; }
+      if (!S.cargado) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Cargando el reporte de ventas…</p>'; return; }
+      if (!nmE.mv || nmE.mv.key !== nmE.cliente + '|' + Number(nmE.anio) + '|' + nmE.visita) mvCargar();
+      const MVD = (typeof f104DeMov === 'function') ? f104DeMov() : null, N = x => Number(x) || 0, R2 = x => Math.round(N(x) * 100) / 100;
+      const f2 = x => { x = R2(x); return x === 0 ? '<span style="color:#c4c4bd">0.00</span>' : x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+      const tipos = [...new Set(S.res.map(x => x.tipo_comp))].sort(), meses = [...new Set(S.res.map(x => x.mes))].sort((a, b) => a - b);
+      const sg = t => t === '04' ? -1 : 1, bas = x => N(x.base_grav) + N(x.base_0) + N(x.base_no_obj);
+      const cel = (m, t) => S.res.find(x => x.mes === m && x.tipo_comp === t);
+      const tot = { t: {}, neto: 0, iva: 0, may: 0, dif: 0 }; tipos.forEach(t => { tot.t[t] = { n: 0, b: 0 }; });
+      let cuerpo = '';
+      meses.forEach(m => {
+        let neto = 0, iva = 0, tds = '';
+        tipos.forEach(t => { const x = cel(m, t), v = x ? sg(t) * bas(x) : 0; neto += v; iva += x ? sg(t) * N(x.iva) : 0; tot.t[t].n += x ? N(x.n) : 0; tot.t[t].b += v; tds += '<td class="n">' + (x ? N(x.n) : '—') + '</td><td class="n">' + (x ? f2(v) : '—') + '</td>'; });
+        const may = MVD ? R2(MVD.grav[m - 1] + MVD.cd[m - 1] + MVD.sd[m - 1]) : null, dif = may === null ? null : R2(neto - may);
+        tot.neto += neto; tot.iva += iva; if (may !== null) { tot.may += may; tot.dif += dif; }
+        cuerpo += '<tr><td class="mes">' + F104_MESES[m - 1] + '</td>' + tds + '<td class="n"><b>' + f2(neto) + '</b></td><td class="n">' + f2(iva) + '</td><td class="n">' + (may === null ? '—' : f2(may)) + '</td><td class="n">' + (dif === null ? '—' : (Math.abs(dif) > 0.5 ? '<b style="color:#b42318">' + f2(dif) + '</b>' : f2(dif))) + '</td></tr>';
+      });
+      const nm = t => RV_TIPOS[t] || ('Tipo de comprobante ' + t);
+      const H = '<tr><th rowspan="2" class="mes">Mes</th>' + tipos.map(t => '<th colspan="2" class="g">' + e(nm(t)) + '</th>').join('') + '<th rowspan="2">Ventas netas del reporte</th><th rowspan="2">IVA del reporte</th><th rowspan="2">Ingresos según el mayor</th><th rowspan="2">Reporte menos mayor</th></tr><tr>' + tipos.map(() => '<th>Docs.</th><th>Base</th>').join('') + '</tr>';
+      const totFila = '<tr class="tot"><td class="mes">TOTAL</td>' + tipos.map(t => '<td class="n">' + tot.t[t].n + '</td><td class="n">' + f2(tot.t[t].b) + '</td>').join('') + '<td class="n">' + f2(tot.neto) + '</td><td class="n">' + f2(tot.iva) + '</td><td class="n">' + (MVD ? f2(tot.may) : '—') + '</td><td class="n">' + (MVD ? f2(tot.dif) : '—') + '</td></tr>';
+      const css = '<style>.rvt{border-collapse:collapse;font-size:12px;color:#2b2b27;width:100%}.rvt th{background:#f1f1ef;border:1px solid #dfdfdb;padding:3px 6px;font-weight:700;font-size:10.5px;text-align:center;line-height:1.25}.rvt th.g{background:#e9e9e5}.rvt td{border:1px solid #e6e6e2;padding:2px 6px;line-height:1.3}.rvt td.n{text-align:right;font-variant-numeric:tabular-nums}.rvt td.mes{font-weight:600;white-space:nowrap}.rvt tr.tot td{font-weight:700;background:#f1f1ef}</style>';
+      const vacio = !S.res.length;
+      c.innerHTML = css + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Reporte de ventas por mes y por tipo de comprobante</div><div style="font-size:12px;color:#6b6b63;margin-top:2px;line-height:1.5">Todo sale de los reportes de ventas que entregó el cliente. Las notas de crédito restan. «Ingresos según el mayor» es el movimiento de ventas del cuadro de Movimientos mensuales (facturación y ajustes de ventas, sin devoluciones ni descuentos).</div></div>'
+        + (S.error ? '<div style="margin:8px 14px;font-size:12px;color:#b42318">No se pudo leer el reporte: ' + e(S.error) + '</div>' : '')
+        + (vacio && !S.error ? '<p style="padding:8px 14px;font-size:12px;color:#6b6b63">Todavía no hay reportes de ventas guardados para este cliente, año y visita (' + e(String(nmE.cliente)) + ' · ' + e(String(nmE.anio)) + ' · ' + e(String(nmE.visita)) + '). Súbalos en «Subir información».</p>' : '')
+        + (!vacio ? '<div style="overflow-x:auto;padding:8px 14px 6px"><table class="rvt">' + H + cuerpo + totFila + '</table></div>' + (MVD ? '' : '<div style="padding:0 14px 6px;font-size:11px;color:#6b6b63">Cargando el mayor para comparar…</div>') : '')
+        + '<div style="padding:8px 14px 16px;display:flex;flex-wrap:wrap;gap:14px;align-items:center"><button type="button" onclick="nmIngPedirRevision()" class="px-3 py-1.5 rounded-lg text-xs transition bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold ic-claude">Pedir revisión a Claude</button><a href="#" onclick="nmE.rv=null;repVentasPintar();return false" style="font-size:11px;text-decoration:underline;color:#55554f">Volver a leer el reporte de ventas</a><a href="#" onclick="nmIrTab(\'subir\');return false" style="font-size:11px;text-decoration:underline;color:#55554f">Subir reporte de ventas</a></div>';
+      nmE.rvTry = MVD ? 0 : (nmE.rvTry || 0) + 1;
+      if (!MVD && nmE.rvTry <= 10) setTimeout(() => { if (nmE.tab === 'repventas' && nmE.rv === S) repVentasPintar(); }, 2500);
     }
     async function nmIngRehacer() {
       const S = nmE.mv; if (!S || !S.ids || !S.ids.length) { alert('Todavía no hay un mayor leído para este cliente, año y visita.'); return; }
@@ -23237,6 +23280,7 @@ ${cont.innerHTML}
       if (nmE.tab === 'f104' && (NM_CTX.hoja === 'impuestos' || NM_CTX.hoja === 'pasivosimp')) { f104Pintar(); return; }
       if (nmE.tab === 'f103' && NM_CTX.hoja === 'pasivosimp') { f103Pintar(); return; }
       if (nmE.tab === 'movs' && (NM_CTX.hoja === 'impuestos' || NM_CTX.hoja === 'pasivosimp' || NM_CTX.hoja === 'ingresos')) { mvPintar(); return; }
+      if (nmE.tab === 'repventas' && NM_CTX.hoja === 'ingresos') { repVentasPintar(); return; }
       if (nmE.tab === 'ats' && (NM_CTX.hoja === 'impuestos' || NM_CTX.hoja === 'pasivosimp')) { atsPintar(); return; }
       if (nmE.tab === 'anexos' && NM_CTX.hoja === 'obligaciones') { obPintar(); return; }
       if (nmE.tab === 'anexos' && NM_CTX.hoja === 'ppe') { ppPintar(); return; }
