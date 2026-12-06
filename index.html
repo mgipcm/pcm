@@ -3637,14 +3637,14 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       }
 
       const claveLinea = (seccion === 'analisis' && cuenta) ? (cuenta === 'equivalentes' ? 'concil' : 'cta:' + cuenta) : (seccion === 'aprobaciones-claude' ? 'pedidos-claude' : seccion);
-      if ((seccion === 'sumarias' || seccion === 'pendientes' || seccion === 'claude-revisar' || seccion === 'pedidos-claude' || seccion === 'aprobaciones-claude' || seccion === 'arrend' || seccion === 'import2' || seccion === 'nomina' || seccion === 'impuestos' || seccion === 'obligaciones' || seccion === 'pasivosimp' || seccion === 'ppe' || seccion === 'gastos' || seccion === 'ingresos' || seccion === 'concil' || (seccion === 'analisis' && cuenta)) && !herramientaHabilitada(claveLinea)) { avisarEnDesarrollo(); return; }
+      if ((seccion === 'sumarias' || seccion === 'pendientes' || seccion === 'claude-revisar' || seccion === 'pedidos-claude' || seccion === 'aprobaciones-claude' || seccion === 'arrend' || seccion === 'import2' || seccion === 'nomina' || seccion === 'nomina2' || seccion === 'impuestos' || seccion === 'obligaciones' || seccion === 'pasivosimp' || seccion === 'ppe' || seccion === 'gastos' || seccion === 'ingresos' || seccion === 'concil' || (seccion === 'analisis' && cuenta)) && !herramientaHabilitada(claveLinea)) { avisarEnDesarrollo(); return; }
       if (!herramientaHabilitada(seccion === 'aprobaciones-claude' ? 'pedidos-claude' : seccion)) {
         if (seccion === 'auditoria') seccion = 'desarrollo'; // pantalla principal: se muestra un aviso en vez de un mensaje emergente
         else { avisarEnDesarrollo(); return; }
       }
       if (!['clientes', 'usuarios', 'cuentas', 'habilitar', 'historial', 'medidor', 'programas'].includes(seccion)) guardarVista({ seccion: seccion, sub: sub || null, cuenta: cuenta || null });
 
-      const secciones = ['desarrollo', 'clientes', 'usuarios', 'cuentas', 'habilitar', 'historial', 'medidor', 'programas', 'sumarias', 'mayor-contable', 'pendientes', 'claude-revisar', 'pedidos-claude', 'aprobaciones-claude', 'flujo', 'auditoria', 'analisis', 'visitas', 'asignacion', 'indices', 'mayor', 'contratos', 'arrend', 'import2', 'nomina', 'impuestos', 'obligaciones', 'pasivosimp', 'ppe', 'gastos', 'ingresos', 'concil', 'pce', 'reuniones', 'elabinforme', 'revinforme', 'mas-herramientas'];
+      const secciones = ['desarrollo', 'clientes', 'usuarios', 'cuentas', 'habilitar', 'historial', 'medidor', 'programas', 'sumarias', 'mayor-contable', 'pendientes', 'claude-revisar', 'pedidos-claude', 'aprobaciones-claude', 'flujo', 'auditoria', 'analisis', 'visitas', 'asignacion', 'indices', 'mayor', 'contratos', 'arrend', 'import2', 'nomina', 'nomina2', 'impuestos', 'obligaciones', 'pasivosimp', 'ppe', 'gastos', 'ingresos', 'concil', 'pce', 'reuniones', 'elabinforme', 'revinforme', 'mas-herramientas'];
       const grupoSubmenu = sec => ['auditoria', 'visitas', 'asignacion'].includes(sec) ? 'planificacion' : ['indices', 'mayor', 'contratos', 'flujo', 'pce', 'reuniones', 'elabinforme', 'revinforme', 'mas-herramientas'].includes(sec)
         ? 'herramientas'
         : (['clientes', 'usuarios', 'cuentas', 'habilitar', 'historial', 'medidor', 'programas'].includes(sec) ? 'config' : (['sumarias', 'mayor-contable', 'pendientes', 'claude-revisar', 'pedidos-claude', 'aprobaciones-claude'].includes(sec) ? 'analisis' : null));
@@ -3664,7 +3664,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         }
       });
 
-      const activeSec = document.getElementById((seccion === 'impuestos' || seccion === 'obligaciones' || seccion === 'pasivosimp' || seccion === 'ppe' || seccion === 'gastos' || seccion === 'ingresos') ? 'sec-nomina' : `sec-${seccion}`);
+      const activeSec = document.getElementById((seccion === 'nomina2' || seccion === 'impuestos' || seccion === 'obligaciones' || seccion === 'pasivosimp' || seccion === 'ppe' || seccion === 'gastos' || seccion === 'ingresos') ? 'sec-nomina' : `sec-${seccion}`);
       if (activeSec) activeSec.classList.remove('hidden');
       setTimeout(() => aplicarContextoActivo(seccion), 250); setTimeout(() => aplicarContextoActivo(seccion), 1000); // espera a que la pantalla cargue sus clientes
       if (seccion === 'contratos') { poblarClientesContratos(); cargarResumenesGuardados(); }
@@ -3683,6 +3683,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       if (seccion === 'arrend') abrirArrend();
       if (seccion === 'import2') abrirImport2();
       if (seccion === 'nomina') abrirNomina();
+      if (seccion === 'nomina2') abrirNomina2();
       if (seccion === 'impuestos') abrirImpuestos();
       if (seccion === 'obligaciones') abrirObligaciones();
       if (seccion === 'pasivosimp') abrirPasivosImp();
@@ -3712,7 +3713,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         abrirAnalisis(rubro, cuentaElegida);
       }
 
-      const desdeAnalisis = ((seccion === 'arrend' || seccion === 'import2' || seccion === 'nomina' || seccion === 'impuestos' || seccion === 'obligaciones' || seccion === 'pasivosimp' || seccion === 'ppe' || seccion === 'gastos' || seccion === 'ingresos' || seccion === 'concil') && sub === 'analisis');
+      const desdeAnalisis = ((seccion === 'arrend' || seccion === 'import2' || seccion === 'nomina' || seccion === 'nomina2' || seccion === 'impuestos' || seccion === 'obligaciones' || seccion === 'pasivosimp' || seccion === 'ppe' || seccion === 'gastos' || seccion === 'ingresos' || seccion === 'concil') && sub === 'analisis');
       if (seccion === 'arrend') { const t = document.getElementById('ar-titulo'); if (t) t.textContent = desdeAnalisis ? '2. Activos por derecho de uso y pasivos por arrendamiento' : 'Arrendamientos NIIF 16'; }
       if (seccion === 'concil') { pintarHojasAA(); const t = document.getElementById('cb-titulo'); if (t) t.textContent = '2. Bancos'; }
       if (desdeAnalisis) {
@@ -3773,6 +3774,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
     EXTRAS_ANALISIS['costos-gastos'] = [
       { sumaria: 'RB', id: 'costoventas', nombre: 'RB Costo de ventas', abrir: 'abrirCostoVentas()' },
       { sumaria: 'RC', id: 'nomina', nombre: 'RC01 Nómina (prueba)' },
+      { sumaria: 'RC', id: 'nomina2', nombre: 'RC01 Nómina – versión nueva (prueba)' },
       { sumaria: 'RC', id: 'gastos', nombre: 'RC02 Gastos (prueba)' }
     ];
     const RUBROS_ANALISIS = {
@@ -4902,20 +4904,21 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       if (error) return err('No se pudo enviar: ' + (error.message || error));
       msg.textContent = 'Subiendo ' + archivos.length + ' archivo(s)…'; msg.className = 'text-[11px] min-h-[1rem] text-slate-500';
       const falla = [];
-      for (const [i, f] of archivos.entries()) {
+      let hechosSub = 0;
+      await pcEnParalelo(archivos.map((f, i) => [f, i]), 5, async ([f, i]) => {
         const pf = await pcPrepararArchivo(f);
-        const ruta = ins.id + '/' + Date.now() + '_' + pf.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_');
-        msg.textContent = 'Subiendo archivo ' + (i + 1) + ' de ' + archivos.length + ': ' + f.name + '…';
+        const ruta = ins.id + '/' + Date.now() + '_' + i + '_' + pf.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_');
+        msg.textContent = 'Subiendo archivos: ' + hechosSub + ' de ' + archivos.length + ' listos…';
         let eu = null;
         for (let intento = 1; intento <= 3; intento++) {
           const r = await supabaseClient.storage.from('pedidos-claude').upload(ruta, pf.blob, { contentType: pf.tipo, upsert: true });
           eu = r.error; if (!eu) break;
           if (intento < 3) { msg.textContent = 'Reintentando «' + f.name + '» (' + (intento + 1) + ' de 3)…'; await new Promise(ok => setTimeout(ok, 1500 * intento)); }
         }
-        if (eu) { falla.push(f.name + ' (' + (eu.message || eu) + ')'); continue; }
+        if (eu) { falla.push(f.name + ' (' + (eu.message || eu) + ')'); return; }
         const { error: ea } = await supabaseClient.from('pedidos_claude_archivos').insert([{ pedido_id: ins.id, nombre: pf.nombre, ruta, tamano: pf.tamano, tipo: pf.tipo, subido_por: nombreUsuarioActivo(), etiqueta: pcEtiquetasElegidas[i] }]);
-        if (ea) falla.push(f.name + ' (' + (ea.message || ea) + ')');
-      }
+        if (ea) falla.push(f.name + ' (' + (ea.message || ea) + ')'); else hechosSub++;
+      });
       const avisoAts = await atsAutoPedido(archivos, pcEtiquetasElegidas, fila.hoja, fila.cliente_id, fila.anio, fila.visita);
       if (avisoAts) { msg.textContent = avisoAts.trim(); msg.className = 'text-[11px] min-h-[1rem] text-slate-500'; }
       if (falla.length) { err('El pedido se creó con los archivos que sí se subieron, pero estos no: ' + falla.join('; ') + '. No hace falta cancelar: en «Mis pedidos» usa «Agregar archivos» en ese pedido para subir solo los que faltan (suele ser un corte de internet).'); cargarPedidosClaude(); return; }
@@ -4931,6 +4934,12 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
 
 
     // Las fotos se reducen antes de subirlas (máx. 2200 px, JPG) para que pesen poco y Claude las pueda leer
+    // Sube de a varios archivos a la vez (la espera de cada envío es lo que más demora)
+    async function pcEnParalelo(lista, n, fn) {
+      let i = 0;
+      const w = async () => { while (i < lista.length) { const k = i++; await fn(lista[k], k); } };
+      await Promise.all(Array.from({ length: Math.min(n, lista.length) }, w));
+    }
     async function pcPrepararArchivo(f) {
       const base = { blob: f, nombre: f.name, tipo: f.type || 'application/octet-stream', tamano: f.size };
       try {
@@ -5151,14 +5160,15 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         const grande = fs.find(f => f.size > 209715200); if (grande) { alert('El archivo "' + grande.name + '" supera los 200 MB. Sube una versión resumida o filtrada.'); return; }
         msg.textContent = 'Subiendo ' + fs.length + ' archivo(s)…'; msg.className = 'text-[11px] min-h-[1rem] text-slate-500';
         const falla = [];
-        for (const f of fs) {
+        let hechosAg = 0;
+        await pcEnParalelo(fs.map((f, i) => [f, i]), 5, async ([f, i]) => {
           const pf = await pcPrepararArchivo(f);
-          const ruta = id + '/' + Date.now() + '_' + pf.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_');
+          const ruta = id + '/' + Date.now() + '_' + i + '_' + pf.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_');
           const { error: eu } = await supabaseClient.storage.from('pedidos-claude').upload(ruta, pf.blob, { contentType: pf.tipo });
-          if (eu) { falla.push(f.name); continue; }
+          if (eu) { falla.push(f.name); return; }
           const { error: ea } = await supabaseClient.from('pedidos_claude_archivos').insert([{ pedido_id: id, nombre: pf.nombre, ruta, tamano: pf.tamano, tipo: pf.tipo, subido_por: nombreUsuarioActivo(), etiqueta: et }]);
-          if (ea) falla.push(f.name);
-        }
+          if (ea) falla.push(f.name); else { hechosAg++; msg.textContent = 'Subiendo archivos: ' + hechosAg + ' de ' + fs.length + ' listos…'; }
+        });
         const avisoAts = await atsAutoPedido(fs, fs.map(() => et), p.hoja, p.cliente_id, p.anio, p.visita || 'final');
         msg.textContent = (falla.length ? 'No se subieron: ' + falla.join('; ') : 'Se agregaron ' + fs.length + ' archivo(s) al pedido.') + avisoAts;
         msg.className = 'text-[11px] min-h-[1rem] ' + (falla.length ? 'text-red-600 font-bold' : 'text-slate-500');
@@ -14096,6 +14106,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       if (clave === 'bancos') return 'Efectivo y equivalentes de efectivo › Bancos';
       if (clave === 'inventarios_v2') return 'AF Inventarios › Conclusiones de la cuenta';
       if (clave === 'nomina') return 'RC01 Nómina (prueba) › Conclusiones de la cuenta';
+      if (clave === 'nomina2') return 'RC01 Nómina – versión nueva (prueba) › Conclusiones de la cuenta';
       if (clave === 'gastos') return 'RC02 Gastos (prueba) › Conclusiones de la cuenta';
       if (clave === 'impuestos') return 'AH Activos por impuestos corrientes › Conclusiones de la cuenta';
       if (clave === 'obligaciones') return 'PB Obligaciones financieras › Conclusiones de la cuenta';
@@ -16518,6 +16529,7 @@ ${cont.innerHTML}
       { clave: 'arrend', nombre: '     ↳ 2. Análisis Claves › Activos › Activos por derecho de uso y pasivos por arrendamiento', btn: 'nav-cuenta-extra-activos-arrend', defecto: false },
       { clave: 'import2', nombre: '     ↳ 2. Análisis Claves › Activos › AF Inventarios', btn: 'nav-cuenta-extra-activos-import2', defecto: false },
       { clave: 'nomina', nombre: '     ↳ 2. Análisis Claves › Costos y gastos › RC01 Nómina (prueba)', btn: 'nav-cuenta-extra-costos-gastos-nomina', defecto: false },
+      { clave: 'nomina2', nombre: '     ↳ 2. Análisis Claves › Costos y gastos › RC01 Nómina – versión nueva (prueba)', btn: 'nav-cuenta-extra-costos-gastos-nomina2', defecto: false },
       { clave: 'impuestos', nombre: '     ↳ 2. Análisis Claves › Activos › AH Activos por impuestos corrientes', btn: 'nav-cuenta-extra-activos-impuestos', defecto: false },
       { clave: 'ppe', nombre: '     ↳ 2. Análisis Claves › Activos › AO Propiedad, planta y equipo', btn: 'nav-cuenta-extra-activos-ppe', defecto: false },
       { clave: 'obligaciones', nombre: '     ↳ 2. Análisis Claves › Pasivos › PB Obligaciones financieras', btn: 'nav-cuenta-extra-pasivos-obligaciones', defecto: false },
@@ -20353,6 +20365,7 @@ ${cont.innerHTML}
         { n: 'Pólizas de seguro y escrituras o matrículas', req: false, et: ['Póliza de seguro', 'Escritura o matrícula'] },
         { n: 'Actas de toma física', req: false, et: ['Acta de toma física de activos'] }
       ], tabs: [['programa', 'Programa'], ['subir', 'Subir información'], ['resultado', 'Resultado del análisis – Claude'], ['anexos', 'Anexos y cálculos'], ['cuadres', 'Resumen de cuadres y cruces'], ['voucheo', 'Revisión de documentación (voucheo)'], ['conclusiones', 'Conclusiones de la cuenta']], sum: 'AO', hoja: 'ppe', titulo: '2. AO Propiedad, planta y equipo', subtit: 'Análisis guiado por el programa de auditoría: Claude arma el anexo de activos fijos, recalcula la depreciación por año y por mes y la cuadra con las sumaria AO; el auditor revisa.', nombre: 'AO - Propiedad, planta y equipo', ref: 'AO · Propiedad, planta y equipo', corto: 'Propiedad, planta y equipo', txtSubir: 'Aquí se sube todo en un solo pedido: las facturas y contratos de las adiciones, las actas de baja o venta, los avalúos y lo que sirva para respaldar los saldos. El mayor contable se carga una sola vez en la pantalla Mayor contable. El anexo de activos fijos (Excel o CSV) también se sube aquí, con la etiqueta «Anexo de activos fijos»: la aplicación lo lee sola y lo deja guardado en «Anexos y cálculos»; Claude usa ese anexo ya leído.' };
+    NM_CFGS.nomina2 = Object.assign({}, NM_CFGS.nomina, { tabs: [['roles', 'Roles de pagos'], ['fondos', 'Fondo de reserva'], ['decimo3', 'Décimo tercero'], ['decimo4', 'Décimo cuarto'], ['resultado', 'Resultado del análisis – Claude'], ['conclusiones', 'Conclusiones de la cuenta']], tab0: 'roles', hoja: 'nomina2', titulo: '2. Nómina – versión nueva (prueba)', subtit: 'Cada pestaña arma el movimiento mensual desde el mayor, recibe sus propios archivos y se compara contra ellos; Claude revisa lo que no cuadre y el auditor concluye.', nombre: 'RC - Nómina (versión nueva)', ref: 'RC · Nómina (versión nueva)', corto: 'Nómina (versión nueva)' });
     let NM_CTX = NM_CFGS.nomina;
     const nmE = { cliente: '', anio: '', visita: '', procs: [], filas: {}, cargaId: 0, abiertos: {}, tab: 'programa', sv: null };
     const NM_TABS = [['programa', 'Programa'], ['subir', 'Subir información'], ['resultado', 'Resultado del análisis – Claude'], ['cuadres', 'Resumen de cuadres y cruces'], ['conclusiones', 'Conclusiones de la cuenta']];
@@ -20918,6 +20931,25 @@ ${cont.innerHTML}
     }
     // ===== Movimientos mensuales de impuestos (ingresos, IVA en compras, retenciones de IVA recibidas e IVA en ventas) =====
     // Cada cuadro toma las cuentas que el auditor marca con un check (salen de las sumarias del balance) y clasifica los movimientos del mayor mes por mes.
+    // ===== Nómina (versión nueva, prueba): cada pestaña arma primero el movimiento mensual desde el mayor =====
+    const N2_RE = {
+      ant: /anticipo.*(sueldo|empleado|trabajador|personal|n[oó]mina)|(pr[eé]stamo|cuentas? por cobrar).*(empleado|trabajador|personal)|empleados?$/i,
+      rpp: /(sueldo|salario|remuneraci|rol|n[oó]mina).*pagar|pagar.*(empleado|trabajador|personal)|roles?\s+(de\s+pago\s+)?por\s+pagar/i,
+      gas: /sueld|salari|remuneraci|horas?\s+extra|comisi|bonific|gratific|jornal|aporte.*(patronal|iess)|iess|fondos?\s+de\s+reserva|d[eé]cimo|vacaci|desahucio|jubilaci|indemniz|n[oó]mina|uniforme|capacitaci/i,
+      fr: /fondos?\s+de\s+reserva/i, d3: /d[eé]cimo\s+(3|tercer)/i, d4: /d[eé]cimo\s+(4|cuart)/i
+    };
+    const N2_CATS = ['normal', 'nc', 'provision', 'reverso', 'cierre', 'ajuste'];
+    const N2_BLQ = [
+      { k: 'n2ant', tabs: ['roles'], nom: N2_RE.ant, prefN: ['1'], tit: '1. Movimiento de anticipos y préstamos a empleados por mes', sub: 'Activo. Marque las cuentas de anticipos de sueldo y préstamos al personal.', nat: 'db', saldos: true, f: 'Movimiento de anticipos y préstamos' },
+      { k: 'n2rpp', tabs: ['roles'], nom: N2_RE.rpp, prefN: ['2'], tit: '2. Movimiento de sueldos y roles por pagar por mes', sub: 'Pasivo. Créditos = lo causado en el mes; débitos = pagos.', nat: 'cr', saldos: true, f: 'Movimiento de sueldos y roles por pagar' },
+      { k: 'n2gas', tabs: ['roles'], nom: N2_RE.gas, prefN: ['5', '6'], tit: '3. Movimiento del gasto de nómina por mes (estado de resultados)', sub: 'Todas las cuentas de gasto y costo de personal: sueldos, beneficios sociales, aportes y otros.', nat: 'db', saldos: false, f: 'Gasto de nómina' },
+      { k: 'n2frp', tabs: ['fondos'], nom: N2_RE.fr, prefN: ['2'], tit: '1. Movimiento del fondo de reserva por pagar por mes', sub: 'Pasivo. Créditos = lo causado; débitos = pagos al IESS o a los empleados.', nat: 'cr', saldos: true, f: 'Movimiento del fondo de reserva por pagar' },
+      { k: 'n2frg', tabs: ['fondos'], nom: N2_RE.fr, prefN: ['5', '6'], tit: '2. Gasto de fondo de reserva por mes (estado de resultados)', sub: 'Cuentas de gasto o costo de fondos de reserva.', nat: 'db', saldos: false, f: 'Gasto de fondo de reserva' },
+      { k: 'n2d3p', tabs: ['decimo3'], nom: N2_RE.d3, prefN: ['2'], tit: '1. Movimiento del décimo tercero por pagar por mes', sub: 'Pasivo. Créditos = provisión del mes; débitos = pagos.', nat: 'cr', saldos: true, f: 'Movimiento del décimo tercero por pagar' },
+      { k: 'n2d3g', tabs: ['decimo3'], nom: N2_RE.d3, prefN: ['5', '6'], tit: '2. Gasto de décimo tercero por mes (estado de resultados)', sub: 'Cuentas de gasto o costo del décimo tercero.', nat: 'db', saldos: false, f: 'Gasto de décimo tercero' },
+      { k: 'n2d4p', tabs: ['decimo4'], nom: N2_RE.d4, prefN: ['2'], tit: '1. Movimiento del décimo cuarto por pagar por mes', sub: 'Pasivo. Créditos = provisión del mes; débitos = pagos.', nat: 'cr', saldos: true, f: 'Movimiento del décimo cuarto por pagar' },
+      { k: 'n2d4g', tabs: ['decimo4'], nom: N2_RE.d4, prefN: ['5', '6'], tit: '2. Gasto de décimo cuarto por mes (estado de resultados)', sub: 'Cuentas de gasto o costo del décimo cuarto.', nat: 'db', saldos: false, f: 'Gasto de décimo cuarto' }
+    ].map(b => ({ k: b.k, hojas: ['nomina2'], tabs: b.tabs, nom: b.nom, prefN: b.prefN, tit: b.tit, sub: b.sub, sum: [], nat: b.nat, saldos: b.saldos, def: n => b.nom.test(n), filas: [['mov', b.f, N2_CATS]] }));
     const MV_BLQ = [
       { k: 'ing', hojas: ['impuestos', 'ingresos'], pref: ['4'], inv: ['fac', 'aj', 'fac0', 'aj0', 'fac0s', 'aj0s', 'pro', 'rev', 'nie'], tit: '1. Movimiento de ingresos por mes', sub: 'Cuentas de ingresos de las sumarias RA y RF (en Ingresos ordinarios, solo RA)', sum: ['RA', 'RF'], nat: 'cr', saldos: false, defBC: true, mayor: true, defMy: n => /por facturar|provisi/i.test(n),
         filas: [['fac', 'Ingresos por facturación, compensada con las notas de crédito', ['normal', 'nc']], ['aj', 'Ajustes y otros', ['ajuste', 'cierre']], ['fac0', 'Ingresos por facturación, compensada con N/C', [], 'Tarifa 0% con derecho a crédito: ingresos por facturación'], ['aj0', 'Ajustes y otros', [], 'Tarifa 0% con derecho a crédito: ajustes y otros'], ['fac0s', 'Ingresos por facturación, compensada con N/C', [], 'Tarifa 0% sin derecho a crédito: ingresos por facturación'], ['aj0s', 'Ajustes y otros', [], 'Tarifa 0% sin derecho a crédito: ajustes y otros'], ['pro', 'Provisiones de ingresos', ['provision']], ['rev', 'Reversiones de provisiones de ingresos', ['reverso']], ['nie', 'Registros que no son ingresos', []]], tot: 'Total ingresos del mes',
@@ -20936,8 +20968,9 @@ ${cont.innerHTML}
         filas: [['mov', 'IVA en ventas, neto de notas de crédito', ['normal', 'nc', 'provision', 'reverso']], ['cie', 'Cierre de impuestos', ['cierre']], ['aj', 'Ajustes', ['ajuste']]] },
       { k: 'retg', hojas: ['pasivosimp'], pref: ['21503'], modo: { rt: 'c', pag: 'd' }, tit: '3. Pagos al SRI de las retenciones en la fuente: cuenta general', sub: 'Solo para empresas que cierran las cuentas de retención por porcentaje contra una cuenta general de retenciones en la fuente por pagar (y no la marcaron en el cuadro 1): los débitos de esa cuenta son los pagos al SRI (el formulario de un mes se paga el mes siguiente) y los créditos son los traspasos de los cierres. Marque aquí solo esa cuenta general; si no la marca, el anexo del 103 compara los pagos con los débitos del cuadro 1', sum: ['PH'], nat: 'cr', saldos: true, mayor: true, def: () => false,
         filas: [['rt', 'Traspasos de los cierres de las cuentas de retención (créditos)', ['normal', 'nc', 'provision', 'reverso', 'cierre', 'ajuste']], ['pag', 'Pagos al SRI y otros débitos', ['normal', 'provision', 'cierre', 'ajuste']], ['nd', 'Registros que no se declaran', [], 'Registros que no se declaran: ajustes que no deben compensar y partidas que no se deben pagar']] }
-    ];
-    function mvBlqVis() { return MV_BLQ.filter(b => !b.hojas || b.hojas.includes(NM_CTX.hoja)); }
+    ].concat(N2_BLQ);
+    function mvEsTab() { return nmE.tab === 'movs' || (NM_CTX.hoja === 'nomina2' && !!N2_TEMAS[nmE.tab]); }
+    function mvBlqVis() { return MV_BLQ.filter(b => (!b.hojas || b.hojas.includes(NM_CTX.hoja)) && (!b.tabs || b.tabs.includes(nmE.tab))); }
     function mvTit(b, i) { return String(b.tit).replace(/^\d+\.\s*/, (i + 1) + '. '); }
     function mvF(x) { x = Math.round((Number(x) || 0) * 100) / 100; if (x === 0) return '<span style="color:#c4c4bd">0.00</span>'; return x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
     function mvR(x) { return Math.round((Number(x) || 0) * 100) / 100; }
@@ -20969,7 +21002,7 @@ ${cont.innerHTML}
         S.cargado = true;
       } catch (er) { S.error = (er && er.message) || String(er); S.cargado = true; }
       if (tok !== nmE.mvTok) return;
-      if (nmE.tab === 'movs') mvPintar();
+      if (mvEsTab()) mvPintar();
       if (S.cargado && !S.error) mvCalcular(tok);
     }
     // Cuentas que se ofrecen en cada cuadro: las de la sumaria en el balance y las del mayor con código parecido
@@ -20981,6 +21014,7 @@ ${cont.innerHTML}
             // Se ofrecen las cuentas que el balance asigna a las sumarias del bloque y, en los bloques de impuestos, todas las cuentas del mayor de esa clase (activos por impuestos corrientes 11402…, pasivos por impuestos corrientes 21503…) aunque terminen en cero, porque pueden tener movimientos. Cualquier otra se agrega a mano con el buscador
       const otraSum = new Set(S.bc.filter(r => !mvS(b).includes(String(r.sumaria || '').trim())).map(r => String(r.codigo).trim()));
       if (b.pref) S.lista.forEach(c => { if (vistos.has(c) || otraSum.has(c) || !b.pref.some(p => c.startsWith(p))) return; vistos.add(c); out.push({ c, nombre: S.ctas[c].nombre, bc: false, saldo: null }); });
+      if (b.nom) S.lista.forEach(c => { if (vistos.has(c) || !(b.prefN || ['']).some(p => c.startsWith(p)) || !b.nom.test(S.ctas[c].nombre || '')) return; vistos.add(c); out.push({ c, nombre: S.ctas[c].nombre, bc: false, saldo: null }); });
       ((S.mapeo[mvK(b)]) || []).forEach(c => { if (vistos.has(c)) return; vistos.add(c); out.push({ c, nombre: (S.ctas[c] || {}).nombre || '(no está en el mayor)', bc: false, saldo: null, man: true }); });
       return out;
     }
@@ -20999,7 +21033,7 @@ ${cont.innerHTML}
       try {
         do {
           S.otra = false;
-          const falta = [...new Set([].concat(...MV_BLQ.map(b => mvSel(b))))].filter(c => !(c in S.cache));
+          const falta = [...new Set([].concat(...MV_BLQ.filter(b => !(b.hojas || []).includes('nomina2') || NM_CTX.hoja === 'nomina2').map(b => mvSel(b))))].filter(c => !(c in S.cache));
           falta.filter(c => !S.ctas[c]).forEach(c => { S.cache[c] = []; });
           const porArch = {}; falta.filter(c => S.ctas[c]).forEach(c => { (porArch[S.ctas[c].arch] = porArch[S.ctas[c].arch] || []).push(c); });
           S.total = 0; S.calc = 0;
@@ -21010,14 +21044,14 @@ ${cont.innerHTML}
             const ini = Number(inf.min_n) || 0, fin = Number(inf.max_n) || 0, PASO = 4, rangos = [];
             if (pend.length) for (let d = ini; d <= fin; d += PASO) rangos.push(d);
             S.total += rangos.length;
-            if (tok === nmE.mvTok && nmE.tab === 'movs') mvPintar(true);
+            if (tok === nmE.mvTok && mvEsTab()) mvPintar(true);
             let ir = 0;
             const obrero = async () => {
               while (ir < rangos.length) {
                 if (tok !== nmE.mvTok) return;
                 const d = rangos[ir++];
                 const r = await supabaseClient.rpc('mayor_clasif_tanda_app', { p_archivo: arch, p_cuentas: pend, p_desde: d, p_hasta: d + PASO - 1 }); if (r.error) throw r.error;
-                S.calc++; if (tok === nmE.mvTok && nmE.tab === 'movs') mvPintar(true);
+                S.calc++; if (tok === nmE.mvTok && mvEsTab()) mvPintar(true);
               }
             };
             await Promise.all([obrero(), obrero()]);
@@ -21030,7 +21064,7 @@ ${cont.innerHTML}
         } while (S.otra && tok === nmE.mvTok);
       } catch (er) { S.errores = (S.errores || []).concat([(er && er.message) || String(er)]); }
       S.busy = false; S.total = 0;
-      if (tok === nmE.mvTok && nmE.tab === 'movs') mvPintar(true);
+      if (tok === nmE.mvTok && mvEsTab()) mvPintar(true);
       if (tok === nmE.mvTok && nmE.tab === 'f104') f104Pintar(true);
       if (tok === nmE.mvTok && nmE.tab === 'f103') f103Pintar(true);
       if (tok === nmE.mvTok && nmE.tab === 'movs' && NM_CTX.hoja === 'impuestos' && S.ids.length && !S.errores.length && !(('mv_auto0b_' + nmE.anio) in S.mapeo)) mvAutoTarifa0(true);
@@ -21820,7 +21854,7 @@ ${cont.innerHTML}
       for (const arch of Object.keys(porArch)) { const r = await supabaseClient.rpc('mayor_inv_reiniciar_app', { p_archivo: arch, p_cuentas: porArch[arch] }); if (r.error) { alert('No se pudo reiniciar: ' + r.error.message); return; } }
       sel.forEach(c => { delete S.cache[c]; }); S.lin = {}; mvPintar();
       try { await mvCalcular(nmE.mvTok); } catch (er) { S.error = (er && er.message) || String(er); }
-      if (nmE.mv === S && nmE.tab === 'movs') mvPintar();
+      if (nmE.mv === S && mvEsTab()) mvPintar();
     }
     async function nmIngPedirRevision(modo) {
       if (!usuarioActivo || !nombreUsuarioActivo()) { alert('Ingresa con tu usuario para enviar pedidos.'); return; }
@@ -21968,6 +22002,7 @@ ${cont.innerHTML}
       });
       const btnIng = NM_CTX.hoja === 'ingresos' ? '<div style="padding:8px 14px 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" onclick="nmIngPedirRevision()" class="px-3 py-1.5 rounded-lg text-xs transition bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold ic-claude">Pedir revisión a Claude</button><a href="#" onclick="nmIngRehacer();return false" style="font-size:11px;text-decoration:underline;color:#55554f">Volver a leer y clasificar el mayor</a></div>' : '';
       html += dl + btnIng + '<div style="padding:4px 14px 16px;font-size:11px;color:#6b6b63;line-height:1.55"><b>Cómo se clasifica.</b> Cada línea del mayor se ubica por su texto: «cierre de impuestos», reversos o anulaciones, provisiones, notas de crédito, ajustes y reclasificaciones (incluye los asientos de diario manuales); lo demás es la facturación o compra normal. Las notas de crédito se compensan dentro de la facturación. El saldo inicial es el del mayor al inicio del año. Los valores van con el signo de naturaleza del mayor: débitos positivos y créditos negativos. La diferencia contra el balance de comprobación debe ser cero.</div>';
+      if (NM_CTX.hoja === 'nomina2') html = n2ExcelBtn() + html + n2SubidaHtml();
       c.innerHTML = html; c.scrollTop = sc; c.scrollLeft = hs;
     }
     function nmFmt(t) { return t ? new Date(t).toLocaleString('es-EC', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
@@ -23237,6 +23272,89 @@ ${cont.innerHTML}
         ptBajarArchivo(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), ('Anexo propiedad planta y equipo - ' + cli + '.xlsx').replace(/[\\\/:*?"<>|\r\n\t]/g, '-').replace(/\s+/g, ' '));
       } catch (er) { console.error('Excel de PPE:', er); alert('No se pudo generar el Excel: ' + (er.message || er)); }
     }
+    // ===== Nómina (versión nueva, prueba): archivos de cada pestaña, Excel y pedido a Claude =====
+    const N2_TEMAS = {
+      roles: { t: 'Roles de pagos', etq: 'Rol de pagos (por mes y por persona)', txt: 'roles de pago de cada mes (por persona o resumen mensual)' },
+      fondos: { t: 'Fondo de reserva', etq: 'Planilla de fondos de reserva del IESS', txt: 'planillas de fondos de reserva del IESS' },
+      decimo3: { t: 'Décimo tercero', etq: 'Décimo tercero', txt: 'cálculo o planilla del décimo tercero' },
+      decimo4: { t: 'Décimo cuarto', etq: 'Décimo cuarto', txt: 'cálculo o planilla del décimo cuarto' }
+    };
+    const n2E = { key: '', cargando: false, arch: {}, msg: '' };
+    const n2Key = () => nmE.cliente + '|' + Number(nmE.anio) + '|' + nmE.visita;
+    function n2ExcelBtn() {
+      const T = N2_TEMAS[nmE.tab]; if (!T) return '';
+      return '<div style="display:flex;justify-content:flex-end;padding:6px 14px 0"><button type="button" onclick="nmF104Excel({sel:\'table.mvt\',nombre:\'Nómina – ' + T.t + '\',arch:\'Nomina_' + nmE.tab + '\'})" style="padding:4px 4px;font-size:12px;font-weight:700;background:transparent;border:0;color:#449964;cursor:pointer">⬇ Descargar Excel</button></div>';
+    }
+    async function n2ArchCargar(forzar) {
+      if (!nmE.cliente) return;
+      const k = n2Key(); if (!forzar && (n2E.key === k || n2E.cargando)) return;
+      n2E.cargando = true; n2E.key = k;
+      try {
+        const etqs = Object.values(N2_TEMAS).map(x => x.etq);
+        const r = await supabaseClient.from('pedidos_claude_archivos').select('id, nombre, ruta, tamano, subido_por, created_at, etiqueta').is('pedido_id', null).eq('cliente_id', nmE.cliente).eq('anio', Number(nmE.anio)).eq('visita', nmE.visita).in('etiqueta', etqs).is('eliminado_at', null).order('created_at', { ascending: false });
+        n2E.arch = {}; (r.data || []).forEach(a => { (n2E.arch[a.etiqueta] = n2E.arch[a.etiqueta] || []).push(a); });
+      } catch (e) { n2E.arch = {}; }
+      n2E.cargando = false;
+      if (n2E.key === k && NM_CTX.hoja === 'nomina2' && mvEsTab()) mvPintar(true);
+    }
+    function n2SubidaHtml() {
+      const T = N2_TEMAS[nmE.tab]; if (!T) return '';
+      const e = escapeHtml, L = n2E.arch[T.etq] || [];
+      const filas = L.map(a => '<tr style="border-top:1px solid #ecece8"><td class="px-2 py-1" style="font-size:12px">' + e(a.nombre) + '</td><td class="px-2 py-1 text-slate-500" style="font-size:11px;white-space:nowrap">' + tamanoLegible(a.tamano) + ' · ' + e(a.subido_por || '') + '</td><td class="px-2 py-1" style="text-align:right;white-space:nowrap;font-size:11px"><button type="button" class="font-bold text-slate-700 hover:underline mr-3" onclick="descargarArchivoPedido(\'' + String(a.ruta).replace(/'/g, "\\'") + '\',\'' + String(a.nombre).replace(/'/g, "\\'") + '\')">Descargar</button><button type="button" class="font-bold text-red-700 hover:underline" onclick="n2Borrar(\'' + a.id + '\')">Borrar</button></td></tr>').join('');
+      return '<div style="margin:18px 14px 10px;border-top:1px solid #dfdfdb;padding-top:10px"><div style="font-size:13px;font-weight:800;color:#2b2b27;margin-bottom:2px">Archivos de ' + e(T.t.toLowerCase()) + '</div>'
+        + '<div style="font-size:11px;color:#6b6b63;line-height:1.5;margin-bottom:6px">Suba aquí los ' + e(T.txt) + '. Se suben varios a la vez. Con ellos Claude arma el resumen mes a mes y lo compara con el movimiento del mayor de arriba.</div>'
+        + '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:6px"><input type="file" multiple onchange="n2Subir(this)" style="font-size:11px">'
+        + '<button type="button" onclick="n2PedirRevision()" class="px-3 py-1.5 rounded-lg text-xs transition bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold ic-claude">Pedir revisión a Claude</button></div>'
+        + '<div id="n2-msg" style="font-size:11px;color:#6b6b63;min-height:14px;margin-bottom:4px">' + e(n2E.msg || '') + '</div>'
+        + (L.length ? '<div class="border border-slate-200 rounded-lg overflow-x-auto"><table class="w-full text-left"><tbody>' + filas + '</tbody></table></div>' : '<div style="font-size:11px;color:#6b6b63">Todavía no hay archivos en esta pestaña.</div>')
+        + '<div style="font-size:11px;color:#6b6b63;margin-top:8px">El análisis de Claude sale en «Resultado del análisis – Claude» y la conclusión se escribe en «Conclusiones de la cuenta».</div></div>';
+    }
+    async function n2Subir(inp) {
+      const T = N2_TEMAS[nmE.tab], fs = [...(inp.files || [])]; if (!T || !fs.length || !nmE.cliente) return;
+      const cli = nmE.cliente, anio = Number(nmE.anio), vis = nmE.visita, msg = t => { n2E.msg = t; const m = document.getElementById('n2-msg'); if (m) m.textContent = t; };
+      const grande = fs.find(f => f.size > 209715200); if (grande) { alert('El archivo "' + grande.name + '" supera los 200 MB.'); return; }
+      let ok = 0; const falla = [];
+      msg('Subiendo ' + fs.length + ' archivo(s)…');
+      await pcEnParalelo(fs.map((f, i) => [f, i]), 5, async ([f, i]) => {
+        const ruta = 'nomina2/' + cli + '/' + anio + '-' + vis + '/' + Date.now() + '_' + i + '_' + f.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_');
+        const up = await supabaseClient.storage.from('pedidos-claude').upload(ruta, f, { contentType: f.type || 'application/octet-stream' });
+        if (up.error) { falla.push(f.name); return; }
+        const ins = await supabaseClient.from('pedidos_claude_archivos').insert([{ pedido_id: null, cliente_id: cli, anio, visita: vis, nombre: f.name, ruta, tamano: f.size, tipo: f.type || '', subido_por: nombreUsuarioActivo(), etiqueta: T.etq }]);
+        if (ins.error) { await supabaseClient.storage.from('pedidos-claude').remove([ruta]); falla.push(f.name); return; }
+        ok++; msg('Subiendo archivos: ' + ok + ' de ' + fs.length + ' listos…');
+      });
+      inp.value = '';
+      msg(falla.length ? 'Se subieron ' + ok + '. No se subieron: ' + falla.join('; ') : 'Se subieron ' + ok + ' archivo(s).');
+      n2ArchCargar(true);
+    }
+    async function n2Borrar(id) {
+      if (!await confirmarApp('¿Borrar este archivo?')) return;
+      const { data: a } = await supabaseClient.from('pedidos_claude_archivos').select('id, ruta').eq('id', id).maybeSingle();
+      if (!a) { n2ArchCargar(true); return; }
+      const r = await supabaseClient.storage.from('pedidos-claude').remove([a.ruta]);
+      if (r.error) { alert('No se pudo borrar el archivo: ' + (r.error.message || '')); return; }
+      await supabaseClient.from('pedidos_claude_archivos').update({ eliminado_at: new Date().toISOString(), eliminado_motivo: 'Borrado por ' + (nombreUsuarioActivo() || 'una persona') }).eq('id', id);
+      n2ArchCargar(true);
+    }
+    async function n2PedirRevision() {
+      if (!usuarioActivo || !nombreUsuarioActivo()) { alert('Ingresa con tu usuario para enviar pedidos.'); return; }
+      const T = N2_TEMAS[nmE.tab], cli = nmE.cliente, anio = Number(nmE.anio), vis = nmE.visita || 'final'; if (!T || !cli) return;
+      try {
+        const { data: pe } = await supabaseClient.from('pedidos_claude').select('id, estado, detenido_motivo').eq('cliente_id', cli).eq('anio', anio).eq('visita', vis).eq('sumaria', 'RC').eq('hoja', 'nomina2').in('estado', ['solicitado', 'autorizado']);
+        const enCurso = (pe || []).find(x => x.estado === 'solicitado' || !x.detenido_motivo);
+        if (enCurso) { alert('Ya hay un pedido de esta hoja en curso (' + (enCurso.estado === 'solicitado' ? 'esperando autorización' : 'autorizado, Claude lo está trabajando') + '). Espere a que termine.'); return; }
+        if (!await confirmarApp('Se enviará un pedido para que Claude arme el resumen de «' + T.t + '» con los archivos subidos en esta pestaña, lo compare con el movimiento del mayor y explique las diferencias. El resultado saldrá en «Resultado del análisis – Claude».\n\nQuedará esperando la autorización del Socio o Supervisor. ¿Enviar?')) return;
+        const S = nmE.mv, marc = mvBlqVis().map(b => b.tit.replace(/^\d+\.\s*/, '') + ': ' + (S && S.cargado ? (mvSel(b).join(', ') || 'sin cuentas marcadas') : '')).join(' | ');
+        const nota = 'NÓMINA (VERSIÓN NUEVA, PRUEBA) – PESTAÑA «' + T.t.toUpperCase() + '». Los archivos de esta pestaña están en pedidos_claude_archivos con pedido_id nulo, este cliente, año y visita, y etiqueta «' + T.etq + '». Armar el resumen mes a mes (total y por persona cuando el archivo lo permita) y compararlo con el movimiento mensual de las cuentas marcadas en la aplicación (' + marc + '), usando el mayor contable ya cargado. Explicar las diferencias de cada mes. Débitos positivos y créditos negativos. Dejar el resultado indicando a qué corresponde (roles, planillas y mayor) y lo que falte del cliente.';
+        const fila = { cliente_id: cli, anio, visita: vis, sumaria: 'RC', hoja: 'nomina2', carpeta: null, nota, doc_confirmada_por: nombreUsuarioActivo(), doc_confirmada_at: new Date().toISOString(), solicitado_por: nombreUsuarioActivo(), solicitado_email: usuarioActivo.email || null };
+        const { data: ins, error } = await supabaseClient.from('pedidos_claude').insert([fila]).select('id').single();
+        if (error) { alert('No se pudo enviar: ' + (error.message || error)); return; }
+        try { await avisarPedidoCorreo(ins.id, 'solicitado'); await autoAutorizarSiJefe(ins.id, 'pedido'); } catch (er) { }
+        n2E.msg = 'Pedido enviado a Claude.'; const m = document.getElementById('n2-msg'); if (m) m.textContent = n2E.msg;
+        try { registrarActividad('Pidió revisión de nómina (versión nueva)', T.t, { cliente: cli, anio: String(anio) }); } catch (er) { }
+      } catch (e) { alert('No se pudo enviar: ' + ((e && e.message) || e)); }
+    }
+    async function abrirNomina2() { nmUsarContexto('nomina2'); return abrirNomina(true); }
     async function abrirPpe() { nmUsarContexto('ppe'); return abrirNomina(true); }
     async function abrirPasivosImp() { nmUsarContexto('pasivosimp'); return abrirNomina(true); }
     async function abrirObligaciones() { nmUsarContexto('obligaciones'); return abrirNomina(true); }
@@ -23318,7 +23436,7 @@ ${cont.innerHTML}
         ? '<button type="button" data-ntip="' + p.id + ',' + i + '" onclick="abrirNorma(' + p.id + ',' + i + ')" class="inline-block px-1.5 py-0.5 m-0.5 text-[11px] rounded border border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100 cursor-pointer">' + escapeHtml(c.t) + '</button>'
         : '<span class="inline-block px-1.5 py-0.5 m-0.5 text-[11px] text-slate-500">' + escapeHtml(c.t) + '</span>').join('');
     }
-    const NM_RES_LBL = { nomina: 'roles, planillas del IESS y mayor', gastos: 'facturas de la muestra y mayor', impuestos: 'mayor, formularios 104 y reportes', pasivosimp: 'mayor, formularios 103 y ATS', obligaciones: 'tablas de amortización, estados de cuenta y mayor', ppe: 'anexo de activos fijos y mayor', ingresos: 'mayor, reporte de ventas y formularios 104' };
+    const NM_RES_LBL = { nomina: 'roles, planillas del IESS y mayor', gastos: 'facturas de la muestra y mayor', impuestos: 'mayor, formularios 104 y reportes', pasivosimp: 'mayor, formularios 103 y ATS', obligaciones: 'tablas de amortización, estados de cuenta y mayor', ppe: 'anexo de activos fijos y mayor', ingresos: 'mayor, reporte de ventas y formularios 104', nomina2: 'roles, planillas del IESS y mayor' };
     function nmPintar() {
       flechasLados('sec-nomina', 'nm-panel');
       const tb = $im('nm-tabs');
@@ -23326,6 +23444,7 @@ ${cont.innerHTML}
       if (nmE.tab === 'subir') { nmSubirPintar(); return; }
       if (nmE.tab === 'f104' && (NM_CTX.hoja === 'impuestos' || NM_CTX.hoja === 'pasivosimp')) { f104Pintar(); return; }
       if (nmE.tab === 'f103' && NM_CTX.hoja === 'pasivosimp') { f103Pintar(); return; }
+      if (NM_CTX.hoja === 'nomina2' && N2_TEMAS[nmE.tab]) { n2ArchCargar(); mvPintar(); if (nmE.mv && nmE.mv.cargado && !nmE.mv.error) mvCalcular(nmE.mvTok); return; }
       if (nmE.tab === 'movs' && (NM_CTX.hoja === 'impuestos' || NM_CTX.hoja === 'pasivosimp' || NM_CTX.hoja === 'ingresos')) { mvPintar(); return; }
       if (nmE.tab === 'repventas' && NM_CTX.hoja === 'ingresos') { repVentasPintar(); return; }
       if (nmE.tab === 'ats' && (NM_CTX.hoja === 'impuestos' || NM_CTX.hoja === 'pasivosimp')) { atsPintar(); return; }
