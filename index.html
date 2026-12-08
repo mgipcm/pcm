@@ -973,6 +973,12 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
             </button>
           </div>
         </div>
+        <div class="flex flex-wrap items-end gap-2 mt-2 pt-2 border-t border-slate-200">
+          <span class="text-[11px] font-bold text-slate-600 pb-2">🔔 Recordatorio (opcional)</span>
+          <input id="vis-rec-texto" type="text" placeholder="Ej.: Entregar el reporte" class="flex-1 min-w-[150px] p-2 border border-slate-300 rounded-lg text-xs outline-none bg-white">
+          <label class="text-[11px] text-slate-600">Fecha del compromiso<input id="vis-rec-fecha" type="date" class="block p-2 border border-slate-300 rounded-lg text-xs outline-none bg-white"></label>
+          <label class="text-[11px] text-slate-600">Cuándo avisar<select id="vis-rec-dias" class="block p-2 border border-slate-300 rounded-lg text-xs outline-none bg-white"><option value="0">El mismo día</option><option value="1">1 día antes</option><option value="2" selected>2 días antes</option><option value="3">3 días antes</option><option value="5">5 días antes</option><option value="7">7 días antes</option><option value="14">14 días antes</option></select></label>
+        </div>
       </form>
 
       <div class="border border-slate-200 rounded-2xl bg-white overflow-hidden shadow-sm">
@@ -2904,6 +2910,8 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
           <label class="block text-xs font-bold text-slate-600 mb-1">Comentarios y Apuntes de la Visita</label>
           <textarea id="modal-visita-apuntes" rows="4" placeholder="Escribe aquí los comentarios u observaciones clave..." class="w-full p-2.5 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-500 bg-white leading-relaxed"></textarea>
         </div>
+
+        <div id="modal-visita-rec"></div>
       </div>
 
       <div class="flex items-center justify-between gap-2 pt-2 border-t">
@@ -3327,6 +3335,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       pintarPanelUsuario();
       cargarEstadoHerramientas();
       avisoPedidosClaude(true);
+      if (u) avisoRecordatoriosVisitas();
       return u;
     }
 
@@ -8690,6 +8699,92 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       const b = document.getElementById('cal-sub'); if (b) b.textContent = t.sub;
       const c = document.getElementById('vis-btn-txt'); if (c) c.textContent = t.btn;
     }
+    // ===== Recordatorios de visitas: un compromiso (p. ej. entregar el reporte) con aviso N días antes; campanita en la barra del cliente =====
+    const REC_DIAS = [[0, 'El mismo día'], [1, '1 día antes'], [2, '2 días antes'], [3, '3 días antes'], [5, '5 días antes'], [7, '7 días antes'], [14, '14 días antes']];
+    const REC_CAMPANA = '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.4-2H9.6A2.5 2.5 0 0 0 12 22zm7-6v-5a7 7 0 0 0-5-6.7V3a2 2 0 0 0-4 0v1.3A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg>';
+    function recISO(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function recHoy() { return recISO(new Date()); }
+    function recAviso(r) { const p = String(r.fecha || '').slice(0, 10).split('-'); if (p.length !== 3 || !p[0]) return ''; return recISO(new Date(+p[0], +p[1] - 1, +p[2] - (Number(r.dias) || 0))); }
+    function recCorta(f) { const t = String(f || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(t) ? t.slice(8, 10) + '/' + t.slice(5, 7) + '/' + t.slice(0, 4) : t; }
+    function recLista(vis) { return Array.isArray(vis && vis.recordatorios) ? vis.recordatorios : []; }
+    function recPendientes(vis) { return recLista(vis).filter(r => !r.hecho); }
+    function recVigente(r) { const a = recAviso(r); return !r.hecho && !!a && a <= recHoy(); }
+    function recTextoDias(n) { const x = REC_DIAS.find(d => d[0] === Number(n)); return x ? x[1].toLowerCase() : (n + ' días antes'); }
+    function recCampanaHtml(vis, estilo) {
+      const pend = recPendientes(vis); if (!pend.length) return '';
+      const vig = pend.some(recVigente), tip = pend.map(r => (r.texto || 'Recordatorio') + ' · entrega ' + recCorta(r.fecha) + ' · aviso ' + recCorta(recAviso(r))).join('  |  ');
+      return '<span class="mr-0.5 shrink-0 relative inline-flex items-center" style="color:' + estilo.texto + '" data-com="' + escapeHtml('🔔 ' + tip) + '" onmouseenter="mostrarNubeComentario(this)" onmouseleave="ocultarNubeComentario()">' + REC_CAMPANA + (vig ? '<i style="position:absolute;top:-2px;right:-3px;width:5px;height:5px;border-radius:50%;background:#dc2626"></i>' : '') + '</span>';
+    }
+    async function recGuardar(visId, lista) {
+      const { error } = await supabaseClient.from('visitas').update({ recordatorios: lista }).eq('id', visId);
+      if (error) { alert('No se pudo guardar el recordatorio: ' + (/row-level|policy|permission/i.test(error.message || '') ? 'no tienes permiso para cambiar esta visita.' : error.message)); return false; }
+      const v = listaVisitasCache.find(x => String(x.id || x.visita_id) === String(visId)); if (v) v.recordatorios = lista;
+      return true;
+    }
+    function recFilaModal(r, visId, gestor) {
+      const e = escapeHtml, vig = recVigente(r), venc = !r.hecho && String(r.fecha || '').slice(0, 10) < recHoy();
+      return '<div class="flex items-center gap-2 py-1 border-b border-slate-100 text-xs"><input type="checkbox" ' + (r.hecho ? 'checked ' : '') + 'onchange="recHecho(\'' + e(r.id) + '\', this.checked)" title="Marcar como hecho">'
+        + '<div class="flex-1 min-w-0"><div class="font-semibold text-slate-800' + (r.hecho ? ' line-through text-slate-400' : '') + '">' + e(r.texto || 'Recordatorio') + '</div>'
+        + '<div class="text-[11px] ' + (venc ? 'text-red-600 font-bold' : 'text-slate-500') + '">Entrega ' + e(recCorta(r.fecha)) + ' · aviso ' + e(recCorta(recAviso(r))) + ' (' + e(recTextoDias(r.dias)) + ')' + (venc ? ' · vencido' : (vig ? ' · aviso vigente' : '')) + '</div></div>'
+        + (gestor ? '<button type="button" onclick="recQuitar(\'' + e(r.id) + '\')" class="text-slate-400 hover:text-rose-600 font-bold px-1" title="Quitar">✕</button>' : '') + '</div>';
+    }
+    function recPintarModal() {
+      const c = document.getElementById('modal-visita-rec'); if (!c) return;
+      const visId = document.getElementById('modal-visita-id').value, vis = listaVisitasCache.find(v => String(v.id || v.visita_id) === String(visId)); if (!vis) { c.innerHTML = ''; return; }
+      const gestor = puedeGestionarVisitas(), L = recLista(vis);
+      c.innerHTML = '<label class="block text-xs font-bold text-slate-600 mb-1">Recordatorios (aparece una campanita en la barra del cliente)</label>'
+        + (L.length ? L.map(r => recFilaModal(r, visId, gestor)).join('') : '<p class="text-[11px] text-slate-400 mb-1">Sin recordatorios.</p>')
+        + (gestor ? '<div class="flex flex-wrap items-end gap-2 mt-2"><input id="rec-texto" type="text" placeholder="Ej.: Entregar el reporte" class="flex-1 min-w-[140px] p-1.5 border border-slate-300 rounded-lg text-xs bg-white outline-none"><input id="rec-fecha" type="date" title="Fecha del compromiso" class="p-1.5 border border-slate-300 rounded-lg text-xs bg-white outline-none"><select id="rec-dias" title="Cuándo avisar" class="p-1.5 border border-slate-300 rounded-lg text-xs bg-white outline-none">' + REC_DIAS.map(d => '<option value="' + d[0] + '"' + (d[0] === 2 ? ' selected' : '') + '>Avisar ' + d[1].toLowerCase() + '</option>').join('') + '</select><button type="button" onclick="recAgregarModal()" class="px-2.5 py-1.5 rounded-lg text-xs bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold">+ Agregar</button></div>' : '');
+    }
+    async function recAgregarModal() {
+      const visId = document.getElementById('modal-visita-id').value, vis = listaVisitasCache.find(v => String(v.id || v.visita_id) === String(visId)); if (!vis) return;
+      const fecha = document.getElementById('rec-fecha').value; if (!fecha) { alert('Elige la fecha del compromiso (por ejemplo, la entrega del reporte).'); return; }
+      const r = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), texto: (document.getElementById('rec-texto').value || '').trim() || 'Recordatorio', fecha, dias: Number(document.getElementById('rec-dias').value) || 0, hecho: false };
+      if (await recGuardar(visId, recLista(vis).concat([r]))) { recPintarModal(); renderizarCalendarioLineal(); }
+    }
+    async function recQuitar(id) {
+      const visId = document.getElementById('modal-visita-id').value, vis = listaVisitasCache.find(v => String(v.id || v.visita_id) === String(visId)); if (!vis) return;
+      if (await recGuardar(visId, recLista(vis).filter(r => r.id !== id))) { recPintarModal(); renderizarCalendarioLineal(); }
+    }
+    async function recHecho(id, ok, visIdDirecto) {
+      const visId = visIdDirecto || document.getElementById('modal-visita-id').value, vis = listaVisitasCache.find(v => String(v.id || v.visita_id) === String(visId)); if (!vis) return false;
+      const g = await recGuardar(visId, recLista(vis).map(r => r.id === id ? { ...r, hecho: !!ok } : r));
+      if (g) { if (!visIdDirecto) recPintarModal(); renderizarCalendarioLineal(); } else if (!visIdDirecto) recPintarModal();
+      return g;
+    }
+    // Al entrar a la aplicación: avisa al auditor de los recordatorios que ya llegaron (una vez por día y sesión)
+    async function avisoRecordatoriosVisitas() {
+      try {
+        if (!usuarioActivo || !usuarioActivo.email) return;
+        const clave = 'pcm_rec_' + usuarioActivo.email + '_' + recHoy();
+        try { if (sessionStorage.getItem(clave)) return; } catch (e) { }
+        const { data, error } = await supabaseClient.from('visitas').select('id,cliente_id,auditor_asignado,fecha_desde,fecha_hasta,tipo,recordatorios');
+        if (error || !data) return;
+        const yo = usuarioActivo.email.toLowerCase();
+        const items = [];
+        data.forEach(v => { if (String(v.auditor_asignado || '').trim().toLowerCase() !== yo) return; recLista(v).forEach(r => { if (recVigente(r)) items.push({ v, r }); }); });
+        if (!items.length) return;
+        try { sessionStorage.setItem(clave, '1'); } catch (e) { }
+        await cargarNombresClientes();
+        recCartelAbrir(items);
+      } catch (e) { console.warn('Recordatorios:', e); }
+    }
+    function recCartelAbrir(items) {
+      let c = document.getElementById('rec-cartel'); if (!c) { c = document.createElement('div'); c.id = 'rec-cartel'; c.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9998;width:340px;max-width:calc(100vw - 32px);background:#f6f6f3;border:1px solid #cfcfc8;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:12px 14px;font-size:12px;color:#2b2b27'; document.body.appendChild(c); }
+      window._recItems = items; const e = escapeHtml;
+      c.innerHTML = '<div style="display:flex;align-items:center;gap:6px;font-weight:700;margin-bottom:6px"><span style="color:#44443f">' + REC_CAMPANA + '</span>Recordatorios (' + items.length + ')<button type="button" onclick="document.getElementById(\'rec-cartel\').remove()" style="margin-left:auto;color:#8a8a82;font-weight:700">✕</button></div>'
+        + items.map((x, i) => { const cli = buscarClienteNombre(x.v.cliente_id), venc = String(x.r.fecha || '').slice(0, 10) < recHoy(); return '<div style="display:flex;gap:8px;padding:5px 0;border-top:1px solid #e3e3dd"><div style="flex:1"><b>' + e(x.r.texto || 'Recordatorio') + '</b><div style="color:' + (venc ? '#b42318' : '#6b6b63') + '">' + e(cli ? (cli.nombre_corto || cli.nombre_completo) : x.v.cliente_id) + ' · entrega ' + e(recCorta(x.r.fecha)) + (venc ? ' · vencido' : '') + '</div></div><button type="button" onclick="recCartelHecho(' + i + ')" style="font-size:11px;text-decoration:underline;color:#44443f;white-space:nowrap">Marcar hecho</button></div>'; }).join('');
+    }
+    async function recCartelHecho(i) {
+      const x = (window._recItems || [])[i]; if (!x) return;
+      const { data } = await supabaseClient.from('visitas').select('recordatorios').eq('id', x.v.id).maybeSingle();
+      const lista = Array.isArray(data && data.recordatorios) ? data.recordatorios : [];
+      const { error } = await supabaseClient.from('visitas').update({ recordatorios: lista.map(r => r.id === x.r.id ? { ...r, hecho: true } : r) }).eq('id', x.v.id);
+      if (error) { alert('No se pudo marcar: ' + (/row-level|policy|permission/i.test(error.message || '') ? 'no tienes permiso para cambiar esta visita.' : error.message)); return; }
+      window._recItems.splice(i, 1);
+      if (window._recItems.length) recCartelAbrir(window._recItems); else { const c = document.getElementById('rec-cartel'); if (c) c.remove(); }
+      if (typeof cargarVisitas === 'function' && document.getElementById('contenedor-calendario-lineal')) cargarVisitas();
+    }
     async function cargarVisitas() {
       const modoPedido = modoCalendario;
       const { data: visitas, error } = await supabaseClient
@@ -8957,6 +9052,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
                      style="left: ${posicionLeftPx + 2}px; width: ${Math.max(anchoPx, 40)}px; top: ${topOffset}px; height: ${M.alto}px; font-size:${M.letra}px; background:${colorEstilo.fondo}; border-color:${colorEstilo.borde}; color:${colorEstilo.texto};"
                      class="absolute border rounded px-1 font-bold flex items-center justify-between cursor-pointer shadow-xs hover:brightness-95 transition z-10 overflow-hidden leading-none"
                      >
+                  ${recCampanaHtml(vis, colorEstilo)}
                   ${comentarioCompartidoVisita(vis) ? '<span class="mr-0.5 shrink-0 text-[10px]" data-com="' + escapeHtml(comentarioCompartidoVisita(vis)) + '" onmouseenter="mostrarNubeComentario(this)" onmouseleave="ocultarNubeComentario()">💬</span>' : ''}
                   <span class="truncate flex-1">${nombreCliente}</span>
                                     ${puedeGestionarVisitas() ? `<button onclick="event.stopPropagation(); eliminarVisitaDirecto('${visId}')" class="ml-0.5 text-slate-500 hover:text-rose-600 font-bold p-0 rounded text-[9px] shrink-0" title="Eliminar">✕</button>` : ''}
@@ -9005,8 +9101,10 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         return;
       }
 
+      const recFecha = (document.getElementById('vis-rec-fecha') || {}).value || '';
+      const recordatorios = recFecha ? [{ id: 'r' + Date.now().toString(36), texto: ((document.getElementById('vis-rec-texto') || {}).value || '').trim() || 'Recordatorio', fecha: recFecha, dias: Number((document.getElementById('vis-rec-dias') || {}).value) || 0, hecho: false }] : [];
       const { data, error } = await supabaseClient.from('visitas').insert([
-        { cliente_id, auditor_asignado, fecha_desde, fecha_hasta, apuntes: '', tipo: modoCalendario }
+        { cliente_id, auditor_asignado, fecha_desde, fecha_hasta, apuntes: '', tipo: modoCalendario, recordatorios }
       ]).select();
 
       if (error) {
@@ -9026,6 +9124,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         alert(modoCalendario === 'inventario' ? "¡Inventario físico agendado correctamente!" + avisoCorreo : "¡Visita agendada correctamente!" + avisoCorreo);
         document.getElementById('vis-fecha-desde').value = '';
         document.getElementById('vis-fecha-hasta').value = '';
+        ['vis-rec-texto', 'vis-rec-fecha'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
         cargarVisitas();
       }
     }
@@ -9140,6 +9239,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       document.getElementById('modal-visita-desde').value = String(vis.fecha_desde || vis.fecha || '').slice(0, 10);
       document.getElementById('modal-visita-hasta').value = String(vis.fecha_hasta || vis.fecha_desde || vis.fecha || '').slice(0, 10);
       document.getElementById('modal-visita-apuntes').value = comentarioCompartidoVisita(vis);
+      recPintarModal();
       const gestor = puedeGestionarVisitas();
       ['modal-visita-auditor', 'modal-visita-desde', 'modal-visita-hasta'].forEach(id => { document.getElementById(id).disabled = !gestor; });
       document.querySelectorAll('#modal-apuntes-visita button[onclick^="eliminarVisitaActual"], #modal-visita-avisar').forEach(b => b.classList.toggle('hidden', !gestor));
