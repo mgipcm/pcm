@@ -12458,6 +12458,18 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       const ks = (mat[hdr] || []).map(arrNorm), col = (...nombres) => ks.findIndex(k => k && nombres.some(n => k === n || (n.length > 4 && k.startsWith(n))));
       return { arr: col('arrendador'), ruc: col('ruc'), con: col('ncontrato', 'contrato'), loc: col('activoarrendado', 'local', 'localtienda', 'pdv', 'tienda'), cc: col('centrodecosto', 'cc'), canon: col('canonmensual', 'canon'), desde: col('desde'), hasta: ks.findIndex(k => k === 'hasta'), proy: col('hastaproyectado', 'proyectado', 'hastaproy'), tasa: col('tasaanual', 'tasa'), cuotas: col('cuotas'), camb: col('aumentospactados', 'cambiosdecanon', 'cambios'), mod: col('modificaciones'), aini: col('activonetoanterior'), pini: col('pasivoanterior'), ant: col('pagoalinicio'), iva: col('ivanorecuperable'), anti: col('anticipos'), cdir: col('costosdirectos'), desm: col('desmantelamiento'), incen: col('incentivos') };
     }
+    // Columnas cuyo título es una fecha de mes (canon que se paga cada mes): devuelve [{ j, ym }]
+    function arrImpFechasCols(mat, hdr) {
+      const out = [];
+      (mat[hdr] || []).forEach((v, j) => {
+        let f = '';
+        if (v instanceof Date) f = isNaN(v) ? '' : arrFechaCelda(v);
+        else if (typeof v === 'number' && v > 30000 && v < 80000) f = arrFechaCelda(v);
+        else if (typeof v === 'string' && /^\d{4}-\d{2}(-\d{2})?/.test(v.trim())) f = v.trim().slice(0, 7) + '-01';
+        if (f) out.push({ j, ym: f.slice(0, 7) });
+      });
+      return out;
+    }
     async function arrImportar(inp) {
       const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
       if (!window.XLSX) { alert('No se pudo cargar el lector de Excel. Revisa tu conexión a internet.'); return; }
@@ -12469,13 +12481,15 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
           if (!hojaOk) for (let r = 0; r < Math.min(m.length, 15); r++) { const ks = (m[r] || []).map(arrNorm); if (ks.some(k => k.startsWith('canon')) && ks.some(k => k === 'desde')) { hojaOk = n; hdr = r; break; } }
         }
         const hoja = hojaOk || wb.SheetNames[0];
-        arrEstado.imp = { nombre: f.name, hojas, hoja, hdr, ix: arrImpAuto(hojas[hoja] || [], hdr), detectada: !!hojaOk };
+        const fc = arrImpFechasCols(hojas[hoja] || [], hdr);
+        arrEstado.imp = { nombre: f.name, hojas, hoja, hdr, ix: arrImpAuto(hojas[hoja] || [], hdr), detectada: !!hojaOk, fechas: fc, mensual: fc.length >= 3 };
         arrEstado.tab = 'contratos'; arrRender();
       } catch (e) { console.error(e); alert('No se pudo leer el archivo: ' + (e.message || e)); }
     }
-    function arrImpHoja(n) { const I = arrEstado.imp; if (!I) return; I.hoja = n; I.hdr = 0; const m = I.hojas[n] || []; for (let r = 0; r < Math.min(m.length, 15); r++) { const ks = (m[r] || []).map(arrNorm); if (ks.some(k => k.startsWith('canon')) && ks.some(k => k === 'desde')) { I.hdr = r; break; } } I.ix = arrImpAuto(m, I.hdr); arrRender(); }
-    function arrImpFila(v) { const I = arrEstado.imp; if (!I) return; I.hdr = Math.max(0, (parseInt(v, 10) || 1) - 1); I.ix = arrImpAuto(I.hojas[I.hoja] || [], I.hdr); arrRender(); }
+    function arrImpHoja(n) { const I = arrEstado.imp; if (!I) return; I.hoja = n; I.hdr = 0; const m = I.hojas[n] || []; for (let r = 0; r < Math.min(m.length, 15); r++) { const ks = (m[r] || []).map(arrNorm); if (ks.some(k => k.startsWith('canon')) && ks.some(k => k === 'desde')) { I.hdr = r; break; } } I.ix = arrImpAuto(m, I.hdr); I.fechas = arrImpFechasCols(m, I.hdr); I.mensual = I.fechas.length >= 3; arrRender(); }
+    function arrImpFila(v) { const I = arrEstado.imp; if (!I) return; I.hdr = Math.max(0, (parseInt(v, 10) || 1) - 1); I.ix = arrImpAuto(I.hojas[I.hoja] || [], I.hdr); I.fechas = arrImpFechasCols(I.hojas[I.hoja] || [], I.hdr); I.mensual = I.fechas.length >= 3; arrRender(); }
     function arrImpMapa(k, v) { const I = arrEstado.imp; if (!I) return; I.ix[k] = v === '' ? -1 : parseInt(v, 10); arrRender(); }
+    function arrImpMensual(v) { const I = arrEstado.imp; if (!I) return; I.mensual = !!v; arrRender(); }
     function arrImpCancelar() { arrEstado.imp = null; arrRender(); }
     function arrImpConstruir() {
       const I = arrEstado.imp; if (!I) return [];
@@ -12486,7 +12500,17 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         if (!canon || !desde) continue;
         let tasa = arrNum(g('tasa')); if (tasa === null) tasa = ''; else if (tasa > 1) tasa = tasa / 100;
         const cu = arrNum(g('cuotas')), iva = arrNum(g('iva')), cant = k => { const v = arrNum(g(k)); return v === null || v === 0 ? '' : v; };
-        nuevos.push({ arrendador: String(g('arr') || '').trim(), ruc: String(g('ruc') || '').trim(), n_contrato: String(g('con') === null ? '' : g('con')).trim(), local: String(g('loc') || '').trim(), centro_costo: String(g('cc') || '').trim(), canon, desde, hasta: arrFechaCelda(g('hasta')), hasta_proy: arrFechaCelda(g('proy')), tasa, cuotas: cu && cu > 0 ? Math.round(cu) : '', cambios: arrParseCambios(g('camb')), modificaciones: arrParseMods(g('mod')), activo_ini: arrNum(g('aini')) || '', pasivo_ini: arrNum(g('pini')) || '', pago_inicio: /^(si|s|1|true|x|verdadero)$/.test(arrNorm(g('ant'))), iva_no_rec: iva && iva > 0 ? (iva > 1 ? iva / 100 : iva) : '', anticipos: cant('anti'), costos_directos: cant('cdir'), desmantelamiento: cant('desm'), incentivos: cant('incen'), nuevo: true });
+        // Canon mes a mes (columnas de fechas): el primer mes es el canon inicial y cada mes distinto es un cambio
+        let canonC = canon, cambiosC = arrParseCambios(g('camb'));
+        if (I.mensual && I.fechas && I.fechas.length) {
+          const serie = I.fechas.map(x => ({ ym: x.ym, v: arrNum(fila[x.j]) })).filter(x => x.v !== null && x.v > 0);
+          if (serie.length) {
+            canonC = serie[0].v; cambiosC = []; let prev = serie[0].v;
+            serie.slice(1).forEach(x => { if (Math.abs(x.v - prev) > 0.005) cambiosC.push({ ym: x.ym, canon: Math.round(x.v * 100) / 100 }); prev = x.v; });
+            canonC = Math.round(canonC * 100) / 100;
+          }
+        }
+        nuevos.push({ arrendador: String(g('arr') || '').trim(), ruc: String(g('ruc') || '').trim(), n_contrato: String(g('con') === null ? '' : g('con')).trim(), local: String(g('loc') || '').trim(), centro_costo: String(g('cc') || '').trim(), canon: canonC, desde, hasta: arrFechaCelda(g('hasta')), hasta_proy: arrFechaCelda(g('proy')), tasa, cuotas: cu && cu > 0 ? Math.round(cu) : '', cambios: cambiosC, modificaciones: arrParseMods(g('mod')), activo_ini: arrNum(g('aini')) || '', pasivo_ini: arrNum(g('pini')) || '', pago_inicio: /^(si|s|1|true|x|verdadero)$/.test(arrNorm(g('ant'))), iva_no_rec: iva && iva > 0 ? (iva > 1 ? iva / 100 : iva) : '', anticipos: cant('anti'), costos_directos: cant('cdir'), desmantelamiento: cant('desm'), incentivos: cant('incen'), nuevo: true });
       }
       return nuevos;
     }
@@ -12501,6 +12525,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         + (Object.keys(I.hojas).length > 1 ? '<label>Hoja <select onchange="arrImpHoja(this.value)" class="h-7 px-1 border border-slate-300 rounded-lg bg-white">' + Object.keys(I.hojas).map(h => '<option value="' + e(h) + '"' + (h === I.hoja ? ' selected' : '') + '>' + e(h) + '</option>').join('') + '</select></label>' : '')
         + '<label>Fila de los títulos <input type="number" min="1" value="' + (I.hdr + 1) + '" onchange="arrImpFila(this.value)" class="h-7 w-16 px-1 border border-slate-300 rounded-lg bg-white"></label></div>'
         + (I.detectada ? '' : '<p class="mb-2 text-slate-500">No reconocí los títulos solos: elige las columnas abajo. Los datos con * son obligatorios.</p>')
+        + (I.fechas && I.fechas.length >= 3 ? '<label class="flex items-start gap-2 mb-2 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer"><input type="checkbox" ' + (I.mensual ? 'checked ' : '') + 'onchange="arrImpMensual(this.checked)" class="mt-0.5"><span>Usar el canon de cada mes (' + I.fechas.length + ' columnas con fechas, de ' + I.fechas[0].ym + ' a ' + I.fechas[I.fechas.length - 1].ym + '): el primer mes es el canon inicial y los meses con otro valor se registran como aumentos pactados. La columna de canon mensual se ignora.</span></label>' : '')
         + '<div class="grid gap-2 mb-2" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">' + campos + '</div>'
         + '<div class="overflow-x-auto mb-2"><table class="text-[10px] text-slate-500"><thead><tr>' + Array.from({ length: Math.min(ncol, 12) }, (_, j) => '<th class="px-2 py-0.5 border-b border-slate-200 text-left whitespace-nowrap">' + arrImpLetra(j) + ': ' + e(String(cab[j] === null || cab[j] === undefined ? '' : cab[j]).slice(0, 22)) + '</th>').join('') + '</tr></thead><tbody>' + prev + '</tbody></table></div>'
         + '<div class="flex flex-wrap items-center gap-2"><button type="button" onclick="arrImpAplicar()"' + (n && !falta.length ? '' : ' disabled style="opacity:.5"') + ' class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold">Cargar ' + n + ' contratos</button><button type="button" onclick="arrImpCancelar()" class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">Cancelar</button>'
