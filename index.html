@@ -12518,7 +12518,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       const I = arrEstado.imp; if (!I) return '';
       const e = escapeHtml, mat = I.hojas[I.hoja] || [], cab = mat[I.hdr] || [], ncol = Math.max(cab.length, ...mat.slice(I.hdr + 1, I.hdr + 30).map(r => (r || []).length), 0);
       const opts = k => '<option value="">— no usar —</option>' + Array.from({ length: ncol }, (_, j) => { const t = cab[j] === null || cab[j] === undefined || cab[j] === '' ? '(sin título)' : String(cab[j]).slice(0, 40); return '<option value="' + j + '"' + (I.ix[k] === j ? ' selected' : '') + '>' + arrImpLetra(j) + ': ' + e(t) + '</option>'; }).join('');
-      const n = arrImpConstruir().length, falta = ['canon', 'desde'].filter(k => I.ix[k] < 0);
+      const n = arrImpConstruir().length, nCo = arrEstado.contratos.length ? arrImpCoinciden().length : 0, falta = ['canon', 'desde'].filter(k => I.ix[k] < 0);
       const campos = ARR_IMP_CAMPOS.map(([k, t]) => '<label class="flex flex-col gap-0.5 text-[11px] text-slate-600"><span class="font-semibold' + ((k === 'canon' || k === 'desde') && I.ix[k] < 0 ? ' text-red-600' : '') + '">' + t + '</span><select onchange="arrImpMapa(\'' + k + '\', this.value)" class="h-7 px-1 text-[11px] border border-slate-300 rounded-lg bg-white outline-none" style="max-width:230px">' + opts(k) + '</select></label>').join('');
       const prev = mat.slice(I.hdr + 1, I.hdr + 4).map(r => '<tr>' + Array.from({ length: Math.min(ncol, 12) }, (_, j) => '<td class="px-2 py-0.5 border-b border-slate-100 whitespace-nowrap">' + e(String((r || [])[j] === null || (r || [])[j] === undefined ? '' : ((r || [])[j] instanceof Date ? arrFechaCelda((r || [])[j]) : (r || [])[j])).slice(0, 28)) + '</td>').join('') + '</tr>').join('');
       return '<div class="m-2 p-3 rounded-xl border border-slate-300 bg-slate-50 text-[11px] text-slate-700"><div class="flex flex-wrap items-center gap-3 mb-2"><b class="text-xs text-slate-800">Cargar desde Excel: elige qué columna es cada dato</b><span class="text-slate-500">' + e(I.nombre) + '</span>'
@@ -12528,7 +12528,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         + (I.fechas && I.fechas.length >= 3 ? '<label class="flex items-start gap-2 mb-2 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer"><input type="checkbox" ' + (I.mensual ? 'checked ' : '') + 'onchange="arrImpMensual(this.checked)" class="mt-0.5"><span>Usar el canon de cada mes (' + I.fechas.length + ' columnas con fechas, de ' + I.fechas[0].ym + ' a ' + I.fechas[I.fechas.length - 1].ym + '): el primer mes es el canon inicial y los meses con otro valor se registran como aumentos pactados. La columna de canon mensual se ignora.</span></label>' : '')
         + '<div class="grid gap-2 mb-2" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">' + campos + '</div>'
         + '<div class="overflow-x-auto mb-2"><table class="text-[10px] text-slate-500"><thead><tr>' + Array.from({ length: Math.min(ncol, 12) }, (_, j) => '<th class="px-2 py-0.5 border-b border-slate-200 text-left whitespace-nowrap">' + arrImpLetra(j) + ': ' + e(String(cab[j] === null || cab[j] === undefined ? '' : cab[j]).slice(0, 22)) + '</th>').join('') + '</tr></thead><tbody>' + prev + '</tbody></table></div>'
-        + '<div class="flex flex-wrap items-center gap-2"><button type="button" onclick="arrImpAplicar()"' + (n && !falta.length ? '' : ' disabled style="opacity:.5"') + ' class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold">Cargar ' + n + ' contratos</button><button type="button" onclick="arrImpCancelar()" class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">Cancelar</button>'
+        + '<div class="flex flex-wrap items-center gap-2"><button type="button" onclick="arrImpAplicar()"' + (n && !falta.length ? '' : ' disabled style="opacity:.5"') + ' class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold">Cargar ' + n + ' contratos</button>' + (arrEstado.contratos.length ? '<button type="button" onclick="arrImpActualizar()" ' : '<button type="button" style="display:none" ') + (nCo && !falta.length ? '' : 'disabled style="opacity:.5" ') + 'class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold" title="Corrige el canon inicial y los aumentos de los contratos ya cargados, sin agregar otros">Actualizar ' + nCo + ' contratos ya cargados</button><button type="button" onclick="arrImpCancelar()" class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">Cancelar</button>'
         + '<span class="text-slate-500">' + (falta.length ? 'Falta elegir: ' + falta.map(k => k === 'canon' ? 'Canon mensual' : 'Desde').join(' y ') + '.' : 'Se agregan a los contratos que ya tienes; no reemplazan ninguno.') + '</span></div></div>';
     }
     async function arrImpAplicar() {
@@ -12554,6 +12554,29 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         nuevos.forEach(c => { c.nuevo = false; L.push(c); });
         arrEstado.imp = null;
         arrEstadoMsg(`${nuevos.length} contratos cargados ✓`); arrRender();
+      } catch (e) { console.error(e); alert('No se pudo guardar: ' + (e.message || e)); }
+    }
+    const arrImpClave = c => arrNorm(c.n_contrato) + '|' + arrNorm(c.local);
+    function arrImpCoinciden() {
+      const mapa = {}; arrEstado.contratos.forEach(c => { const k = arrImpClave(c); if (k !== '|') (mapa[k] = mapa[k] || []).push(c); });
+      const usados = new Set(), pares = [];
+      arrImpConstruir().forEach(n => { const k = arrImpClave(n), lst = (mapa[k] || []).filter(c => !usados.has(c.id)); if (lst.length) { usados.add(lst[0].id); pares.push([lst[0], n]); } });
+      return pares;
+    }
+    // Pone el canon inicial y los aumentos pactados del Excel en los contratos que ya están cargados (se reconocen por N° de contrato + activo arrendado)
+    async function arrImpActualizar() {
+      const I = arrEstado.imp; if (!I) return;
+      const pares = arrImpCoinciden(); if (!pares.length) { alert('Ningún contrato del Excel coincide con los ya cargados (se reconocen por N° de contrato y activo arrendado).'); return; }
+      if (!await confirmarApp(`Se actualizarán el canon inicial y los aumentos pactados de ${pares.length} contratos ya cargados. No se agrega ni se borra ningún contrato. ¿Continuar?`)) return;
+      try {
+        arrEstadoMsg('Guardando ' + pares.length + ' contratos...');
+        const antes = pares.map(([c]) => ({ c, canon: c.canon, cambios: c.cambios }));
+        pares.forEach(([c, n]) => { c.canon = n.canon; c.cambios = n.cambios; });
+        for (let i = 0; i < pares.length; i += 100) {
+          const filas = pares.slice(i, i + 100).map(([c]) => arrFilaBD(c)), { error } = await supabaseClient.from('arrendamientos_contratos').upsert(filas, { onConflict: 'id' });
+          if (error) { antes.forEach(a => { a.c.canon = a.canon; a.c.cambios = a.cambios; }); arrEstadoMsg('No se guardó: ' + textoErrorArr(error), 'text-red-600 font-bold'); arrRender(); return; }
+        }
+        arrEstado.imp = null; arrEstadoMsg(`${pares.length} contratos actualizados ✓`); arrRender();
       } catch (e) { console.error(e); alert('No se pudo guardar: ' + (e.message || e)); }
     }
     async function arrVaciar() {
