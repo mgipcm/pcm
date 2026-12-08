@@ -23316,7 +23316,7 @@ ${cont.innerHTML}
       let ok = 0; const falla = [];
       msg('Subiendo ' + fs.length + ' archivo(s)…');
       await pcEnParalelo(fs.map((f, i) => [f, i]), 5, async ([f, i]) => {
-        const ruta = 'nomina2/' + cli + '/' + anio + '-' + vis + '/' + Date.now() + '_' + i + '_' + f.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_');
+        const ruta = 'anexos/' + cli + '/' + anio + '-' + vis + '/' + Date.now() + '_' + i + '_' + f.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_');
         const up = await supabaseClient.storage.from('pedidos-claude').upload(ruta, f, { contentType: f.type || 'application/octet-stream' });
         if (up.error) { falla.push(f.name); return; }
         const ins = await supabaseClient.from('pedidos_claude_archivos').insert([{ pedido_id: null, cliente_id: cli, anio, visita: vis, nombre: f.name, ruta, tamano: f.size, tipo: f.type || '', subido_por: nombreUsuarioActivo(), etiqueta: T.etq }]);
