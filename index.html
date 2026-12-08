@@ -11300,7 +11300,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
     }
 
     // ===== ARRENDAMIENTOS NIIF 16: pantalla =====
-    let arrEstado = { cliente: '', contratos: [], tasaImp: 0.25, tasaDef: 0.071, tab: 'contratos', medida: 'pasivo', mesSel: '__todos__', mesAbiertos: new Set(), abiertos: new Set(), cargaId: 0, sinTabla: false, temporizadores: {}, verif: {} };
+    let arrEstado = { cliente: '', contratos: [], tasaImp: 0.25, tasaDef: 0.071, tab: 'contratos', medida: 'pasivo', mesSel: '__todos__', mesAbiertos: new Set(), abiertos: new Set(), cargaId: 0, sinTabla: false, temporizadores: {}, verif: {}, buscar: '' };
     const ARR_MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     const ARR_MEDIDAS = [
       ['pasivo', 'Pasivo al 31 de dic.'], ['corto', 'Pasivo corto plazo'], ['largo', 'Pasivo largo plazo'], ['neto', 'Derecho de uso neto'],
@@ -11382,7 +11382,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
     }
 
     async function cargarArrend() {
-      arrEstado.imp = null;
+      arrEstado.imp = null; arrEstado.buscar = '';
       const cliente = valorAnalisis('ar-cliente');
       const aviso = document.getElementById('ar-aviso'), espacio = document.getElementById('ar-espacio');
       const btnDesc = document.getElementById('ar-descargar');
@@ -11504,15 +11504,33 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         <p class="text-slate-500">Opción elegida ahora: <b>${act === 'efectiva' ? 'equivalente mensual (efectiva anual)' : 'tasa anual ÷ 12 (nominal)'}</b>. Se guarda por cliente y se usa en todas las tablas, en la conciliación y en el Excel.</p>
       </div>`;
     }
+    // Buscador de contratos: todas las palabras escritas deben aparecer en alguno de sus datos (nombre, activo, RUC, N° de contrato, fechas, valores…)
+    function arrBusqTexto(c) {
+      const f = v => { const d = arrFechaISO(v); return d ? d + ' ' + d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : ''; }, n2 = v => (v === '' || v === null || v === undefined || isNaN(Number(v))) ? '' : Number(v).toFixed(2);
+      let r = null; try { r = arrCalcular(c); } catch (e) { }
+      const fe = arrFinEfectivo(c);
+      return [c.arrendador, c.local, c.n_contrato, c.ruc, c.centro_costo, f(c.desde), f(c.hasta), f(c.hasta_proy), fe && fe.fin ? f(fe.fin) : '', n2(c.canon), n2(arrPagoMensual(c)), c.tasa === '' ? '' : n2(Number(c.tasa) * 100), c.cuotas, r ? r.n : '', r ? n2(r.va) : '', r ? n2(arrPasivoAlCorte(r)) : '', fe && fe.fin ? (fe.concluida ? 'concluida' : 'vigente') : ''].join(' ');
+    }
+    function arrContratoVisible(c) {
+      const q = String(arrEstado.buscar || '').trim(); if (!q) return true;
+      const h = arrNorm(arrBusqTexto(c));
+      return q.split(/\s+/).map(arrNorm).filter(Boolean).every(t => h.indexOf(t) >= 0);
+    }
+    function arrBuscar(v) {
+      arrEstado.buscar = v; arrRender();
+      const el = document.getElementById('ar-q'); if (el) { el.focus(); try { el.setSelectionRange(v.length, v.length); } catch (e) { } }
+    }
     function arrHtmlContratos() {
       const L = arrEstado.contratos;
-      const barra = `<div class="flex flex-wrap items-center gap-2 px-2 py-2 border-b border-slate-200"><button type="button" onclick="arrAnadir()" class="px-2.5 py-1 rounded-lg text-[11px] transition bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold">+ Añadir contrato</button><label class="px-2.5 py-1 rounded-lg text-[11px] transition cursor-pointer bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">Cargar desde Excel<input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="arrImportar(this)"></label><button type="button" onclick="arrPlantilla()" class="px-2.5 py-1 rounded-lg text-[11px] transition bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">Plantilla de Excel</button>${L.length ? '<button type="button" onclick="arrVaciar()" class="px-2.5 py-1 rounded-lg text-[11px] transition bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">Vaciar</button>' : ''}<span class="ml-auto flex items-center gap-2 text-[11px] text-slate-600"><label for="ar-metodo" class="font-semibold">Tasa mensual:</label><select id="ar-metodo" onchange="arrCambiarMetodoTasa(this.value)" class="h-7 px-2 text-[11px] border border-slate-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-indigo-500"><option value="nominal"${arrMetodoTasa() === 'nominal' ? ' selected' : ''}>Tasa anual ÷ 12 (nominal)</option><option value="efectiva"${arrMetodoTasa() === 'efectiva' ? ' selected' : ''}>Equivalente mensual (efectiva anual)</option></select><button type="button" onclick="arrToggleInfoTasa()" class="px-2.5 py-1 rounded-lg text-[11px] transition bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">${arrEstado.verInfoTasa ? 'Ocultar explicación' : '¿Cuál elegir?'}</button></span></div>`;
+      const barra = `<div class="flex flex-wrap items-center gap-2 px-2 py-2 border-b border-slate-200"><button type="button" onclick="arrAnadir()" class="px-2.5 py-1 rounded-lg text-[11px] transition bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold">+ Añadir contrato</button><label class="px-2.5 py-1 rounded-lg text-[11px] transition cursor-pointer bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">Cargar desde Excel<input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="arrImportar(this)"></label><button type="button" onclick="arrPlantilla()" class="px-2.5 py-1 rounded-lg text-[11px] transition bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">Plantilla de Excel</button>${L.length ? `<input id="ar-q" type="text" value="${escapeHtml(arrEstado.buscar || '')}" oninput="arrBuscar(this.value)" placeholder="Buscar contrato: nombre, activo, fecha, valor, N° de contrato…" class="h-7 px-2 text-[11px] border border-slate-300 rounded-lg bg-white outline-none" style="width:330px">${arrEstado.buscar ? `<button type="button" onclick="arrBuscar('')" class="text-[11px] underline text-slate-500">Quitar filtro</button>` : ''}` : ''}${L.length ? '<button type="button" onclick="arrVaciar()" class="px-2.5 py-1 rounded-lg text-[11px] transition bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">Vaciar</button>' : ''}<span class="ml-auto flex items-center gap-2 text-[11px] text-slate-600"><label for="ar-metodo" class="font-semibold">Tasa mensual:</label><select id="ar-metodo" onchange="arrCambiarMetodoTasa(this.value)" class="h-7 px-2 text-[11px] border border-slate-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-indigo-500"><option value="nominal"${arrMetodoTasa() === 'nominal' ? ' selected' : ''}>Tasa anual ÷ 12 (nominal)</option><option value="efectiva"${arrMetodoTasa() === 'efectiva' ? ' selected' : ''}>Equivalente mensual (efectiva anual)</option></select><button type="button" onclick="arrToggleInfoTasa()" class="px-2.5 py-1 rounded-lg text-[11px] transition bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">${arrEstado.verInfoTasa ? 'Ocultar explicación' : '¿Cuál elegir?'}</button></span></div>`;
       const infoTasa = (arrEstado.verInfoTasa ? arrHtmlInfoTasa() : '') + arrImpHtml();
       if (!L.length) return barra + infoTasa + '<p class="p-6 text-xs text-slate-400 text-center">Todavía no hay contratos. Usa "+ Añadir contrato" o "Cargar desde Excel".</p>';
       const th = (t, cls = '') => `<th class="px-2 py-1 border-b border-slate-200 text-left whitespace-nowrap ${cls}">${t}</th>`;
       const num = v => v === '' || v === null || v === undefined ? '' : formatoNumeroAnexo(v);
       let html = barra + infoTasa + `<table class="w-full text-[11px] leading-tight border-collapse min-w-[1000px]"><thead class="bg-slate-50 text-slate-600 sticky top-0 z-10"><tr>${th('', 'w-6')}${th('N°')}${th('Arrendador')}${th('Activo arrendado')}${th('Canon mensual (bruto, sin IVA)', 'text-right')}${th('Pago mensual total', 'text-right')}${th('Desde')}${th('Hasta')}${th('Estado')}${th('Tasa anual %', 'text-right')}${th('Cuotas', 'text-right')}${th('Valor actual inicial', 'text-right')}${th('Pasivo al ' + arrConcFechaTxt(arrConcCorte()), 'text-right')}${th('')}</tr></thead><tbody>`;
+      let nVis = 0;
       L.forEach((c, i) => {
+        if (!arrContratoVisible(c)) return; nVis++;
         const ab = arrEstado.abiertos.has(c.id), r = arrCalcular(c);
         html += `<tr class="border-b border-slate-100 hover:bg-slate-50"><td class="px-1 text-center"><button type="button" onclick="arrAlternar(${i})" class="flecha-caja ${ab ? 'abierta' : ''}" title="Ver o editar saldos, costos iniciales, condiciones de pago, modificaciones y aumentos">${ab ? '▾' : '▸'}</button></td>
           <td class="px-1 text-slate-400">${i + 1}</td>
@@ -11546,7 +11564,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
           </td></tr>`;
         }
       });
-      html += `</tbody><tfoot class="bg-slate-100 font-bold text-slate-800"><tr><td colspan="4" class="px-2 py-1">Total (${L.length} contratos)</td><td id="ar-tot-canon" class="px-2 py-1 text-right"></td><td id="ar-tot-pago" class="px-2 py-1 text-right"></td><td colspan="5"></td><td id="ar-tot-va" class="px-2 py-1 text-right"></td><td id="ar-tot-sal" class="px-2 py-1 text-right"></td><td></td></tr></tfoot></table>`;
+      html += `</tbody><tfoot class="bg-slate-100 font-bold text-slate-800"><tr><td colspan="4" class="px-2 py-1">Total (${nVis === L.length ? L.length + ' contratos' : nVis + ' de ' + L.length + ' contratos'})</td><td id="ar-tot-canon" class="px-2 py-1 text-right"></td><td id="ar-tot-pago" class="px-2 py-1 text-right"></td><td colspan="5"></td><td id="ar-tot-va" class="px-2 py-1 text-right"></td><td id="ar-tot-sal" class="px-2 py-1 text-right"></td><td></td></tr></tfoot></table>`;
       setTimeout(arrTotalesContratos, 0);
       setTimeout(() => arrEstado.contratos.forEach((c, i) => { if (arrEstado.abiertos.has(c.id)) arrRefrescarFila(i); }), 0);
       return html;
@@ -11744,7 +11762,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
     function arrCostoToggle(k) { const s = arrEstado.cdAbiertos || (arrEstado.cdAbiertos = new Set()); if (s.has(k)) s.delete(k); else s.add(k); arrConcRender(); }
     function arrTotalesContratos() {
       const a = document.getElementById('ar-tot-canon'), b = document.getElementById('ar-tot-va'); if (!a || !b) return;
-      let canon = 0, va = 0, sal = 0, pago = 0; arrEstado.contratos.forEach(c => { const r = arrCalcular(c); canon += Number(c.canon) || 0; pago += arrPagoMensual(c); va += r.va; sal += arrPasivoAlCorte(r); });
+      let canon = 0, va = 0, sal = 0, pago = 0; arrEstado.contratos.filter(arrContratoVisible).forEach(c => { const r = arrCalcular(c); canon += Number(c.canon) || 0; pago += arrPagoMensual(c); va += r.va; sal += arrPasivoAlCorte(r); });
       a.textContent = arrFmt(canon); b.textContent = arrFmt(va);
       const t = document.getElementById('ar-tot-sal'); if (t) t.textContent = arrFmt(sal);
       const tp = document.getElementById('ar-tot-pago'); if (tp) tp.textContent = arrFmt(pago);
