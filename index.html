@@ -974,11 +974,13 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
           </div>
         </div>
         <div class="flex flex-wrap items-end gap-2 mt-2 pt-2 border-t border-slate-200">
-          <span class="text-[11px] font-bold text-slate-600 pb-2">🔔 Recordatorio (opcional)</span>
+          <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 pb-2 cursor-pointer"><input type="checkbox" id="vis-rec-on" onchange="recFormMostrar()"> 🔔 Agregar recordatorio a esta asignación</label>
+          <div id="vis-rec-campos" class="hidden flex-wrap items-end gap-2 w-full">
           <input id="vis-rec-texto" type="text" placeholder="Ej.: Entregar el reporte" class="flex-1 min-w-[150px] p-2 border border-slate-300 rounded-lg text-xs outline-none bg-white">
           <label class="text-[11px] text-slate-600">Fecha del compromiso<input id="vis-rec-fecha" type="date" class="block p-2 border border-slate-300 rounded-lg text-xs outline-none bg-white"></label>
           <span id="vis-rec-para-cont"></span>
           <span id="vis-rec-dias-cont"></span>
+          </div>
         </div>
       </form>
 
@@ -8808,6 +8810,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       if (window._recItems.length) recCartelAbrir(window._recItems); else { const c = document.getElementById('rec-cartel'); if (c) c.remove(); }
       if (typeof cargarVisitas === 'function' && document.getElementById('contenedor-calendario-lineal')) cargarVisitas();
     }
+    function recFormMostrar() { const on = document.getElementById('vis-rec-on').checked, c = document.getElementById('vis-rec-campos'); c.classList.toggle('hidden', !on); c.classList.toggle('flex', on); }
     function recMontarForm() { const dc = document.getElementById('vis-rec-dias-cont'); if (dc && !dc.innerHTML) dc.innerHTML = recDiasHtml('visrec', [2, 0]); if (document.getElementById('vis-rec-para-cont') && !document.getElementById('visrec-resumen')) recSelMontar('visrec', 'vis-rec-para-cont', []); }
     async function cargarVisitas() {
       const modoPedido = modoCalendario;
@@ -9126,7 +9129,9 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         return;
       }
 
-      const recFecha = (document.getElementById('vis-rec-fecha') || {}).value || '';
+      const recOn = !!(document.getElementById('vis-rec-on') || {}).checked;
+      const recFecha = recOn ? ((document.getElementById('vis-rec-fecha') || {}).value || '') : '';
+      if (recOn && !recFecha) { alert('Marcaste «Agregar recordatorio»: elige la fecha del compromiso o desmarca la casilla.'); return; }
       const recordatorios = recFecha ? [{ id: 'r' + Date.now().toString(36), texto: ((document.getElementById('vis-rec-texto') || {}).value || '').trim() || 'Recordatorio', fecha: recFecha, dias: recDiasLeer('visrec'), hecho: false, enviados: [], para: [...new Set([auditor_asignado.toLowerCase()].concat(recSelLeer('visrec')))].filter(Boolean) }] : [];
       const { data, error } = await supabaseClient.from('visitas').insert([
         { cliente_id, auditor_asignado, fecha_desde, fecha_hasta, apuntes: '', tipo: modoCalendario, recordatorios }
@@ -9150,7 +9155,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         document.getElementById('vis-fecha-desde').value = '';
         document.getElementById('vis-fecha-hasta').value = '';
         ['vis-rec-texto', 'vis-rec-fecha'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-        document.querySelectorAll('.visrec-chk').forEach(c => c.checked = false); recSelResumen('visrec'); document.querySelectorAll('.visrec-dia').forEach(c => c.checked = ['0', '2'].includes(c.value));
+        { const on = document.getElementById('vis-rec-on'); if (on) { on.checked = false; recFormMostrar(); } } document.querySelectorAll('.visrec-chk').forEach(c => c.checked = false); recSelResumen('visrec'); document.querySelectorAll('.visrec-dia').forEach(c => c.checked = ['0', '2'].includes(c.value));
         cargarVisitas();
       }
     }
