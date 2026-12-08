@@ -22764,6 +22764,7 @@ ${cont.innerHTML}
         for (let i = r + 1; i < M.length; i++) {
           const row = M[i] || [], g = k => mp[k] === undefined ? null : row[mp[k]];
           const cmp = obNum(g('cmp')); if (cmp === null && !String(g('nom') || '').trim()) continue; if (cmp === null) continue;
+          if (row.some(c => typeof c === 'string' && /^\s*(sub)?total(es)?\b/i.test(c))) continue; // filas de totales del cliente
           const s = k => String(g(k) === null ? '' : g(k)).trim(), n = k => obNum(g(k)) === null ? '' : obNum(g(k));
           filas.push({ cod: s('cod'), cla: s('cla'), nom: s('nom'), det: s('det'), est: s('est'), cmp, fcm: obFecha(g('fcm')), rev: n('rev'), frv: obFecha(g('frv')), res: n('res'), vid: n('vid'), fid: obFecha(g('fid')) || obFecha(g('fcm')), sis: n('sis') });
         }
