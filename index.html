@@ -11546,7 +11546,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
           </td></tr>`;
         }
       });
-      html += `</tbody><tfoot class="bg-slate-100 font-bold text-slate-800"><tr><td colspan="4" class="px-2 py-1">Total (${L.length} contratos)</td><td id="ar-tot-canon" class="px-2 py-1 text-right"></td><td colspan="5"></td><td id="ar-tot-va" class="px-2 py-1 text-right"></td><td id="ar-tot-sal" class="px-2 py-1 text-right"></td><td></td></tr></tfoot></table>`;
+      html += `</tbody><tfoot class="bg-slate-100 font-bold text-slate-800"><tr><td colspan="4" class="px-2 py-1">Total (${L.length} contratos)</td><td id="ar-tot-canon" class="px-2 py-1 text-right"></td><td id="ar-tot-pago" class="px-2 py-1 text-right"></td><td colspan="5"></td><td id="ar-tot-va" class="px-2 py-1 text-right"></td><td id="ar-tot-sal" class="px-2 py-1 text-right"></td><td></td></tr></tfoot></table>`;
       setTimeout(arrTotalesContratos, 0);
       setTimeout(() => arrEstado.contratos.forEach((c, i) => { if (arrEstado.abiertos.has(c.id)) arrRefrescarFila(i); }), 0);
       return html;
@@ -11744,9 +11744,10 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
     function arrCostoToggle(k) { const s = arrEstado.cdAbiertos || (arrEstado.cdAbiertos = new Set()); if (s.has(k)) s.delete(k); else s.add(k); arrConcRender(); }
     function arrTotalesContratos() {
       const a = document.getElementById('ar-tot-canon'), b = document.getElementById('ar-tot-va'); if (!a || !b) return;
-      let canon = 0, va = 0, sal = 0; arrEstado.contratos.forEach(c => { const r = arrCalcular(c); canon += Number(c.canon) || 0; va += r.va; sal += arrPasivoAlCorte(r); });
+      let canon = 0, va = 0, sal = 0, pago = 0; arrEstado.contratos.forEach(c => { const r = arrCalcular(c); canon += Number(c.canon) || 0; pago += arrPagoMensual(c); va += r.va; sal += arrPasivoAlCorte(r); });
       a.textContent = arrFmt(canon); b.textContent = arrFmt(va);
       const t = document.getElementById('ar-tot-sal'); if (t) t.textContent = arrFmt(sal);
+      const tp = document.getElementById('ar-tot-pago'); if (tp) tp.textContent = arrFmt(pago);
     }
     function arrAlternar(i) { const c = arrEstado.contratos[i]; if (!c) return; if (arrEstado.abiertos.has(c.id)) arrEstado.abiertos.delete(c.id); else arrEstado.abiertos.add(c.id); arrRender(); }
     function arrAnadir() {
