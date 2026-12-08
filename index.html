@@ -11382,6 +11382,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
     }
 
     async function cargarArrend() {
+      arrEstado.imp = null;
       const cliente = valorAnalisis('ar-cliente');
       const aviso = document.getElementById('ar-aviso'), espacio = document.getElementById('ar-espacio');
       const btnDesc = document.getElementById('ar-descargar');
@@ -11505,8 +11506,8 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
     }
     function arrHtmlContratos() {
       const L = arrEstado.contratos;
-      const barra = `<div class="flex flex-wrap items-center gap-2 px-2 py-2 border-b border-slate-200"><button type="button" onclick="arrAnadir()" class="px-2.5 py-1 rounded-lg text-[11px] transition bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold">+ Añadir contrato</button><label class="px-2.5 py-1 rounded-lg text-[11px] transition cursor-pointer bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">Cargar desde Excel<input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="arrImportar(this)"></label><button type="button" onclick="arrPlantilla()" class="px-2.5 py-1 rounded-lg text-[11px] transition bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">Plantilla de Excel</button><span class="ml-auto flex items-center gap-2 text-[11px] text-slate-600"><label for="ar-metodo" class="font-semibold">Tasa mensual:</label><select id="ar-metodo" onchange="arrCambiarMetodoTasa(this.value)" class="h-7 px-2 text-[11px] border border-slate-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-indigo-500"><option value="nominal"${arrMetodoTasa() === 'nominal' ? ' selected' : ''}>Tasa anual ÷ 12 (nominal)</option><option value="efectiva"${arrMetodoTasa() === 'efectiva' ? ' selected' : ''}>Equivalente mensual (efectiva anual)</option></select><button type="button" onclick="arrToggleInfoTasa()" class="px-2.5 py-1 rounded-lg text-[11px] transition bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">${arrEstado.verInfoTasa ? 'Ocultar explicación' : '¿Cuál elegir?'}</button></span></div>`;
-      const infoTasa = arrEstado.verInfoTasa ? arrHtmlInfoTasa() : '';
+      const barra = `<div class="flex flex-wrap items-center gap-2 px-2 py-2 border-b border-slate-200"><button type="button" onclick="arrAnadir()" class="px-2.5 py-1 rounded-lg text-[11px] transition bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold">+ Añadir contrato</button><label class="px-2.5 py-1 rounded-lg text-[11px] transition cursor-pointer bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">Cargar desde Excel<input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="arrImportar(this)"></label><button type="button" onclick="arrPlantilla()" class="px-2.5 py-1 rounded-lg text-[11px] transition bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">Plantilla de Excel</button>${L.length ? '<button type="button" onclick="arrVaciar()" class="px-2.5 py-1 rounded-lg text-[11px] transition bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">Vaciar</button>' : ''}<span class="ml-auto flex items-center gap-2 text-[11px] text-slate-600"><label for="ar-metodo" class="font-semibold">Tasa mensual:</label><select id="ar-metodo" onchange="arrCambiarMetodoTasa(this.value)" class="h-7 px-2 text-[11px] border border-slate-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-indigo-500"><option value="nominal"${arrMetodoTasa() === 'nominal' ? ' selected' : ''}>Tasa anual ÷ 12 (nominal)</option><option value="efectiva"${arrMetodoTasa() === 'efectiva' ? ' selected' : ''}>Equivalente mensual (efectiva anual)</option></select><button type="button" onclick="arrToggleInfoTasa()" class="px-2.5 py-1 rounded-lg text-[11px] transition bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">${arrEstado.verInfoTasa ? 'Ocultar explicación' : '¿Cuál elegir?'}</button></span></div>`;
+      const infoTasa = (arrEstado.verInfoTasa ? arrHtmlInfoTasa() : '') + arrImpHtml();
       if (!L.length) return barra + infoTasa + '<p class="p-6 text-xs text-slate-400 text-center">Todavía no hay contratos. Usa "+ Añadir contrato" o "Cargar desde Excel".</p>';
       const th = (t, cls = '') => `<th class="px-2 py-1 border-b border-slate-200 text-left whitespace-nowrap ${cls}">${t}</th>`;
       const num = v => v === '' || v === null || v === undefined ? '' : formatoNumeroAnexo(v);
@@ -12449,31 +12450,68 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         return o;
       }).filter(Boolean);
     }
+    // ----- Cargar desde Excel con mapeo de columnas -----
+    const ARR_IMP_CAMPOS = [['arr', 'Arrendador'], ['ruc', 'RUC'], ['con', 'N° de contrato'], ['loc', 'Activo arrendado'], ['cc', 'Centro de costo'], ['canon', 'Canon mensual *'], ['desde', 'Desde *'], ['hasta', 'Hasta *'], ['proy', 'Hasta proyectado'], ['tasa', 'Tasa anual %'], ['cuotas', 'Cuotas'], ['camb', 'Aumentos pactados'], ['mod', 'Modificaciones'], ['aini', 'Activo neto anterior'], ['pini', 'Pasivo anterior'], ['ant', 'Pago al inicio del mes'], ['iva', 'IVA no recuperable %'], ['anti', 'Anticipos'], ['cdir', 'Costos directos iniciales'], ['desm', 'Desmantelamiento'], ['incen', 'Incentivos recibidos']];
+    function arrImpLetra(j) { let t = '', n = j + 1; while (n > 0) { const r = (n - 1) % 26; t = String.fromCharCode(65 + r) + t; n = Math.floor((n - 1) / 26); } return t; }
+    function arrImpAuto(mat, hdr) {
+      const ks = (mat[hdr] || []).map(arrNorm), col = (...nombres) => ks.findIndex(k => k && nombres.some(n => k === n || (n.length > 4 && k.startsWith(n))));
+      return { arr: col('arrendador'), ruc: col('ruc'), con: col('ncontrato', 'contrato'), loc: col('activoarrendado', 'local', 'localtienda', 'pdv', 'tienda'), cc: col('centrodecosto', 'cc'), canon: col('canonmensual', 'canon'), desde: col('desde'), hasta: ks.findIndex(k => k === 'hasta'), proy: col('hastaproyectado', 'proyectado', 'hastaproy'), tasa: col('tasaanual', 'tasa'), cuotas: col('cuotas'), camb: col('aumentospactados', 'cambiosdecanon', 'cambios'), mod: col('modificaciones'), aini: col('activonetoanterior'), pini: col('pasivoanterior'), ant: col('pagoalinicio'), iva: col('ivanorecuperable'), anti: col('anticipos'), cdir: col('costosdirectos'), desm: col('desmantelamiento'), incen: col('incentivos') };
+    }
     async function arrImportar(inp) {
       const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
       if (!window.XLSX) { alert('No se pudo cargar el lector de Excel. Revisa tu conexión a internet.'); return; }
       try {
         const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
-        let hojaOk = null, hdr = -1, mat = null;
+        const hojas = {}; let hojaOk = null, hdr = 0;
         for (const n of wb.SheetNames) {
-          const m = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null });
-          for (let r = 0; r < Math.min(m.length, 15); r++) { const ks = (m[r] || []).map(arrNorm); if (ks.some(k => k.startsWith('canon')) && ks.some(k => k === 'desde')) { hojaOk = n; hdr = r; mat = m; break; } }
-          if (hojaOk) break;
+          const m = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }); hojas[n] = m;
+          if (!hojaOk) for (let r = 0; r < Math.min(m.length, 15); r++) { const ks = (m[r] || []).map(arrNorm); if (ks.some(k => k.startsWith('canon')) && ks.some(k => k === 'desde')) { hojaOk = n; hdr = r; break; } }
         }
-        if (!hojaOk) { alert('No encontré las columnas "Canon" y "Desde". Descarga la "Plantilla de Excel" y copia tus contratos en ella.'); return; }
-        const ks = mat[hdr].map(arrNorm); const col = (...nombres) => ks.findIndex(k => nombres.some(n => k === n || (n.length > 4 && k.startsWith(n))));
-        const ix = { arr: col('arrendador'), ruc: col('ruc'), con: col('ncontrato', 'contrato', 'ncontrato'), loc: col('activoarrendado', 'local', 'localtienda', 'pdv', 'tienda'), cc: col('centrodecosto', 'cc'), canon: col('canonmensual', 'canon'), desde: col('desde'), hasta: ks.findIndex(k => k === 'hasta'), proy: col('hastaproyectado', 'proyectado', 'hastaproy'), tasa: col('tasaanual', 'tasa'), cuotas: col('cuotas'), camb: col('aumentospactados', 'cambiosdecanon', 'cambios'), mod: col('modificaciones'), aini: col('activonetoanterior'), pini: col('pasivoanterior'), ant: col('pagoalinicio'), iva: col('ivanorecuperable'), anti: col('anticipos'), cdir: col('costosdirectos'), desm: col('desmantelamiento'), incen: col('incentivos') };
-        const L = arrEstado.contratos; let orden = L.length ? L[L.length - 1].orden : 0; const nuevos = [];
-        for (let r = hdr + 1; r < mat.length; r++) {
-          const fila = mat[r] || []; const g = k => (ix[k] >= 0 ? fila[ix[k]] : null);
-          const canon = arrNum(g('canon')), desde = arrFechaCelda(g('desde'));
-          if (!canon || !desde) continue;
-          let tasa = arrNum(g('tasa')); if (tasa === null) tasa = ''; else if (tasa > 1) tasa = tasa / 100;
-          const cu = arrNum(g('cuotas')), iva = arrNum(g('iva')), cant = k => { const v = arrNum(g(k)); return v === null || v === 0 ? '' : v; };
-          nuevos.push({ id: arrIdNuevo(), orden: ++orden, arrendador: String(g('arr') || '').trim(), ruc: String(g('ruc') || '').trim(), n_contrato: String(g('con') === null ? '' : g('con')).trim(), local: String(g('loc') || '').trim(), centro_costo: String(g('cc') || '').trim(), canon, desde, hasta: arrFechaCelda(g('hasta')), hasta_proy: arrFechaCelda(g('proy')), tasa, cuotas: cu && cu > 0 ? Math.round(cu) : '', cambios: arrParseCambios(g('camb')), modificaciones: arrParseMods(g('mod')), activo_ini: arrNum(g('aini')) || '', pasivo_ini: arrNum(g('pini')) || '', pago_inicio: /^(si|s|1|true|x|verdadero)$/.test(arrNorm(g('ant'))), iva_no_rec: iva && iva > 0 ? (iva > 1 ? iva / 100 : iva) : '', anticipos: cant('anti'), costos_directos: cant('cdir'), desmantelamiento: cant('desm'), incentivos: cant('incen'), nuevo: true });
-        }
-        if (!nuevos.length) { alert('No encontré contratos con canon y fecha "Desde" en la hoja "' + hojaOk + '".'); return; }
-        if (!await confirmarApp(`Se agregarán ${nuevos.length} contratos de la hoja "${hojaOk}". ¿Continuar?`)) return;
+        const hoja = hojaOk || wb.SheetNames[0];
+        arrEstado.imp = { nombre: f.name, hojas, hoja, hdr, ix: arrImpAuto(hojas[hoja] || [], hdr), detectada: !!hojaOk };
+        arrEstado.tab = 'contratos'; arrRender();
+      } catch (e) { console.error(e); alert('No se pudo leer el archivo: ' + (e.message || e)); }
+    }
+    function arrImpHoja(n) { const I = arrEstado.imp; if (!I) return; I.hoja = n; I.hdr = 0; const m = I.hojas[n] || []; for (let r = 0; r < Math.min(m.length, 15); r++) { const ks = (m[r] || []).map(arrNorm); if (ks.some(k => k.startsWith('canon')) && ks.some(k => k === 'desde')) { I.hdr = r; break; } } I.ix = arrImpAuto(m, I.hdr); arrRender(); }
+    function arrImpFila(v) { const I = arrEstado.imp; if (!I) return; I.hdr = Math.max(0, (parseInt(v, 10) || 1) - 1); I.ix = arrImpAuto(I.hojas[I.hoja] || [], I.hdr); arrRender(); }
+    function arrImpMapa(k, v) { const I = arrEstado.imp; if (!I) return; I.ix[k] = v === '' ? -1 : parseInt(v, 10); arrRender(); }
+    function arrImpCancelar() { arrEstado.imp = null; arrRender(); }
+    function arrImpConstruir() {
+      const I = arrEstado.imp; if (!I) return [];
+      const mat = I.hojas[I.hoja] || [], ix = I.ix, nuevos = [];
+      for (let r = I.hdr + 1; r < mat.length; r++) {
+        const fila = mat[r] || []; const g = k => (ix[k] >= 0 ? fila[ix[k]] : null);
+        const canon = arrNum(g('canon')), desde = arrFechaCelda(g('desde'));
+        if (!canon || !desde) continue;
+        let tasa = arrNum(g('tasa')); if (tasa === null) tasa = ''; else if (tasa > 1) tasa = tasa / 100;
+        const cu = arrNum(g('cuotas')), iva = arrNum(g('iva')), cant = k => { const v = arrNum(g(k)); return v === null || v === 0 ? '' : v; };
+        nuevos.push({ arrendador: String(g('arr') || '').trim(), ruc: String(g('ruc') || '').trim(), n_contrato: String(g('con') === null ? '' : g('con')).trim(), local: String(g('loc') || '').trim(), centro_costo: String(g('cc') || '').trim(), canon, desde, hasta: arrFechaCelda(g('hasta')), hasta_proy: arrFechaCelda(g('proy')), tasa, cuotas: cu && cu > 0 ? Math.round(cu) : '', cambios: arrParseCambios(g('camb')), modificaciones: arrParseMods(g('mod')), activo_ini: arrNum(g('aini')) || '', pasivo_ini: arrNum(g('pini')) || '', pago_inicio: /^(si|s|1|true|x|verdadero)$/.test(arrNorm(g('ant'))), iva_no_rec: iva && iva > 0 ? (iva > 1 ? iva / 100 : iva) : '', anticipos: cant('anti'), costos_directos: cant('cdir'), desmantelamiento: cant('desm'), incentivos: cant('incen'), nuevo: true });
+      }
+      return nuevos;
+    }
+    function arrImpHtml() {
+      const I = arrEstado.imp; if (!I) return '';
+      const e = escapeHtml, mat = I.hojas[I.hoja] || [], cab = mat[I.hdr] || [], ncol = Math.max(cab.length, ...mat.slice(I.hdr + 1, I.hdr + 30).map(r => (r || []).length), 0);
+      const opts = k => '<option value="">— no usar —</option>' + Array.from({ length: ncol }, (_, j) => { const t = cab[j] === null || cab[j] === undefined || cab[j] === '' ? '(sin título)' : String(cab[j]).slice(0, 40); return '<option value="' + j + '"' + (I.ix[k] === j ? ' selected' : '') + '>' + arrImpLetra(j) + ': ' + e(t) + '</option>'; }).join('');
+      const n = arrImpConstruir().length, falta = ['canon', 'desde'].filter(k => I.ix[k] < 0);
+      const campos = ARR_IMP_CAMPOS.map(([k, t]) => '<label class="flex flex-col gap-0.5 text-[11px] text-slate-600"><span class="font-semibold' + ((k === 'canon' || k === 'desde') && I.ix[k] < 0 ? ' text-red-600' : '') + '">' + t + '</span><select onchange="arrImpMapa(\'' + k + '\', this.value)" class="h-7 px-1 text-[11px] border border-slate-300 rounded-lg bg-white outline-none" style="max-width:230px">' + opts(k) + '</select></label>').join('');
+      const prev = mat.slice(I.hdr + 1, I.hdr + 4).map(r => '<tr>' + Array.from({ length: Math.min(ncol, 12) }, (_, j) => '<td class="px-2 py-0.5 border-b border-slate-100 whitespace-nowrap">' + e(String((r || [])[j] === null || (r || [])[j] === undefined ? '' : ((r || [])[j] instanceof Date ? arrFechaCelda((r || [])[j]) : (r || [])[j])).slice(0, 28)) + '</td>').join('') + '</tr>').join('');
+      return '<div class="m-2 p-3 rounded-xl border border-slate-300 bg-slate-50 text-[11px] text-slate-700"><div class="flex flex-wrap items-center gap-3 mb-2"><b class="text-xs text-slate-800">Cargar desde Excel: elige qué columna es cada dato</b><span class="text-slate-500">' + e(I.nombre) + '</span>'
+        + (Object.keys(I.hojas).length > 1 ? '<label>Hoja <select onchange="arrImpHoja(this.value)" class="h-7 px-1 border border-slate-300 rounded-lg bg-white">' + Object.keys(I.hojas).map(h => '<option value="' + e(h) + '"' + (h === I.hoja ? ' selected' : '') + '>' + e(h) + '</option>').join('') + '</select></label>' : '')
+        + '<label>Fila de los títulos <input type="number" min="1" value="' + (I.hdr + 1) + '" onchange="arrImpFila(this.value)" class="h-7 w-16 px-1 border border-slate-300 rounded-lg bg-white"></label></div>'
+        + (I.detectada ? '' : '<p class="mb-2 text-slate-500">No reconocí los títulos solos: elige las columnas abajo. Los datos con * son obligatorios.</p>')
+        + '<div class="grid gap-2 mb-2" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">' + campos + '</div>'
+        + '<div class="overflow-x-auto mb-2"><table class="text-[10px] text-slate-500"><thead><tr>' + Array.from({ length: Math.min(ncol, 12) }, (_, j) => '<th class="px-2 py-0.5 border-b border-slate-200 text-left whitespace-nowrap">' + arrImpLetra(j) + ': ' + e(String(cab[j] === null || cab[j] === undefined ? '' : cab[j]).slice(0, 22)) + '</th>').join('') + '</tr></thead><tbody>' + prev + '</tbody></table></div>'
+        + '<div class="flex flex-wrap items-center gap-2"><button type="button" onclick="arrImpAplicar()"' + (n && !falta.length ? '' : ' disabled style="opacity:.5"') + ' class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold">Cargar ' + n + ' contratos</button><button type="button" onclick="arrImpCancelar()" class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-100 text-slate-800 hover:bg-slate-200 font-medium">Cancelar</button>'
+        + '<span class="text-slate-500">' + (falta.length ? 'Falta elegir: ' + falta.map(k => k === 'canon' ? 'Canon mensual' : 'Desde').join(' y ') + '.' : 'Se agregan a los contratos que ya tienes; no reemplazan ninguno.') + '</span></div></div>';
+    }
+    async function arrImpAplicar() {
+      const I = arrEstado.imp; if (!I) return;
+      const nuevos = arrImpConstruir(); if (!nuevos.length) { alert('No encontré contratos con canon y fecha "Desde" con esas columnas.'); return; }
+      if (!await confirmarApp(`Se agregarán ${nuevos.length} contratos de la hoja "${I.hoja}". ¿Continuar?`)) return;
+      const L = arrEstado.contratos; let orden = L.length ? L[L.length - 1].orden : 0;
+      nuevos.forEach(c => { c.id = arrIdNuevo(); c.orden = ++orden; });
+      try {
         arrEstadoMsg('Guardando ' + nuevos.length + ' contratos...');
         for (let i = 0; i < nuevos.length; i += 100) {
           const filas = nuevos.slice(i, i + 100).map(arrFilaBD), quitadas = [];
@@ -12488,8 +12526,19 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
           if (error) { arrEstadoMsg('No se guardó: ' + textoErrorArr(error), 'text-red-600 font-bold'); return; }
         }
         nuevos.forEach(c => { c.nuevo = false; L.push(c); });
+        arrEstado.imp = null;
         arrEstadoMsg(`${nuevos.length} contratos cargados ✓`); arrRender();
-      } catch (e) { console.error(e); alert('No se pudo leer el archivo: ' + (e.message || e)); }
+      } catch (e) { console.error(e); alert('No se pudo guardar: ' + (e.message || e)); }
+    }
+    async function arrVaciar() {
+      const L = arrEstado.contratos; if (!L.length) return;
+      if (!await confirmarApp(`Se eliminarán los ${L.length} contratos de este cliente, con sus modificaciones. ¿Continuar?`)) return;
+      if (!await confirmarApp('¿Seguro?\n\nEsta acción no se puede deshacer.')) return;
+      if (L.some(c => !c.nuevo)) {
+        const { error } = await supabaseClient.from('arrendamientos_contratos').delete().eq('cliente_id', arrEstado.cliente);
+        if (error) { arrEstadoMsg('No se vació: ' + textoErrorArr(error), 'text-red-600 font-bold'); return; }
+      }
+      arrEstado.contratos = []; arrRender(); arrEstadoMsg('Contratos eliminados');
     }
     async function arrDescargar() {
       if (!window.XLSX && !window.ExcelJS) { alert('No se pudo cargar el lector de Excel. Revisa tu conexión a internet.'); return; }
