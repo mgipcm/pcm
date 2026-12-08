@@ -22022,7 +22022,7 @@ ${cont.innerHTML}
       if (v instanceof Date) return isNaN(v) ? '' : v.toISOString().slice(0, 10);
       const t = String(v).trim(); let m;
       if ((m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
-      if ((m = t.match(/^(\d{1,2})-([A-Za-zÁÉÍÓÚáéíóú]{3,})\.?-(\d{2,4})$/))) { const ix = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'].indexOf(m[2].slice(0, 3).toLowerCase().replace('set', 'sep')); if (ix >= 0) return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + String(ix + 1).padStart(2, '0') + '-' + m[1].padStart(2, '0'); }
+      if ((m = t.match(/^(\d{1,2})[\s\/.-]+([A-Za-zÁÉÍÓÚáéíóú]{3,})\.?[\s\/.-]+(\d{2,4})$/))) { const mes = m[2].normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 3).toLowerCase().replace('set', 'sep'), ix = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'].indexOf(mes), ie = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(mes), k = ix >= 0 ? ix : ie; if (k >= 0) return (m[3].length === 2 ? (Number(m[3]) <= 50 ? '20' : '19') + m[3] : m[3]) + '-' + String(k + 1).padStart(2, '0') + '-' + m[1].padStart(2, '0'); }
       if ((m = t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/))) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return y + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0'); }
       return '';
     }
@@ -22753,7 +22753,7 @@ ${cont.innerHTML}
         wb.SheetNames.forEach(n => {
           const M = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null });
           for (let r = 0; r < Math.min(30, M.length); r++) {
-            const mp = {}; (M[r] || []).forEach((h, j) => { if (h === null || h === '') return; const k = ppClaseColumna(String(h)); if (k && mp[k] === undefined) mp[k] = j; });
+            const mp = {}; (M[r] || []).forEach((h, j) => { if (h === null || h === '') return; const k = ppClaseColumna(String(h)); if (k && mp[k] === undefined) mp[k] = j; else if (k === 'det' && mp.det !== undefined && mp.nom === undefined && mp.cla === undefined) { mp.cla = mp.det; mp.det = undefined; mp.nom = j; } });
             const nk = Object.keys(mp).length; if (!(mp.cmp !== undefined && (mp.nom !== undefined || mp.cod !== undefined))) continue;
             const sc = nk * 100000 + M.length - r;
             if (!mejor || sc > mejor.sc) mejor = { sc, M, r, mp, n };
