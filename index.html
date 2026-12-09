@@ -12352,8 +12352,8 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       ['gastoAct', 'Gasto por impuesto diferido del activo, del año hasta el corte'],
       ['ingPas', 'Ingreso por impuesto diferido del pasivo, del año hasta el corte']
     ];
-    // Signos contables: activos y gastos en positivo; pasivos, depreciación acumulada e ingresos en negativo. Los valores del balance se guardan sin signo.
-    const ARR_CONC_SIGNO = { pasivo: -1, corto: -1, largo: -1, costo: 1, depAc: -1, uso: 1, interes: 1, dep: 1, pagos: 1, impAct: 1, impPas: -1, gastoAct: 1, ingPas: -1 };
+    // Signos contables: activos y gastos en positivo; pasivos, depreciación acumulada, ingresos y pagos (bajan el pasivo) en negativo. Los valores del balance se guardan sin signo.
+    const ARR_CONC_SIGNO = { pasivo: -1, corto: -1, largo: -1, costo: 1, depAc: -1, uso: 1, interes: 1, dep: 1, pagos: -1, impAct: 1, impPas: -1, gastoAct: 1, ingPas: -1 };
     const arrSg = k => (ARR_CONC_SIGNO[k] === undefined ? 1 : ARR_CONC_SIGNO[k]);
     // Ajustes propuestos: se usan las cuentas sin repetir (pasivo corto y largo, costo y depreciación acumulada; si falta el detalle se usa el total o el neto).
     // Diferencia con signo (herramienta − balance): positiva = Debe, negativa = Haber.
