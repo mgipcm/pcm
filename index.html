@@ -25857,8 +25857,10 @@ ${cont.innerHTML}
       function elegir() {
         let mejor = null, area = 0;
         const vh = window.innerHeight;
-        document.querySelectorAll('.overflow-x-auto, [style*="overflow-x"]').forEach(el => {
-          if (el.offsetParent === null || el.scrollWidth <= el.clientWidth + 8 || el.clientWidth < 250) return;
+        document.querySelectorAll('div, section, main').forEach(el => {
+          if (el.scrollWidth <= el.clientWidth + 8 || el.clientWidth < 250 || el.offsetParent === null) return;
+          const ox = getComputedStyle(el).overflowX;
+          if (ox !== 'auto' && ox !== 'scroll') return;
           const r = el.getBoundingClientRect();
           const vis = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0)) * r.width;
           if (vis > area) { area = vis; mejor = el; }
