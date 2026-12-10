@@ -3961,14 +3961,14 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
             if (hijos.length) grupos += `<div class="mt-3"><div class="text-[11px] font-semibold text-slate-500 mb-1.5">${escapeHtml(t.trim())}</div>${grilla}${hijos.map(tarjeta).join('')}</div></div>`;
           }
         });
-        const tit = clave ? `<div class="text-[13px] font-bold text-slate-800 mb-2 pb-1 border-b border-slate-200">${escapeHtml((RUBROS_ANALISIS[r] || {}).titulo || r)}</div>` : '';
+        const tit = clave ? `<div class="text-[13px] font-bold text-slate-800 mb-2 pb-1 border-b border-slate-300">${escapeHtml((RUBROS_ANALISIS[r] || {}).titulo || r)}</div>` : '';
         cuerpo += `<div class="${cuerpo ? 'mt-6' : ''}">${tit}${sueltas.length ? grilla + sueltas.join('') + '</div>' : ''}${grupos}${(!sueltas.length && !grupos) ? '<p class="text-[12px] text-slate-400">Aún sin cuentas.</p>' : ''}</div>`;
       });
       const n = rpBotones.length;
       let el = document.getElementById('rubro-panel');
       if (!el) { el = document.createElement('div'); el.id = 'rubro-panel'; el.className = 'hidden fixed overflow-y-auto'; el.style.cssText = 'z-index:16;top:0;bottom:0;right:0;left:56px;background:rgba(245,245,244,.97)'; el.addEventListener('click', e => { if (e.target === el || e.target.id === 'rubro-panel-fondo') rubroPanelCerrar(); }); document.body.appendChild(el); }
-      el.innerHTML = `<div id="rubro-panel-fondo" class="min-h-full flex items-start justify-center p-3 sm:p-8"><div class="w-full max-w-5xl bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
-        <div class="px-6 py-5 bg-slate-200 text-slate-900"><div class="flex flex-wrap items-start justify-between gap-3"><div><div class="text-xl font-bold">${escapeHtml(E.titulo)}</div><div class="text-[12px] text-slate-600 mt-0.5">${n} cuenta${n === 1 ? '' : 's'} · elige la que vas a trabajar</div></div><button type="button" onclick="rubroPanelCerrar()" class="px-4 py-2 rounded-lg bg-white text-slate-800 text-xs font-bold border border-slate-300">Cerrar</button></div></div>
+      el.innerHTML = `<div id="rubro-panel-fondo" class="min-h-full flex items-start justify-center p-3 sm:p-8"><div class="w-full max-w-5xl rounded-2xl shadow-2xl overflow-hidden border border-slate-200" style="background:var(--menu,#f1f1ef)">
+        <div class="px-6 py-5 bg-white text-slate-900 border-b border-slate-200"><div class="flex flex-wrap items-start justify-between gap-3"><div><div class="text-xl font-bold">${escapeHtml(E.titulo)}</div><div class="text-[12px] text-slate-600 mt-0.5">${n} cuenta${n === 1 ? '' : 's'} · elige la que vas a trabajar</div></div><button type="button" onclick="rubroPanelCerrar()" class="px-4 py-2 rounded-lg bg-white text-slate-800 text-xs font-bold border border-slate-300">Cerrar</button></div></div>
         <div class="p-5 max-h-[calc(100vh-9rem)] overflow-y-auto">${cuerpo}</div></div></div>`;
       el.classList.remove('hidden'); el.scrollTop = 0;
     }
