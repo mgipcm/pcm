@@ -4917,19 +4917,16 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       msg.textContent = 'Subiendo ' + archivos.length + ' archivo(s)…'; msg.className = 'text-[11px] min-h-[1rem] text-slate-500';
       const falla = [];
       let hechosSub = 0;
-      await pcEnParalelo(archivos.map((f, i) => [f, i]), 5, async ([f, i]) => {
+      const progreso = () => { msg.textContent = 'Subiendo archivos: ' + hechosSub + ' de ' + archivos.length + ' listos' + (falla.length ? ' (' + falla.length + ' con problema)' : '') + '… No cierres esta pantalla.'; };
+      progreso();
+      await pcEnParalelo(archivos.map((f, i) => [f, i]), 4, async ([f, i]) => {
         const pf = await pcPrepararArchivo(f);
         const ruta = ins.id + '/' + Date.now() + '_' + i + '_' + pf.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_');
-        msg.textContent = 'Subiendo archivos: ' + hechosSub + ' de ' + archivos.length + ' listos…';
-        let eu = null;
-        for (let intento = 1; intento <= 3; intento++) {
-          const r = await supabaseClient.storage.from('pedidos-claude').upload(ruta, pf.blob, { contentType: pf.tipo, upsert: true });
-          eu = r.error; if (!eu) break;
-          if (intento < 3) { msg.textContent = 'Reintentando «' + f.name + '» (' + (intento + 1) + ' de 3)…'; await new Promise(ok => setTimeout(ok, 1500 * intento)); }
-        }
-        if (eu) { falla.push(f.name + ' (' + (eu.message || eu) + ')'); return; }
+        const eu = await pcSubirConEspera(ruta, pf.blob, pf.tipo, t => { msg.textContent = '«' + f.name + '»: ' + t; });
+        if (eu) { falla.push(f.name + ' (' + (eu.message || eu) + ')'); progreso(); return; }
         const { error: ea } = await supabaseClient.from('pedidos_claude_archivos').insert([{ pedido_id: ins.id, nombre: pf.nombre, ruta, tamano: pf.tamano, tipo: pf.tipo, subido_por: nombreUsuarioActivo(), etiqueta: pcEtiquetasElegidas[i] }]);
         if (ea) falla.push(f.name + ' (' + (ea.message || ea) + ')'); else hechosSub++;
+        progreso();
       });
       const avisoAts = await atsAutoPedido(archivos, pcEtiquetasElegidas, fila.hoja, fila.cliente_id, fila.anio, fila.visita);
       if (avisoAts) { msg.textContent = avisoAts.trim(); msg.className = 'text-[11px] min-h-[1rem] text-slate-500'; }
@@ -4947,6 +4944,25 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
 
     // Las fotos se reducen antes de subirlas (máx. 2200 px, JPG) para que pesen poco y Claude las pueda leer
     // Sube de a varios archivos a la vez (la espera de cada envío es lo que más demora)
+    // Sube un archivo con límite de espera (si se traba, corta y reintenta) y hasta 3 intentos
+    let pcSubiendoN = 0;
+    window.addEventListener('beforeunload', e => { if (pcSubiendoN > 0) { e.preventDefault(); e.returnValue = 'Se están subiendo archivos. Si sales ahora, quedarán incompletos.'; return e.returnValue; } });
+    async function pcSubirConEspera(ruta, blob, tipo, aviso) {
+      const limite = Math.min(900000, 60000 + Math.round((blob.size || 0) / 40000) * 1000); // 60 s + 1 s por cada 40 KB, máximo 15 min
+      let eu = null; pcSubiendoN++;
+      try {
+        for (let intento = 1; intento <= 3; intento++) {
+          let reloj;
+          const corte = new Promise(ok => { reloj = setTimeout(() => ok({ error: { message: 'se demoró demasiado y se cortó' } }), limite); });
+          try { const r = await Promise.race([supabaseClient.storage.from('pedidos-claude').upload(ruta, blob, { contentType: tipo, upsert: true }), corte]); eu = r.error; }
+          catch (e) { eu = e || { message: 'error de conexión' }; }
+          clearTimeout(reloj);
+          if (!eu) break;
+          if (intento < 3) { if (aviso) aviso('Reintentando (' + (intento + 1) + ' de 3)…'); await new Promise(ok => setTimeout(ok, 1500 * intento)); }
+        }
+      } finally { pcSubiendoN--; }
+      return eu;
+    }
     async function pcEnParalelo(lista, n, fn) {
       let i = 0;
       const w = async () => { while (i < lista.length) { const k = i++; await fn(lista[k], k); } };
@@ -5173,13 +5189,16 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         msg.textContent = 'Subiendo ' + fs.length + ' archivo(s)…'; msg.className = 'text-[11px] min-h-[1rem] text-slate-500';
         const falla = [];
         let hechosAg = 0;
-        await pcEnParalelo(fs.map((f, i) => [f, i]), 5, async ([f, i]) => {
+        const progreso = () => { msg.textContent = 'Subiendo archivos: ' + hechosAg + ' de ' + fs.length + ' listos' + (falla.length ? ' (' + falla.length + ' con problema)' : '') + '… No cierres esta pantalla.'; };
+        progreso();
+        await pcEnParalelo(fs.map((f, i) => [f, i]), 4, async ([f, i]) => {
           const pf = await pcPrepararArchivo(f);
           const ruta = id + '/' + Date.now() + '_' + i + '_' + pf.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_');
-          const { error: eu } = await supabaseClient.storage.from('pedidos-claude').upload(ruta, pf.blob, { contentType: pf.tipo });
-          if (eu) { falla.push(f.name); return; }
+          const eu = await pcSubirConEspera(ruta, pf.blob, pf.tipo, t => { msg.textContent = '«' + f.name + '»: ' + t; });
+          if (eu) { falla.push(f.name); progreso(); return; }
           const { error: ea } = await supabaseClient.from('pedidos_claude_archivos').insert([{ pedido_id: id, nombre: pf.nombre, ruta, tamano: pf.tamano, tipo: pf.tipo, subido_por: nombreUsuarioActivo(), etiqueta: et }]);
-          if (ea) falla.push(f.name); else { hechosAg++; msg.textContent = 'Subiendo archivos: ' + hechosAg + ' de ' + fs.length + ' listos…'; }
+          if (ea) falla.push(f.name); else hechosAg++;
+          progreso();
         });
         const avisoAts = await atsAutoPedido(fs, fs.map(() => et), p.hoja, p.cliente_id, p.anio, p.visita || 'final');
         msg.textContent = (falla.length ? 'No se subieron: ' + falla.join('; ') : 'Se agregaron ' + fs.length + ' archivo(s) al pedido.') + avisoAts;
