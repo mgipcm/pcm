@@ -3948,7 +3948,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         const txt = (b.querySelector('span') || b).textContent.trim(), pronto = b.classList.contains('opacity-60');
         const m = txt.match(/^([A-Z]{1,4}\d*)\s+(.+)$/), cod = m ? m[1] : '', nom = m ? m[2] : txt;
         rpBotones.push(b); const i = rpBotones.length - 1;
-        return `<button type="button" onclick="rubroPanelIr(${i})" class="text-left rounded-xl border border-slate-200 bg-white px-3 py-2.5 min-h-[58px] flex flex-col justify-center transition hover:border-slate-400 ${pronto ? 'opacity-60' : ''}">${cod ? `<span class="text-[10px] font-bold text-slate-500">${escapeHtml(cod)}</span>` : ''}<span class="text-[12px] font-semibold text-slate-800 leading-snug">${escapeHtml(nom)}</span>${pronto ? '<span class="text-[10px] text-slate-400">Pronto</span>' : ''}</button>`;
+        return `<button type="button" onclick="rubroPanelIr(${i})" style="background:var(--menu,#f1f1ef);border:1px solid #b5b5af" class="text-left rounded-xl px-3 py-2.5 min-h-[58px] flex flex-col justify-center transition hover:brightness-95 ${pronto ? 'opacity-60' : ''}">${cod ? `<span class="text-[10px] font-bold text-slate-500">${escapeHtml(cod)}</span>` : ''}<span class="text-[12px] font-semibold text-slate-800 leading-snug">${escapeHtml(nom)}</span>${pronto ? '<span class="text-[10px] text-slate-400">Pronto</span>' : ''}</button>`;
       };
       let cuerpo = '';
       E.rubros.forEach(r => {
