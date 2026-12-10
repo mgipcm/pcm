@@ -498,8 +498,8 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
           <div id="submenu-analisis" class="hidden pl-0 space-y-1"></div>
         </div>
 
-        <div class="space-y-1" onmouseenter="flyRubro('herramientas',true)" onmouseleave="flyRubro('herramientas',false)">
-          <button onclick="toggleSubmenuHerramientas()" id="nav-herramientas" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition">
+        <div class="space-y-1">
+          <button onclick="estadoPanelAbrir('herr')" id="nav-herramientas" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition">
             <div class="flex items-center gap-3">
               <span>3. Herramientas de auditoría</span>
             </div>
@@ -3934,6 +3934,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
     const ESTADOS_PANEL = {
       esf: { titulo: 'Estado de Situación Financiera', rubros: ['activos', 'pasivos', 'patrimonio'] },
       eri: { titulo: 'Estado de Resultado Integral', rubros: ['ingresos', 'costos-gastos'] },
+      herr: { titulo: 'Herramientas de auditoría', rubros: ['herramientas'], palabra: 'herramienta', palabras: 'herramientas', ayuda: 'elige la que vas a usar' },
       plan: { titulo: 'Auditoría/Planificación', rubros: ['planificacion'], palabra: 'opción', palabras: 'opciones', ayuda: 'elige a dónde ir' }
     };
     let rpBotones = [];
@@ -3953,7 +3954,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       };
       let cuerpo = '';
       E.rubros.forEach(r => {
-        const caja = document.getElementById(r === 'planificacion' ? 'submenu-planificacion' : 'submenu-rubro-' + r); if (!caja) return;
+        const caja = document.getElementById((r === 'planificacion' || r === 'herramientas') ? 'submenu-' + r : 'submenu-rubro-' + r); if (!caja) return;
         let sueltas = [], grupos = '';
         [...caja.children].forEach(h => {
           if (h.tagName === 'BUTTON') { if (!oculto(h)) sueltas.push(tarjeta(h)); }
@@ -3975,7 +3976,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
     }
     function rubroPanelIr(i) { const b = rpBotones[i]; rubroPanelCerrar(); if (b) b.click(); }
     document.addEventListener('keydown', e => { if (e.key === 'Escape') rubroPanelCerrar(); });
-    document.addEventListener('click', e => { const sb = document.getElementById('sidebar'); if (sb && sb.contains(e.target) && !e.target.closest('#nav-estado-esf, #nav-estado-eri, #nav-planificacion')) rubroPanelCerrar(); });
+    document.addEventListener('click', e => { const sb = document.getElementById('sidebar'); if (sb && sb.contains(e.target) && !e.target.closest('#nav-estado-esf, #nav-estado-eri, #nav-planificacion, #nav-herramientas')) rubroPanelCerrar(); });
 
     function abrirAnalisis(rubro, cuenta) {
       const clave = RUBROS_ANALISIS[rubro] ? rubro : 'activos';
