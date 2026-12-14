@@ -6006,9 +6006,13 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
     }
     function pcHtmlDetenido(m, conInforme) {
       if (!m) return '';
-      const tit = conInforme ? 'Procesado: falta información del cliente' : 'Detenido: falta completar';
-      const intro = conInforme ? '<div class="text-[11px]" style="color:#57534e;margin-top:2px">Claude ya procesó todo lo que permiten los documentos entregados; el informe está en Resultado. Para concluir falta:</div>' : '';
-      return '<div style="margin-top:6px;padding:6px 8px;border-left:3px solid #b45309;background:#faf6ee;border-radius:0 6px 6px 0"><div style="font-size:11px;font-weight:700;color:#8a5a00">' + tit + '</div>' + intro + '<div class="text-[11px]" style="color:#57534e;margin-top:2px">' + escapeHtml(m).replace(/\n/g, '<br>') + '</div><div class="text-[11px]" style="color:#78716c;margin-top:2px">Súbelo en la aplicación y avisa al Socio o Supervisor para que Claude retome el trabajo.</div></div>';
+      const marca = '---REVISAR---', k = String(m).indexOf(marca);
+      const falta = (k >= 0 ? String(m).slice(0, k) : String(m)).trim(), revisar = k >= 0 ? String(m).slice(k + marca.length).trim() : '';
+      const caja = (t, c, col) => '<div class="text-[11px]" style="color:' + col + ';margin-top:4px;font-weight:700">' + t + '</div><div class="text-[11px]" style="color:#57534e;margin-top:1px">' + escapeHtml(c).replace(/\n/g, '<br>') + '</div>';
+      const tit = conInforme ? 'Procesado parcialmente: falta información del cliente' : 'Detenido: falta completar';
+      const intro = conInforme ? '<div class="text-[11px]" style="color:#57534e;margin-top:2px">Claude ya procesó la información subida.</div>' : '';
+      const pie = conInforme ? 'Si subes la información, avisa al Socio o Supervisor para que Claude la revise y concluya. Si no llega, el auditor se encarga de revisar los puntos pendientes.' : 'Súbelo en la aplicación y avisa al Socio o Supervisor para que Claude retome el trabajo.';
+      return '<div style="margin-top:6px;padding:6px 8px;border-left:3px solid #b45309;background:#faf6ee;border-radius:0 6px 6px 0"><div style="font-size:11px;font-weight:700;color:#8a5a00">' + tit + '</div>' + intro + caja(conInforme ? 'Información que falta' : 'Qué falta', falta, '#8a5a00') + (revisar ? caja('Por revisar, explicar o documentar', revisar, '#57534e') : '') + '<div class="text-[11px]" style="color:#78716c;margin-top:4px">' + pie + '</div></div>';
     }
     function pcBarraAvance(p) {
       if (!p || !['solicitado', 'autorizado', 'hecho'].includes(p.estado)) return '';
