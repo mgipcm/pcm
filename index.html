@@ -20863,7 +20863,7 @@ ${cont.innerHTML}
       if (tok === nmE.f104Tok && nmE.tab === 'f104') f104Pintar();
     }
     // Lee los formularios 104 subidos (texto ya extraído en el servidor) y llena los casilleros declarados que aún no tienen valor
-    const F104_CASILLAS = ['411', '412', '413', '414', '415', '416', '419', '429', '435', '483', '510', '511', '520', '521', '564', '601', '602', '605', '609', '615', '617', '618', '619', '699', '721', '723', '725', '727', '729', '731', '799'];
+    const F104_CASILLAS = ['411', '412', '413', '414', '415', '416', '419', '429', '435', '483', '510', '511', '520', '521', '522', '564', '601', '602', '605', '609', '615', '617', '618', '619', '699', '721', '723', '725', '727', '729', '731', '799'];
     const F104_MES_NOM = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'setiembre', 'octubre', 'noviembre', 'diciembre'];
     function f104LeerTexto(txt, nombre, lista) {
       const nm = String(nombre || '').toLowerCase(); let mes = 0;
@@ -23860,34 +23860,39 @@ ${cont.innerHTML}
       if (!nmE.ats || nmE.ats.key !== key) { try { atsCargar(); } catch (x) { } }
       if (!nmE.mv || nmE.mv.key !== key) { try { mvCargar(); } catch (x) { } }
       const MVD = (typeof f104DeMov === 'function') ? f104DeMov() : null, A = nmE.ats && nmE.ats.cargado ? nmE.ats.res || [] : null;
-      nmE.ctTry = (nmE.ctTry || 0) + 1; if ((!MVD || !A) && nmE.ctTry <= 10) setTimeout(() => { if (nmE.tab === 'comptxt' && nmE.ct === S) ctPintar(); }, 2500);
+      nmE.ctTry = (nmE.ctTry || 0) + 1; if (!nmE.f104 && nmE.cliente) { try { f104Cargar(); } catch (x) { } }
+      const F4 = nmE.f104 && nmE.f104.cargado ? nmE.f104.dec || {} : null;
+      if ((!MVD || !A || !F4) && nmE.ctTry <= 10) setTimeout(() => { if (nmE.tab === 'comptxt' && nmE.ct === S) ctPintar(); }, 2500);
       const N = x => Number(x) || 0, R2 = x => Math.round(N(x) * 100) / 100, TOL = 0.5, RCOL = '#b42318';
       const f2 = x => { x = R2(x); return x === 0 ? '<span style="color:#c4c4bd">0.00</span>' : x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
       const dif = (a, b) => { const d = R2(a - b); return Math.abs(d) > TOL ? '<b style="color:' + RCOL + '">' + f2(d) + '</b>' : f2(d); };
-      let cuerpo = '', T = { n: 0, base: 0, iva: 0, total: 0 }, hay = false;
+      let cuerpo = '', T = { n: 0, base: 0, iva: 0, total: 0, d104: 0, iva104: 0, hay104: false }, hay = false;
       for (let m = 1; m <= 12; m++) {
         const fm = S.filas.filter(x => Number(x.mes) === m); if (!fm.length) continue; hay = true;
         const val = fm.filter(x => !x.excluido), nEx = fm.length - val.length;
         const base = val.reduce((s, x) => s + N(x.base), 0), iva = val.reduce((s, x) => s + N(x.iva), 0), tot = val.reduce((s, x) => s + N(x.total), 0);
         T.n += val.length; T.base += base; T.iva += iva; T.total += tot;
+        const dm = F4 && F4[m] && F4[m]['520'] !== undefined && F4[m]['520'] !== null ? F4[m] : null, d104 = dm ? N(dm['520']) + N(dm['522']) : null;
+        if (d104 !== null) { T.d104 += d104; T.hay104 = true; T.iva104 += iva; }
         const rep = A ? A.find(x => x.mes === m && x.tipo === 'C') : null, abierto = !!S.abiertos[m];
         cuerpo += '<tr class="ctm" onclick="ctToggle(' + m + ')" style="cursor:pointer"><td class="mes"><span style="display:inline-block;width:12px;color:#8a8a82">' + (abierto ? '▾' : '▸') + '</span>' + F104_MESES[m - 1] + '</td><td class="n">' + val.length + (nEx ? ' <span style="color:#8a8a82;font-size:10.5px">(+' + nEx + ' retenciones)</span>' : '') + '</td><td class="n">' + f2(base) + '</td><td class="n">' + f2(iva) + '</td><td class="n">' + f2(tot) + '</td>'
           + '<td class="n">' + (rep ? f2(rep.iva) : '—') + '</td><td class="n">' + (rep ? dif(iva, N(rep.iva)) : '—') + '</td><td class="n">' + (MVD ? f2(MVD.comp[m - 1]) : '—') + '</td><td class="n">' + (MVD ? dif(iva, MVD.comp[m - 1]) : '—') + '</td>'
+          + '<td class="n">' + (d104 !== null ? f2(d104) : '—') + '</td><td class="n">' + (d104 !== null ? dif(iva, d104) : '—') + '</td><td class="n">' + (d104 !== null && MVD ? dif(MVD.comp[m - 1], d104) : '—') + '</td>'
           + '<td class="n"><a href="#" onclick="event.stopPropagation();ctBorrarMes(' + m + ');return false" style="font-size:11px;color:#8a8a82;text-decoration:underline">borrar</a></td></tr>';
         if (abierto) {
-          cuerpo += '<tr><td colspan="10" style="padding:0 0 0 18px;background:#fbfaf7"><table class="ct" style="width:100%"><thead><tr><th>Fecha</th><th>RUC</th><th style="text-align:left">Proveedor</th><th>Tipo</th><th>Serie</th><th>Valor sin impuestos</th><th>IVA</th><th>Importe total</th></tr></thead><tbody>'
+          cuerpo += '<tr><td colspan="13" style="padding:0 0 0 18px;background:#fbfaf7"><table class="ct" style="width:100%"><thead><tr><th>Fecha</th><th>RUC</th><th style="text-align:left">Proveedor</th><th>Tipo</th><th>Serie</th><th>Valor sin impuestos</th><th>IVA</th><th>Importe total</th></tr></thead><tbody>'
             + fm.map(x => '<tr' + (x.excluido ? ' style="color:#8a8a82"' : '') + '><td>' + e(String(x.fecha || '').slice(0, 10)) + '</td><td>' + e(x.ruc) + '</td><td style="text-align:left;white-space:normal">' + e(x.razon) + '</td><td style="text-align:left">' + e(x.tipo) + (x.excluido ? ' (no suma)' : '') + '</td><td>' + e(x.serie) + '</td><td class="n">' + f2(x.base) + '</td><td class="n">' + f2(x.iva) + '</td><td class="n">' + f2(x.total) + '</td></tr>').join('')
             + '</tbody></table></td></tr>';
         }
       }
-      const totFila = hay ? '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + T.n + '</td><td class="n">' + f2(T.base) + '</td><td class="n">' + f2(T.iva) + '</td><td class="n">' + f2(T.total) + '</td><td></td><td></td><td></td><td></td><td></td></tr>' : '';
-      const H = '<tr><th class="mes" style="text-align:left">Mes</th><th>Comprobantes</th><th>Valor sin impuestos</th><th>IVA</th><th>Importe total</th><th>IVA según reporte de compras</th><th>TXT menos reporte</th><th>IVA compras en libros</th><th>TXT menos libros</th><th></th></tr>';
+      const totFila = hay ? '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + T.n + '</td><td class="n">' + f2(T.base) + '</td><td class="n">' + f2(T.iva) + '</td><td class="n">' + f2(T.total) + '</td><td></td><td></td><td></td><td></td>' + (T.hay104 ? '<td class="n">' + f2(T.d104) + '</td><td class="n">' + dif(T.iva104, T.d104) + '</td><td></td>' : '<td></td><td></td><td></td>') + '<td></td></tr>' : '';
+      const H = '<tr><th class="mes" style="text-align:left">Mes</th><th>Comprobantes</th><th>Valor sin impuestos</th><th>IVA</th><th>Importe total</th><th>IVA según reporte de compras</th><th>TXT menos reporte</th><th>IVA compras en libros</th><th>TXT menos libros</th><th>IVA compras según 104 (520 + 522)</th><th>TXT menos 104</th><th>Libros menos 104</th><th></th></tr>';
       c.innerHTML = '<style>.ct{border-collapse:collapse;font-size:12px;color:#2b2b27}.ct th{background:#f4f4f1;border:1px solid #dfdfdb;padding:3px 6px;font-weight:700;font-size:10.5px;text-align:center;line-height:1.25}.ct td{border:1px solid #ececE8;padding:2px 6px;white-space:nowrap}.ct td.n{text-align:right;font-variant-numeric:tabular-nums}.ct td.mes,.ct th.mes{text-align:left;font-weight:600;min-width:100px}.ct tr.tot td{font-weight:700;background:#f4f4f1}</style>'
         + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Compras del archivo TXT del SRI (comprobantes recibidos)</div><div style="font-size:12px;color:#6b6b63;margin-top:2px;line-height:1.5">Suba el archivo TXT de comprobantes recibidos que se descarga del portal del SRI (puede elegir varios). La aplicación detecta el mes de cada comprobante por su fecha de emisión y arma el total por mes; al hacer clic en un mes se despliega el detalle. Las notas de crédito restan y las retenciones no suman. Si vuelve a subir un mes, reemplaza el anterior. Se compara el IVA contra el reporte de compras (Excel) y contra el IVA en compras de los libros.</div></div>'
         + '<div style="padding:8px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label style="font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:5px 12px;background:#fff;cursor:' + (S.busy ? 'wait' : 'pointer') + '">' + (S.busy ? 'Procesando…' : 'Subir archivo TXT de compras') + '<input type="file" accept=".txt,.csv" multiple style="display:none" ' + (S.busy ? 'disabled ' : '') + 'onchange="ctSubir(this)"></label></div>'
         + (S.error ? '<div style="padding:4px 14px;font-size:12px;color:#b42318">' + e(S.error) + '</div>' : '')
         + (S.log.length ? '<div style="padding:2px 14px 6px;font-size:12px;color:#4a4a44;line-height:1.6">' + S.log.map(l => '<div>' + e(l) + '</div>').join('') + '</div>' : '')
-        + (hay ? '<div style="padding:4px 14px 14px;overflow-x:auto"><table class="ct" style="min-width:980px;width:100%"><thead>' + H + '</thead><tbody>' + cuerpo + totFila + '</tbody></table></div>' : '<p class="text-xs text-slate-500 p-4">Aún no hay compras cargadas desde un archivo TXT para este cliente, año y visita.</p>');
+        + (hay ? '<div style="padding:4px 14px 14px;overflow-x:auto"><table class="ct" style="min-width:1250px;width:100%"><thead>' + H + '</thead><tbody>' + cuerpo + totFila + '</tbody></table></div>' : '<p class="text-xs text-slate-500 p-4">Aún no hay compras cargadas desde un archivo TXT para este cliente, año y visita.</p>');
     }
     function nmPintar() {
       flechasLados('sec-nomina', 'nm-panel');
