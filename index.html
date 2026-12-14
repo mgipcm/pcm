@@ -5339,7 +5339,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
           '<td class="p-3 border-r border-slate-200"><div class="font-bold text-slate-800">' + escapeHtml(nom) + '</div><div class="text-[11px] text-slate-500">' + p.anio + ' · ' + (p.visita === 'preliminar' ? 'Visita preliminar' : 'Visita final') + '</div></td>' +
           '<td class="p-3 border-r border-slate-200 font-medium text-slate-800">' + escapeHtml((c ? c.cuenta : p.sumaria) + (p.hoja ? ' · ' + pcNombreHoja(p.hoja) : '')) + '</td>' +
           '<td class="p-3 border-r border-slate-200">' + htmlArchivosPedido(p, true) + (notaPedidoVisible(p.nota) ? '<div class="text-[11px] text-slate-500 mt-1">' + escapeHtml(notaPedidoVisible(p.nota)) + '</div>' : '') + '</td>' +
-          '<td class="p-3 border-r border-slate-200"><span class="' + est[1] + '">' + est[0] + '</span>' + (detalle ? '<div class="text-[11px] text-slate-500 mt-1">' + detalle + '</div>' : '') + (p.estado === 'autorizado' ? (p.detenido_motivo ? pcHtmlDetenido(p.detenido_motivo, !!p.resultado_id) : pcBarraAvance(p)) : '') + '</td>' +
+          '<td class="p-3 border-r border-slate-200"><span class="' + est[1] + '">' + est[0] + '</span>' + (detalle ? '<div class="text-[11px] text-slate-500 mt-1">' + detalle + '</div>' : '') + (p.estado === 'autorizado' ? (p.detenido_motivo ? pcHtmlDetenido(p.detenido_motivo, !!p.resultado_id || Number(p.progreso) >= 100) : pcBarraAvance(p)) : '') + '</td>' +
           '<td class="p-3 text-center whitespace-nowrap">' + acc + '</td></tr>';
       }).join('');
     }
@@ -5400,7 +5400,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
           '<td class="p-3 border-r border-slate-200 font-medium text-slate-800">' + escapeHtml((c ? c.cuenta : p.sumaria) + (p.hoja ? ' · ' + pcNombreHoja(p.hoja) : '')) + '</td>' +
           '<td class="p-3 border-r border-slate-200">' + htmlArchivosPedido(p, true) + (notaPedidoVisible(p.nota) ? '<div class="text-[11px] text-slate-500 mt-1">' + escapeHtml(notaPedidoVisible(p.nota)) + '</div>' : '') + '</td>' +
           '<td class="p-3 border-r border-slate-200 text-[11px] text-slate-600">' + escapeHtml(p.solicitado_por || '') + '<div class="text-slate-400">' + fechaHoraCorta(p.created_at) + '</div></td>' +
-          '<td class="p-3 border-r border-slate-200"><span class="' + est[1] + '">' + est[0] + '</span>' + (detalle ? '<div class="text-[11px] text-slate-500 mt-1">' + detalle + '</div>' : '') + (p.estado === 'autorizado' ? (p.detenido_motivo ? pcHtmlDetenido(p.detenido_motivo, !!p.resultado_id) : pcBarraAvance(p)) : '') + (p.resumen_resultado ? '<div class="text-[11px] text-slate-600 mt-1">' + escapeHtml(p.resumen_resultado) + '</div>' : '') + '</td>' +
+          '<td class="p-3 border-r border-slate-200"><span class="' + est[1] + '">' + est[0] + '</span>' + (detalle ? '<div class="text-[11px] text-slate-500 mt-1">' + detalle + '</div>' : '') + (p.estado === 'autorizado' ? (p.detenido_motivo ? pcHtmlDetenido(p.detenido_motivo, !!p.resultado_id || Number(p.progreso) >= 100) : pcBarraAvance(p)) : '') + (p.resumen_resultado ? '<div class="text-[11px] text-slate-600 mt-1">' + escapeHtml(p.resumen_resultado) + '</div>' : '') + '</td>' +
           '<td class="p-3 text-center whitespace-nowrap">' + acc + '</td></tr>';
       });
       tb.innerHTML = lista.map((p, n) => ({ t: p.created_at || '', h: filasP[n] })).concat(htmlRev).sort((x, y) => String(y.t).localeCompare(String(x.t))).map(x => x.h).join('');
@@ -6001,7 +6001,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
     // Barra de avance del pedido: etapas reales (enviado, autorizado, Claude trabajando, listo)
     // Estado que se muestra del pedido: si Claude ya dejó el informe y solo falta información del cliente, se dice así
     function pcEstadoPedido(p) {
-      if (p && p.estado === 'autorizado' && p.detenido_motivo && p.resultado_id) return ['Procesado parcialmente: falta información del cliente', 'pill-origen rev ic-claude'];
+      if (p && p.estado === 'autorizado' && p.detenido_motivo && (p.resultado_id || Number(p.progreso) >= 100)) return ['Procesado parcialmente: falta información del cliente', 'pill-origen rev ic-claude'];
       return ESTADOS_PEDIDO[p.estado] || [p.estado, 'pill-origen'];
     }
     function pcHtmlDetenido(m, conInforme) {
