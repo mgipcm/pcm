@@ -464,9 +464,9 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
 
       <nav class="p-3 space-y-1">
         <div class="space-y-1">
-          <button onclick="tabAlternar()" id="nav-tablero" class="w-full flex items-center px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition"><span>Mi tablero</span><span id="icon-tablero" class="ml-auto text-[10px]">▸</span></button>
+          <button onclick="tabAlternar()" id="nav-tablero" class="w-full flex items-center px-3 py-2.5 rounded-xl text-[14px] font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition"><span>Mi tablero</span><span id="icon-tablero" class="ml-auto text-[10px]">▸</span></button>
           <div>
-          <button onclick="estadoPanelAbrir('plan')" id="nav-planificacion" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition">
+          <button onclick="estadoPanelAbrir('plan')" id="nav-planificacion" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[14px] font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition">
             <div class="flex items-center gap-3">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Auditoría/Planificación</span>
             </div>
@@ -490,7 +490,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         </div>
 
         <div class="space-y-1">
-          <button onclick="estadoPanelAbrir('claves')" id="nav-analisis" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition">
+          <button onclick="estadoPanelAbrir('claves')" id="nav-analisis" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[14px] font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition">
             <div class="flex items-center gap-3">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span>Auditoría/Análisis Claves</span>
             </div>
@@ -501,7 +501,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         </div>
 
         <div class="space-y-1">
-          <button onclick="estadoPanelAbrir('herr')" id="nav-herramientas" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition">
+          <button onclick="estadoPanelAbrir('herr')" id="nav-herramientas" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[14px] font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition">
             <div class="flex items-center gap-3">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.5 17.3V20.5h3.2v-2h2v-2h2l1.9-1.9a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.2-.6-.6-2.2z"/></svg><span>Herramientas de auditoría</span>
             </div>
@@ -540,7 +540,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         </div>
 
         <div class="space-y-1 pt-2 mt-2 border-t border-slate-800">
-          <button onclick="toggleSubmenuConfig()" id="nav-config" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition">
+          <button onclick="toggleSubmenuConfig()" id="nav-config" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[14px] font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition">
             <div class="flex items-center gap-3">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Configuración</span>
             </div>
