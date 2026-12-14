@@ -1205,6 +1205,8 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         <div class="text-[13px] font-semibold text-slate-800">Subir el mayor contable</div>
         <p class="text-xs text-slate-600">Formatos: un CSV comprimido en zip (lo más liviano y seguro; sirve aun para mayores de cientos de MB), CSV, Excel o PDF. Si el cliente te entrega un mayor corregido, súbelo y borra el anterior.</p>
         <div class="flex flex-wrap items-center gap-2">
+          <label class="text-xs font-semibold text-slate-600" for="mc-fecha">Fecha de corte del mayor</label>
+          <input type="date" id="mc-fecha" oninput="this.dataset.t='1'" class="p-1.5 bg-white border border-slate-300 rounded-lg text-xs outline-none">
           <input type="file" id="mc-archivo" accept=".zip,.csv,.xlsx,.xls,.pdf,.txt" class="text-xs">
           <button type="button" id="mc-btn-subir" onclick="mcSubir()" class="px-3 py-1.5 rounded-lg text-xs transition bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold">Subir y leer</button>
         </div>
@@ -14643,6 +14645,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       const caja = document.getElementById('mc-lista'), sub = document.getElementById('mc-subir');
       if (!cli) { sub.classList.add('hidden'); caja.innerHTML = '<p class="text-xs text-slate-500">Elige un cliente para ver su mayor contable.</p>'; return; }
       sub.classList.remove('hidden');
+      { const fcI = document.getElementById('mc-fecha'), kk = cli + '|' + anio + '|' + vis; if (fcI) { if (fcI.dataset.k !== kk) { fcI.dataset.k = kk; fcI.dataset.t = ''; fcI.value = ''; } if (fcI.dataset.t !== '1') pcFechaCorteBalance(cli, anio, vis).then(v => { if (fcI.dataset.t !== '1' && fcI.dataset.k === kk) fcI.value = v || ''; }); } }
       const { data: arch, error } = await supabaseClient.from('pedidos_claude_archivos').select('*').is('pedido_id', null).eq('cliente_id', cli).eq('anio', Number(anio)).eq('visita', vis).eq('etiqueta', MC_ETQ).is('eliminado_at', null).order('created_at', { ascending: false });
       if (mi !== mcToken) return;
       if (error) { caja.innerHTML = '<p class="text-xs text-red-600 font-bold">No se pudo cargar: ' + escapeHtml(error.message || '') + '</p>'; return; }
@@ -14683,7 +14686,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         const vence = l && l.ultimo_uso_at ? new Date(new Date(l.ultimo_uso_at).getTime() + MC_DIAS * 86400000) : null;
         const color = est.ok ? '#1d6b3a' : (est.error ? '#b42318' : '#8a5a00');
         const cruceHtml = mcCruceHtml(a.id, est.cruce, est.saldos);
-        return '<tr style="border-top:1px solid #e5e5e0"><td class="px-2 py-1.5 text-xs">' + escapeHtml(a.nombre) + '<div class="text-[10px] text-slate-500">' + tamanoLegible(a.tamano) + ' · subido por ' + escapeHtml(a.subido_por || '') + ' el ' + mcFecha(a.created_at) + '</div></td>' +
+        return '<tr style="border-top:1px solid #e5e5e0"><td class="px-2 py-1.5 text-xs">' + escapeHtml(a.nombre) + '<div class="text-[10px] text-slate-500">' + tamanoLegible(a.tamano) + ' · subido por ' + escapeHtml(a.subido_por || '') + ' el ' + mcFecha(a.created_at) + '</div><div class="text-[11px] mt-1" style="color:' + (a.fecha_corte ? '#44443f' : '#b42318') + '">Fecha de corte: <input type="date" value="' + escapeHtml(String(a.fecha_corte || '').slice(0, 10)) + '" onchange="mcFechaGuardar(\'' + a.id + '\',this.value)" style="border:1px solid #d4d4cd;border-radius:6px;padding:1px 4px;font-size:11px;background:#fff">' + (a.fecha_corte ? '' : ' <b>falta</b>') + '</div></td>' +
           '<td class="px-2 py-1.5 text-xs" style="color:' + color + '">' + escapeHtml(est.txt) + '</td>' +
           '<td class="px-2 py-1.5 text-xs text-slate-600">' + (est.ok && vence ? 'Hasta el ' + mcFecha(vence.toISOString()) + ' si no se usa' : '') + '</td>' +
           '<td class="px-2 py-1.5 text-xs text-right whitespace-nowrap"><button type="button" class="font-bold text-slate-700 hover:underline mr-3" onclick="descargarArchivoPedido(\'' + a.ruta.replace(/'/g, "\\'") + '\',\'' + a.nombre.replace(/'/g, "\\'") + '\')">Descargar</button><button type="button" class="font-bold hover:underline" style="color:#b42318" onclick="mcBorrar(\'' + a.id + '\')">Borrar</button></td></tr>' + cruceHtml;
@@ -14701,17 +14704,24 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       const dec = (t, mal) => { msg.textContent = t || ''; msg.className = 'text-[11px] min-h-[1rem] ' + (mal ? 'text-red-600 font-bold' : 'text-slate-500'); };
       if (!cli) { dec('Elige primero el cliente.', true); return; }
       if (!f) { dec('Elige el archivo del mayor contable.', true); return; }
+      const fcorte = (document.getElementById('mc-fecha') || {}).value || '';
+      if (!fcorte) { dec('Indica la fecha de corte del mayor (hasta qué fecha llega el mayor).', true); return; }
       const seguro = f.name.replace(/[^A-Za-z0-9._-]+/g, '_'), ruta = 'mayores/' + cli + '/' + anio + '-' + vis + '/' + Date.now() + '-' + seguro;
       btn.disabled = true; dec('Subiendo ' + f.name + ' (' + tamanoLegible(f.size) + '). No cierres esta pantalla…');
       try {
         const up = await supabaseClient.storage.from('pedidos-claude').upload(ruta, f, { contentType: f.type || 'application/octet-stream' });
         if (up.error) throw new Error(/exceed|maximum|size|payload/i.test(up.error.message || '') ? 'El archivo es demasiado grande para subirlo (' + tamanoLegible(f.size) + '). Comprímelo en zip (un CSV dentro de un zip es lo más liviano).' : (up.error.message || 'No se pudo subir'));
-        const ins = await supabaseClient.from('pedidos_claude_archivos').insert([{ pedido_id: null, cliente_id: cli, anio: Number(anio), visita: vis, nombre: f.name, ruta, tamano: f.size, tipo: f.type || '', subido_por: nombreUsuarioActivo(), etiqueta: MC_ETQ }]);
+        const ins = await supabaseClient.from('pedidos_claude_archivos').insert([{ pedido_id: null, cliente_id: cli, anio: Number(anio), visita: vis, nombre: f.name, ruta, tamano: f.size, tipo: f.type || '', subido_por: nombreUsuarioActivo(), etiqueta: MC_ETQ, fecha_corte: fcorte }]);
         if (ins.error) { await supabaseClient.storage.from('pedidos-claude').remove([ruta]); throw new Error(ins.error.message || 'No se pudo registrar el archivo'); }
         inp.value = ''; dec('Subido. La aplicación lo está leyendo; puede tardar unos minutos si es pesado. Puedes seguir trabajando.');
         mcCargar();
       } catch (e) { dec(e.message || String(e), true); }
       btn.disabled = false;
+    }
+    async function mcFechaGuardar(id, v) {
+      const r = await supabaseClient.from('pedidos_claude_archivos').update({ fecha_corte: v || null }).eq('id', id);
+      if (r.error) { alert('No se pudo guardar la fecha de corte: ' + (r.error.message || '')); return; }
+      mcCargar();
     }
     async function mcBorrar(id) {
       if (!await confirmarApp('¿Borrar este mayor contable? Los análisis ya hechos no se pierden, pero para nuevos análisis habría que subirlo otra vez.')) return;
