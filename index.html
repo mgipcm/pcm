@@ -4936,9 +4936,9 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         const visible = ['sec-pedidos-claude', 'sec-aprobaciones-claude'].some(id => { const e = document.getElementById(id); return e && !e.classList.contains('hidden'); });
         if (!visible) { pcProgramarAvanceLista(); return; }
         const ids = pedidosClaude.filter(p => p.estado === 'autorizado').map(p => p.id);
-        const { data } = await supabaseClient.from('pedidos_claude').select('id, estado, progreso, progreso_texto, detenido_motivo').in('id', ids);
+        const { data } = await supabaseClient.from('pedidos_claude').select('id, estado, progreso, progreso_texto, detenido_motivo, resultado_id').in('id', ids);
         let cambio = false;
-        (data || []).forEach(d => { const p = pedidosClaude.find(x => x.id === d.id); if (!p) return; if (p.estado !== d.estado) cambio = true; p.progreso = d.progreso; p.progreso_texto = d.progreso_texto; p.detenido_motivo = d.detenido_motivo; });
+        (data || []).forEach(d => { const p = pedidosClaude.find(x => x.id === d.id); if (!p) return; if (p.estado !== d.estado) cambio = true; p.progreso = d.progreso; p.progreso_texto = d.progreso_texto; p.detenido_motivo = d.detenido_motivo; p.resultado_id = d.resultado_id; });
         if (cambio) { cargarPedidosClaude(); return; }
         pintarPedidosClaude(); try { pintarMisPedidos(); } catch (e) { }
         pcProgramarAvanceLista();
@@ -5328,7 +5328,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       if (!lista.length) { tb.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-slate-400">Aún no has hecho pedidos.</td></tr>'; return; }
       tb.innerHTML = lista.map(p => {
         const cli = buscarClienteNombre(p.cliente_id), nom = cli ? (cli.nombre_corto || cli.nombre_completo || p.cliente_id) : p.cliente_id;
-        const c = catalogoCuentas.find(k => k.sumaria === p.sumaria), est = ESTADOS_PEDIDO[p.estado] || [p.estado, 'pill-origen'];
+        const c = catalogoCuentas.find(k => k.sumaria === p.sumaria), est = pcEstadoPedido(p);
         const detalle = p.estado === 'autorizado' || p.estado === 'hecho' ? 'Autorizó ' + escapeHtml(p.autorizado_por || '') + (p.autorizado_at ? ' · ' + fechaHoraCorta(p.autorizado_at) : '') + (p.estado === 'autorizado' && !(Number(p.progreso) > 0) && !p.detenido_motivo ? '<br>Claude lo recoge en su próxima revisión (' + pcProxRevision() + ')' : '') : (p.estado === 'rechazado' ? 'Motivo: ' + escapeHtml(p.motivo_rechazo || '—') : '');
         const btn = (fn, txt, cls) => '<button type="button" onclick="' + fn + '(\'' + p.id + '\')" class="px-3 py-1.5 text-[11px] rounded-lg transition ' + cls + ' font-medium">' + txt + '</button>';
         let acc = '';
@@ -5339,7 +5339,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
           '<td class="p-3 border-r border-slate-200"><div class="font-bold text-slate-800">' + escapeHtml(nom) + '</div><div class="text-[11px] text-slate-500">' + p.anio + ' · ' + (p.visita === 'preliminar' ? 'Visita preliminar' : 'Visita final') + '</div></td>' +
           '<td class="p-3 border-r border-slate-200 font-medium text-slate-800">' + escapeHtml((c ? c.cuenta : p.sumaria) + (p.hoja ? ' · ' + pcNombreHoja(p.hoja) : '')) + '</td>' +
           '<td class="p-3 border-r border-slate-200">' + htmlArchivosPedido(p, true) + (notaPedidoVisible(p.nota) ? '<div class="text-[11px] text-slate-500 mt-1">' + escapeHtml(notaPedidoVisible(p.nota)) + '</div>' : '') + '</td>' +
-          '<td class="p-3 border-r border-slate-200"><span class="' + est[1] + '">' + est[0] + '</span>' + (detalle ? '<div class="text-[11px] text-slate-500 mt-1">' + detalle + '</div>' : '') + (p.estado === 'autorizado' ? (p.detenido_motivo ? pcHtmlDetenido(p.detenido_motivo) : pcBarraAvance(p)) : '') + '</td>' +
+          '<td class="p-3 border-r border-slate-200"><span class="' + est[1] + '">' + est[0] + '</span>' + (detalle ? '<div class="text-[11px] text-slate-500 mt-1">' + detalle + '</div>' : '') + (p.estado === 'autorizado' ? (p.detenido_motivo ? pcHtmlDetenido(p.detenido_motivo, !!p.resultado_id) : pcBarraAvance(p)) : '') + '</td>' +
           '<td class="p-3 text-center whitespace-nowrap">' + acc + '</td></tr>';
       }).join('');
     }
@@ -5384,7 +5384,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       const aut = puedeAutorizarPedidos(), miNombre = nombreUsuarioActivo();
       const filasP = lista.map(p => {
         const cli = buscarClienteNombre(p.cliente_id), nom = cli ? (cli.nombre_corto || cli.nombre_completo || p.cliente_id) : p.cliente_id;
-        const c = catalogoCuentas.find(k => k.sumaria === p.sumaria), est = ESTADOS_PEDIDO[p.estado] || [p.estado, 'pill-origen'];
+        const c = catalogoCuentas.find(k => k.sumaria === p.sumaria), est = pcEstadoPedido(p);
         const detalle = p.estado === 'autorizado' || p.estado === 'hecho' ? 'Autorizó ' + escapeHtml(p.autorizado_por || '') + (p.autorizado_at ? ' · ' + fechaHoraCorta(p.autorizado_at) : '') + (p.estado === 'autorizado' && !(Number(p.progreso) > 0) && !p.detenido_motivo ? '<br>Claude lo recoge en su próxima revisión (' + pcProxRevision() + ')' : '') : (p.estado === 'rechazado' ? 'Motivo: ' + escapeHtml(p.motivo_rechazo || '—') : '');
         let acc = '';
         if (p.estado === 'solicitado') {
@@ -5400,7 +5400,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
           '<td class="p-3 border-r border-slate-200 font-medium text-slate-800">' + escapeHtml((c ? c.cuenta : p.sumaria) + (p.hoja ? ' · ' + pcNombreHoja(p.hoja) : '')) + '</td>' +
           '<td class="p-3 border-r border-slate-200">' + htmlArchivosPedido(p, true) + (notaPedidoVisible(p.nota) ? '<div class="text-[11px] text-slate-500 mt-1">' + escapeHtml(notaPedidoVisible(p.nota)) + '</div>' : '') + '</td>' +
           '<td class="p-3 border-r border-slate-200 text-[11px] text-slate-600">' + escapeHtml(p.solicitado_por || '') + '<div class="text-slate-400">' + fechaHoraCorta(p.created_at) + '</div></td>' +
-          '<td class="p-3 border-r border-slate-200"><span class="' + est[1] + '">' + est[0] + '</span>' + (detalle ? '<div class="text-[11px] text-slate-500 mt-1">' + detalle + '</div>' : '') + (p.estado === 'autorizado' ? (p.detenido_motivo ? pcHtmlDetenido(p.detenido_motivo) : pcBarraAvance(p)) : '') + (p.resumen_resultado ? '<div class="text-[11px] text-slate-600 mt-1">' + escapeHtml(p.resumen_resultado) + '</div>' : '') + '</td>' +
+          '<td class="p-3 border-r border-slate-200"><span class="' + est[1] + '">' + est[0] + '</span>' + (detalle ? '<div class="text-[11px] text-slate-500 mt-1">' + detalle + '</div>' : '') + (p.estado === 'autorizado' ? (p.detenido_motivo ? pcHtmlDetenido(p.detenido_motivo, !!p.resultado_id) : pcBarraAvance(p)) : '') + (p.resumen_resultado ? '<div class="text-[11px] text-slate-600 mt-1">' + escapeHtml(p.resumen_resultado) + '</div>' : '') + '</td>' +
           '<td class="p-3 text-center whitespace-nowrap">' + acc + '</td></tr>';
       });
       tb.innerHTML = lista.map((p, n) => ({ t: p.created_at || '', h: filasP[n] })).concat(htmlRev).sort((x, y) => String(y.t).localeCompare(String(x.t))).map(x => x.h).join('');
@@ -5999,9 +5999,16 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       return '<div class="pc-aviso p-8 text-center text-sm text-slate-600 space-y-3" data-sum="' + e(sumaria) + '" data-cli="' + e(cli) + '" data-anio="' + e(anio) + '" data-vis="' + e(vis) + '" data-hoja="' + e(hoja) + '"><p>Aún no hay información cargada para esta cuenta, cliente, año y visita.<br>Para comenzar, realiza un pedido de análisis.</p><button type="button" onclick="pcIrAPedido(\'' + e(sumaria) + '\', \'' + e(cli) + '\', \'' + e(anio) + '\', \'' + e(vis) + '\', \'' + e(hoja) + '\')" class="px-4 py-2 bg-slate-200 text-slate-900 hover:bg-slate-300 rounded-lg text-xs font-bold transition ic-claude">Realizar pedido</button></div>';
     }
     // Barra de avance del pedido: etapas reales (enviado, autorizado, Claude trabajando, listo)
-    function pcHtmlDetenido(m) {
+    // Estado que se muestra del pedido: si Claude ya dejó el informe y solo falta información del cliente, se dice así
+    function pcEstadoPedido(p) {
+      if (p && p.estado === 'autorizado' && p.detenido_motivo && p.resultado_id) return ['Procesado parcialmente: falta información del cliente', 'pill-origen rev ic-claude'];
+      return ESTADOS_PEDIDO[p.estado] || [p.estado, 'pill-origen'];
+    }
+    function pcHtmlDetenido(m, conInforme) {
       if (!m) return '';
-      return '<div style="margin-top:6px;padding:6px 8px;border-left:3px solid #b45309;background:#faf6ee;border-radius:0 6px 6px 0"><div style="font-size:11px;font-weight:700;color:#8a5a00">Detenido: falta completar</div><div class="text-[11px]" style="color:#57534e;margin-top:2px">' + escapeHtml(m).replace(/\n/g, '<br>') + '</div><div class="text-[11px]" style="color:#78716c;margin-top:2px">Súbelo en la aplicación y avisa al Socio o Supervisor para que Claude retome el trabajo.</div></div>';
+      const tit = conInforme ? 'Procesado: falta información del cliente' : 'Detenido: falta completar';
+      const intro = conInforme ? '<div class="text-[11px]" style="color:#57534e;margin-top:2px">Claude ya procesó todo lo que permiten los documentos entregados; el informe está en Resultado. Para concluir falta:</div>' : '';
+      return '<div style="margin-top:6px;padding:6px 8px;border-left:3px solid #b45309;background:#faf6ee;border-radius:0 6px 6px 0"><div style="font-size:11px;font-weight:700;color:#8a5a00">' + tit + '</div>' + intro + '<div class="text-[11px]" style="color:#57534e;margin-top:2px">' + escapeHtml(m).replace(/\n/g, '<br>') + '</div><div class="text-[11px]" style="color:#78716c;margin-top:2px">Súbelo en la aplicación y avisa al Socio o Supervisor para que Claude retome el trabajo.</div></div>';
     }
     function pcBarraAvance(p) {
       if (!p || !['solicitado', 'autorizado', 'hecho'].includes(p.estado)) return '';
