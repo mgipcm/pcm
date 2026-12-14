@@ -2321,6 +2321,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       <p id="nm-aviso" class="text-xs text-slate-500 border border-dashed border-slate-300 rounded-xl p-4">Selecciona el cliente para comenzar.</p>
       <div id="nm-espacio" class="hidden space-y-2">
         <div id="nm-tabs" class="flex flex-wrap gap-1 p-1.5 bg-white border border-slate-200 rounded-2xl"></div>
+        <div id="iv-shell" class="hidden"></div>
         <div id="nm-panel" class="overflow-x-auto border border-slate-200 rounded-xl shadow-sm bg-white"></div>
       </div>
     </section>
@@ -3652,14 +3653,14 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       }
 
       const claveLinea = (seccion === 'analisis' && cuenta) ? (cuenta === 'equivalentes' ? 'concil' : 'cta:' + cuenta) : (seccion === 'aprobaciones-claude' ? 'pedidos-claude' : seccion);
-      if ((seccion === 'sumarias' || seccion === 'pendientes' || seccion === 'claude-revisar' || seccion === 'pedidos-claude' || seccion === 'aprobaciones-claude' || seccion === 'arrend' || seccion === 'import2' || seccion === 'nomina' || seccion === 'nomina2' || seccion === 'impuestos' || seccion === 'obligaciones' || seccion === 'pasivosimp' || seccion === 'ppe' || seccion === 'gastos' || seccion === 'ingresos' || seccion === 'concil' || (seccion === 'analisis' && cuenta)) && !herramientaHabilitada(claveLinea)) { avisarEnDesarrollo(); return; }
+      if ((seccion === 'sumarias' || seccion === 'pendientes' || seccion === 'claude-revisar' || seccion === 'pedidos-claude' || seccion === 'aprobaciones-claude' || seccion === 'arrend' || seccion === 'import2' || seccion === 'nomina' || seccion === 'nomina2' || seccion === 'impuestos2' || seccion === 'impuestos' || seccion === 'obligaciones' || seccion === 'pasivosimp' || seccion === 'ppe' || seccion === 'gastos' || seccion === 'ingresos' || seccion === 'concil' || (seccion === 'analisis' && cuenta)) && !herramientaHabilitada(claveLinea)) { avisarEnDesarrollo(); return; }
       if (!herramientaHabilitada(seccion === 'aprobaciones-claude' ? 'pedidos-claude' : seccion)) {
         if (seccion === 'auditoria') seccion = 'desarrollo'; // pantalla principal: se muestra un aviso en vez de un mensaje emergente
         else { avisarEnDesarrollo(); return; }
       }
       if (!['clientes', 'usuarios', 'cuentas', 'habilitar', 'historial', 'medidor', 'programas'].includes(seccion)) guardarVista({ seccion: seccion, sub: sub || null, cuenta: cuenta || null });
 
-      const secciones = ['desarrollo', 'clientes', 'usuarios', 'cuentas', 'habilitar', 'historial', 'medidor', 'programas', 'sumarias', 'mayor-contable', 'pendientes', 'claude-revisar', 'pedidos-claude', 'aprobaciones-claude', 'flujo', 'auditoria', 'analisis', 'visitas', 'asignacion', 'indices', 'mayor', 'contratos', 'arrend', 'import2', 'nomina', 'nomina2', 'impuestos', 'obligaciones', 'pasivosimp', 'ppe', 'gastos', 'ingresos', 'concil', 'pce', 'reuniones', 'elabinforme', 'revinforme', 'mas-herramientas'];
+      const secciones = ['desarrollo', 'clientes', 'usuarios', 'cuentas', 'habilitar', 'historial', 'medidor', 'programas', 'sumarias', 'mayor-contable', 'pendientes', 'claude-revisar', 'pedidos-claude', 'aprobaciones-claude', 'flujo', 'auditoria', 'analisis', 'visitas', 'asignacion', 'indices', 'mayor', 'contratos', 'arrend', 'import2', 'nomina', 'nomina2', 'impuestos2', 'impuestos', 'obligaciones', 'pasivosimp', 'ppe', 'gastos', 'ingresos', 'concil', 'pce', 'reuniones', 'elabinforme', 'revinforme', 'mas-herramientas'];
       const grupoSubmenu = sec => ['auditoria', 'visitas', 'asignacion'].includes(sec) ? 'planificacion' : ['indices', 'mayor', 'contratos', 'flujo', 'pce', 'reuniones', 'elabinforme', 'revinforme', 'mas-herramientas'].includes(sec)
         ? 'herramientas'
         : (['clientes', 'usuarios', 'cuentas', 'habilitar', 'historial', 'medidor', 'programas'].includes(sec) ? 'config' : (['sumarias', 'mayor-contable', 'pendientes', 'claude-revisar', 'pedidos-claude', 'aprobaciones-claude'].includes(sec) ? 'analisis' : null));
@@ -3679,7 +3680,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         }
       });
 
-      const activeSec = document.getElementById((seccion === 'nomina2' || seccion === 'impuestos' || seccion === 'obligaciones' || seccion === 'pasivosimp' || seccion === 'ppe' || seccion === 'gastos' || seccion === 'ingresos') ? 'sec-nomina' : `sec-${seccion}`);
+      const activeSec = document.getElementById((seccion === 'nomina2' || seccion === 'impuestos2' || seccion === 'impuestos' || seccion === 'obligaciones' || seccion === 'pasivosimp' || seccion === 'ppe' || seccion === 'gastos' || seccion === 'ingresos') ? 'sec-nomina' : `sec-${seccion}`);
       if (activeSec) activeSec.classList.remove('hidden');
       setTimeout(() => aplicarContextoActivo(seccion), 250); setTimeout(() => aplicarContextoActivo(seccion), 1000); // espera a que la pantalla cargue sus clientes
       if (seccion === 'contratos') { poblarClientesContratos(); cargarResumenesGuardados(); }
@@ -3699,6 +3700,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       if (seccion === 'import2') abrirImport2();
       if (seccion === 'nomina') abrirNomina();
       if (seccion === 'nomina2') abrirNomina2();
+      if (seccion === 'impuestos2') abrirImpuestos2();
       if (seccion === 'impuestos') abrirImpuestos();
       if (seccion === 'obligaciones') abrirObligaciones();
       if (seccion === 'pasivosimp') abrirPasivosImp();
@@ -3728,7 +3730,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         abrirAnalisis(rubro, cuentaElegida);
       }
 
-      const desdeAnalisis = ((seccion === 'arrend' || seccion === 'import2' || seccion === 'nomina' || seccion === 'nomina2' || seccion === 'impuestos' || seccion === 'obligaciones' || seccion === 'pasivosimp' || seccion === 'ppe' || seccion === 'gastos' || seccion === 'ingresos' || seccion === 'concil') && sub === 'analisis');
+      const desdeAnalisis = ((seccion === 'arrend' || seccion === 'import2' || seccion === 'nomina' || seccion === 'nomina2' || seccion === 'impuestos2' || seccion === 'impuestos' || seccion === 'obligaciones' || seccion === 'pasivosimp' || seccion === 'ppe' || seccion === 'gastos' || seccion === 'ingresos' || seccion === 'concil') && sub === 'analisis');
       if (seccion === 'arrend') { const t = document.getElementById('ar-titulo'); if (t) t.textContent = desdeAnalisis ? '2. Activos por derecho de uso y pasivos por arrendamiento' : 'Arrendamientos NIIF 16'; }
       if (seccion === 'concil') { pintarHojasAA(); const t = document.getElementById('cb-titulo'); if (t) t.textContent = '2. Bancos'; }
       if (desdeAnalisis) {
@@ -3775,6 +3777,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         { sumaria: 'AA', id: 'concil', nombre: 'AA Efectivo y equivalentes de efectivo' },
         { sumaria: 'AF', id: 'import2', nombre: 'AF Inventarios' },
         { sumaria: 'AH', id: 'impuestos', nombre: 'AH Activos por impuestos corrientes' },
+        { sumaria: 'AH', id: 'impuestos2', nombre: 'AH Activos por impuestos corrientes – versión nueva (prueba)' },
         { sumaria: 'AO', id: 'ppe', nombre: 'AO Propiedad, planta y equipo' },
         { sumaria: 'AOO', id: 'arrend', nombre: 'AOO Activos por derecho de uso y pasivos por arrendamiento' }
       ]
@@ -14462,6 +14465,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       if (clave === 'nomina2') return 'RC01 Nómina – versión nueva (prueba) › Conclusiones de la cuenta';
       if (clave === 'gastos') return 'RC02 Gastos (prueba) › Conclusiones de la cuenta';
       if (clave === 'impuestos') return 'AH Activos por impuestos corrientes › Conclusiones de la cuenta';
+      if (clave === 'impuestos2') return 'AH Activos por impuestos corrientes – versión nueva (prueba) › Conclusiones de la cuenta';
       if (clave === 'obligaciones') return 'PB Obligaciones financieras › Conclusiones de la cuenta';
       if (clave === 'pasivosimp') return 'PH Pasivos por impuestos corrientes › Conclusiones de la cuenta';
       if (clave === 'ppe') return 'AO Propiedad, planta y equipo › Conclusiones de la cuenta';
@@ -16884,6 +16888,7 @@ ${cont.innerHTML}
       { clave: 'nomina', nombre: '     ↳ 2. Análisis Claves › Costos y gastos › RC01 Nómina (prueba)', btn: 'nav-cuenta-extra-costos-gastos-nomina', defecto: false },
       { clave: 'nomina2', nombre: '     ↳ 2. Análisis Claves › Costos y gastos › RC01 Nómina – versión nueva (prueba)', btn: 'nav-cuenta-extra-costos-gastos-nomina2', defecto: false },
       { clave: 'impuestos', nombre: '     ↳ 2. Análisis Claves › Activos › AH Activos por impuestos corrientes', btn: 'nav-cuenta-extra-activos-impuestos', defecto: false },
+      { clave: 'impuestos2', nombre: '     ↳ 2. Análisis Claves › Activos › AH Activos por impuestos corrientes – versión nueva (prueba)', btn: 'nav-cuenta-extra-activos-impuestos2', defecto: false },
       { clave: 'ppe', nombre: '     ↳ 2. Análisis Claves › Activos › AO Propiedad, planta y equipo', btn: 'nav-cuenta-extra-activos-ppe', defecto: false },
       { clave: 'obligaciones', nombre: '     ↳ 2. Análisis Claves › Pasivos › PB Obligaciones financieras', btn: 'nav-cuenta-extra-pasivos-obligaciones', defecto: false },
       { clave: 'pasivosimp', nombre: '     ↳ 2. Análisis Claves › Pasivos › PH Pasivos por impuestos corrientes', btn: 'nav-cuenta-extra-pasivos-pasivosimp', defecto: false },
@@ -20681,6 +20686,7 @@ ${cont.innerHTML}
         { n: 'Documentos del ISD', req: false, et: ['Documentos del ISD (pago y partida arancelaria)'] }
       ], tabs: [['programa', 'Programa'], ['subir', 'Subir información'], ['resultado', 'Resultado del análisis – Claude'], ['movs', 'Movimientos mensuales'], ['comptxt', 'Compras archivo TXT'], ['f104', 'Anexo IVA (formulario 104)'], ['cuadres', 'Resumen de cuadres y cruces'], ['conclusiones', 'Conclusiones de la cuenta']], sum: 'AH', hoja: 'impuestos', titulo: '2. AH Activos por impuestos corrientes', subtit: 'Análisis guiado por el programa de auditoría: Claude arma el movimiento de las cuentas de impuestos y los cruces con los formularios 104, el ATS y las retenciones; el auditor revisa.', nombre: 'AH - Activos por impuestos corrientes', ref: 'AH · Impuestos corrientes', corto: 'Impuestos corrientes', txtSubir: 'Aquí se sube todo en un solo pedido: los mayores contables de IVA en compras, retenciones de IVA y retenciones de renta recibidas (y de ISD si hay), los formularios 104 de cada mes, el ATS de cada mes (PDF, XML, Excel o TXT; si son los 12 meses, súbalos todos juntos o en un solo zip), los comprobantes de retención del SRI o el formulario 103, y la declaración de renta del año anterior. Claude lo lee junto y las demás pestañas leen de aquí. Cuando el pedido pase a "hecho", presiona «Actualizar».' }
     };
+    NM_CFGS.impuestos2 = Object.assign({}, NM_CFGS.impuestos, { v3: true, tab0: 'programa', tabs: [['programa', 'Programa'], ['ivac', 'IVA en compras']], titulo: '2. AH Activos por impuestos corrientes – versión nueva (prueba)', subtit: 'Versión nueva en prueba: el programa sigue igual; la información se sube y se procesa dentro de cada rubro. Primer rubro: IVA en compras, en cinco pasos.', nombre: 'AH - Activos por impuestos corrientes (versión nueva)', ref: 'AH · Impuestos corrientes (nueva)' });
     NM_CFGS.pasivosimp = { cob: [
         { n: 'Mayor contable (completo o por cuenta)', req: true, et: ['Mayor contable completo', 'Mayor de IVA en ventas por pagar', 'Mayor de retenciones de IVA por pagar', 'Mayor de retenciones en la fuente por pagar'] },
         { n: 'Declaraciones de retenciones en la fuente (formulario 103)', req: true, et: ['Formulario 103 (retenciones en la fuente)'] },
@@ -20723,7 +20729,10 @@ ${cont.innerHTML}
     const nmE = { cliente: '', anio: '', visita: '', procs: [], filas: {}, cargaId: 0, abiertos: {}, tab: 'programa', sv: null };
     const NM_TABS = [['programa', 'Programa'], ['subir', 'Subir información'], ['resultado', 'Resultado del análisis – Claude'], ['cuadres', 'Resumen de cuadres y cruces'], ['conclusiones', 'Conclusiones de la cuenta']];
     function nmIrProg(cod) { nmE.tab = 'programa'; nmPintar(); setTimeout(() => irFilaResaltada('nm-prog-' + cod), 40); }
-    function nmIrTab(t) { if (t === 'f104') nmE.f104 = null; if (t === 'f103') nmE.f103 = null; if (t === 'movs') nmE.mv = null; nmE.tab = t; nmPintar(); }
+    function nmIrTab(t) {
+      if (NM_CTX.v3) { if (t === 'ivac') t = nmE.ivUlt || 'movs'; if (IV_SUBS.some(x => x[0] === t)) nmE.ivUlt = t; nmE.tab = t; nmPintar(); return; }
+      if (t === 'f104') nmE.f104 = null; if (t === 'f103') nmE.f103 = null; if (t === 'movs') nmE.mv = null; nmE.tab = t; nmPintar();
+    }
     // ===== Anexo de IVA y retenciones de IVA (Anexo No. 4 del informe de cumplimiento tributario): libros contra declaraciones, mes por mes =====
     // Los valores «según libros» salen del mayor contable (cuentas asignadas a cada columna); los «según declaraciones» son los casilleros del formulario 104.
     const F104_MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -21323,7 +21332,7 @@ ${cont.innerHTML}
         filas: [['rt', 'Traspasos de los cierres de las cuentas de retención (créditos)', ['normal', 'nc', 'provision', 'reverso', 'cierre', 'ajuste']], ['pag', 'Pagos al SRI y otros débitos', ['normal', 'provision', 'cierre', 'ajuste']], ['nd', 'Registros que no se declaran', [], 'Registros que no se declaran: ajustes que no deben compensar y partidas que no se deben pagar']] }
     ].concat(N2_BLQ);
     function mvEsTab() { return nmE.tab === 'movs' || (NM_CTX.hoja === 'nomina2' && !!N2_TEMAS[nmE.tab]); }
-    function mvBlqVis() { return MV_BLQ.filter(b => (!b.hojas || b.hojas.includes(NM_CTX.hoja)) && (!b.tabs || b.tabs.includes(nmE.tab))); }
+    function mvBlqVis() { return MV_BLQ.filter(b => (!b.hojas || b.hojas.includes(NM_CTX.hoja)) && (!b.tabs || b.tabs.includes(nmE.tab)) && (!NM_CTX.v3 || b.k === 'ivac')); }
     function mvTit(b, i) { return String(b.tit).replace(/^\d+\.\s*/, (i + 1) + '. '); }
     function mvF(x) { x = Math.round((Number(x) || 0) * 100) / 100; if (x === 0) return '<span style="color:#c4c4bd">0.00</span>'; return x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
     function mvR(x) { return Math.round((Number(x) || 0) * 100) / 100; }
@@ -21943,6 +21952,17 @@ ${cont.innerHTML}
       const MVD = (typeof f104DeMov === 'function') ? f104DeMov() : null;
       const get = (m, t) => S.res.find(x => x.mes === m && x.tipo === t) || null;
       const dif = (a, b) => { const d = Math.round((a - b) * 100) / 100; return Math.abs(d) > TOL ? '<b style="color:' + RCOL + '">' + f2(d) + '</b>' : f2(d); };
+      if (NM_CTX.v3) { // versión nueva: solo compras
+        const N3 = x => Number(x) || 0; let cu = '', t3 = { n: 0, g: 0, c: 0, i: 0, d: 0, hd: false };
+        for (let m = 1; m <= 12; m++) { const k = get(m, 'C'); if (!k) continue; const dl = MVD ? Math.round((N3(k.iva) - MVD.comp[m - 1]) * 100) / 100 : null; t3.n += N3(k.n); t3.g += N3(k.base_grav); t3.c += N3(k.base_0); t3.i += N3(k.iva); if (dl !== null) { t3.d += dl; t3.hd = true; }
+          cu += '<tr><td class="mes">' + F104_MESES[m - 1] + '</td><td class="n">' + k.n + '</td><td class="n">' + f2(k.base_grav) + '</td><td class="n">' + f2(k.base_0) + '</td><td class="n">' + f2(k.iva) + '</td><td class="n">' + (MVD ? f2(MVD.comp[m - 1]) : '—') + '</td><td class="n">' + (MVD ? dif(N3(k.iva), MVD.comp[m - 1]) : '—') + '</td><td class="n"><a href="#" onclick="atsBorrarMes(' + m + ');return false" style="font-size:11px;color:#8a8a82;text-decoration:underline">borrar</a></td></tr>'; }
+        const tt3 = cu ? '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + t3.n + '</td><td class="n">' + f2(t3.g) + '</td><td class="n">' + f2(t3.c) + '</td><td class="n">' + f2(t3.i) + '</td><td></td><td class="n">' + (t3.hd ? f2(t3.d) : '') + '</td><td></td></tr>' : '';
+        c.innerHTML = '<style>.f104{border-collapse:collapse;font-size:12px;color:#2b2b27;width:100%}.f104 th{background:#f4f4f1;border:1px solid #dfdfdb;padding:4px 6px;font-weight:700;font-size:10.5px;text-align:center;line-height:1.25}.f104 td{border:1px solid #ececE8;padding:2px 6px;white-space:nowrap}.f104 td.n{text-align:right;font-variant-numeric:tabular-nums}.f104 td.mes,.f104 th.mes{text-align:left;font-weight:600;min-width:100px}.f104 tr.tot td{font-weight:700;background:#faf9f6}</style>'
+          + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Compras según el reporte o ATS del cliente, por mes</div><div style="font-size:12px;color:#6b6b63;margin-top:2px;line-height:1.5">Las notas de crédito restan. Si vuelve a procesar un mes, reemplaza el anterior. La última columna compara el IVA del reporte con el IVA en compras de los libros.</div></div>'
+          + (S.msg ? '<div style="margin:6px 14px;font-size:12px;color:' + RCOL + '">' + e(S.msg) + '</div>' : '')
+          + (cu ? '<div style="padding:8px 14px 14px;overflow-x:auto"><table class="f104" style="min-width:820px"><thead><tr><th class="mes" style="text-align:left">Mes</th><th>Comprobantes</th><th>Base tarifa 15%</th><th>Base tarifa 0%</th><th>IVA</th><th>IVA compras en libros</th><th>Reporte menos libros</th><th></th></tr></thead><tbody>' + cu + tt3 + '</tbody></table></div>' : '<p style="padding:6px 14px 14px;font-size:12px;color:#6b6b63">Todavía no hay reportes de compras guardados para este cliente, año y visita.</p>');
+        panelNm.scrollTop = sc; return;
+      }
       let cuerpo = '', tot = { nv: 0, gv: 0, cv: 0, iv: 0, rv: 0, nc: 0, gc: 0, cc: 0, ic: 0 }, hay = false;
       for (let m = 1; m <= 12; m++) {
         const v = get(m, 'V'), k = get(m, 'C'); if (!v && !k) continue; hay = true;
@@ -21960,7 +21980,7 @@ ${cont.innerHTML}
         + ['Comprobantes', 'Base tarifa 15%', 'Base tarifa 0%', 'IVA', 'IVA retenido', 'Comprobantes', 'Base tarifa 15%', 'Base tarifa 0%', 'IVA', 'En ventas 15%', 'En ventas 0%', 'En IVA compras', 'En retenciones'].map(t => '<th>' + t + '</th>').join('') + '</tr>';
       c.innerHTML = '<style>.f104{border-collapse:collapse;font-size:12px;color:#2b2b27;width:100%}.f104 th{background:#f4f4f1;border:1px solid #dfdfdb;padding:4px 6px;font-weight:700;font-size:10.5px;text-align:center;line-height:1.25}.f104 th.g{background:#ecece8;font-size:11px}.f104 td{border:1px solid #ececE8;padding:2px 6px;white-space:nowrap}.f104 td.n{text-align:right;font-variant-numeric:tabular-nums}.f104 td.mes,.f104 th.mes{text-align:left;font-weight:600;min-width:84px}.f104 th.mes{background:#ecece8}.f104 tr.tot td{font-weight:700;border-top:1px solid #cfcfc8;background:#faf9f6}</style>'
         + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Reportes de ventas y compras del cliente (ATS, por mes)</div><div style="font-size:12px;color:#6b6b63;margin-top:2px;line-height:1.5">Suba aquí los Excel mensuales que entrega el cliente (hojas de compras y de ventas). Puede elegir varios a la vez: la aplicación detecta el mes de cada uno por sus fechas y guarda cada factura. Si vuelve a subir un mes, reemplaza el anterior. Las notas de crédito (tipo 04) restan; las líneas repetidas de retención del mismo comprobante (tipo de registro «VTA-RET…») solo aportan el IVA retenido y no suman a las ventas. Los títulos de las columnas se reconocen por su nombre, así que el orden de las columnas no importa.</div></div>'
-        + '<div style="padding:8px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label style="font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:5px 12px;background:#fff;cursor:' + (S.busy ? 'wait' : 'pointer') + '">' + (S.busy ? 'Procesando…' : 'Subir reportes de ventas y compras (Excel)') + '<input type="file" accept=".xlsx,.xls" multiple style="display:none" ' + (S.busy ? 'disabled ' : '') + 'onchange="atsSubir(this)"></label></div>'
+        + (NM_CTX.v3 ? '' : '<div style="padding:8px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label style="font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:5px 12px;background:#fff;cursor:' + (S.busy ? 'wait' : 'pointer') + '">' + (S.busy ? 'Procesando…' : 'Subir reportes de ventas y compras (Excel)') + '<input type="file" accept=".xlsx,.xls" multiple style="display:none" ' + (S.busy ? 'disabled ' : '') + 'onchange="atsSubir(this)"></label></div>')
         + (S.msg ? '<div style="margin:0 14px 6px;font-size:12px;color:' + RCOL + '">' + e(S.msg) + '</div>' : '')
         + (S.log.length ? '<div style="margin:0 14px 8px;font-size:12px;color:#55554f;line-height:1.5">' + S.log.map(x => '<div>' + e(x) + '</div>').join('') + '</div>' : '')
         + (hay ? '' : '<p style="padding:6px 14px;font-size:12px;color:#6b6b63">Todavía no hay reportes guardados para este cliente, año y visita (' + e(String(nmE.cliente)) + ' · ' + e(String(nmE.anio)) + ' · ' + e(String(nmE.visita)) + ').' + (S.otros && S.otros.length ? ' Sí hay reportes guardados en: <b>' + e(S.otros.join('; ')) + '</b>. Cambie el año o la visita arriba para verlos.' : '') + '</p>');
@@ -22363,6 +22383,208 @@ ${cont.innerHTML}
       const antes = NM_CTX; NM_CTX = NM_CFGS[k] || NM_CFGS.nomina;
       const t = $im('nm-titulo'), st = $im('nm-subtit'); if (t) t.innerHTML = NM_CTX.titulo; if (st) st.textContent = NM_CTX.subtit;
       if (antes !== NM_CTX) { nmE.tab = NM_CTX.tab0 || 'programa'; nmE.cons = null; nmE.res = null; nmE.bal = null; nmE.conc = null; }
+    }
+    // ===== AH Activos por impuestos corrientes – VERSIÓN NUEVA (PRUEBA): pestaña «IVA en compras» con 5 pasos =====
+    // Reutiliza lo que ya existe (movimiento del mayor, archivo TXT, reporte/ATS, formulario 104) y agrega los comparativos mes a mes con el análisis de Claude
+    const IV_SUBS = [
+      ['movs', 'Movimiento (libros)', 'Mayor contable'],
+      ['comptxt', 'Archivo TXT', 'Comprobantes del SRI'],
+      ['ats', 'Anexos compras', 'Reporte / ATS del cliente'],
+      ['f104', 'Formulario 104', 'Casillas 520 y 522'],
+      ['ivcomp', 'Comparativos', 'Todo mes a mes y análisis']
+    ];
+    const IV_ETQ104 = 'Formulario 104 (declaración de IVA)';
+    const ivE = { key: '', pend: { comptxt: [], ats: [], f104: [] }, msg: '', busy: false, arch104: null, res: null, ped: null };
+    const ivKey = () => nmE.cliente + '|' + Number(nmE.anio) + '|' + nmE.visita;
+    const ivEnGrupo = () => !!(NM_CTX && NM_CTX.v3 && IV_SUBS.some(s => s[0] === nmE.tab));
+    function ivIr(sub) { nmIrTab(sub); }
+    function ivInfoPasos() {
+      const k = ivKey(), N = x => Number(x) || 0, o = {};
+      const mv = nmE.mv && nmE.mv.key === k && nmE.mv.cargado ? nmE.mv : null;
+      o.movs = mv ? (mv.error ? 'Con error' : (mv.ids && mv.ids.length ? 'Mayor leído' : 'Falta el mayor')) : '';
+      const ct = nmE.ct && nmE.ct.key === k && nmE.ct.cargado ? nmE.ct : null;
+      if (ct) { const ms = new Set(ct.filas.map(x => Number(x.mes))); o.comptxt = ct.filas.length ? ct.filas.length + ' comprobantes · ' + ms.size + ' mes' + (ms.size === 1 ? '' : 'es') : 'Sin datos'; }
+      const at = nmE.ats && nmE.ats.key === k && nmE.ats.cargado ? nmE.ats : null;
+      if (at) { const ms = new Set((at.res || []).filter(x => x.tipo === 'C').map(x => x.mes)); o.ats = ms.size ? ms.size + ' mes' + (ms.size === 1 ? '' : 'es') + ' cargado' + (ms.size === 1 ? '' : 's') : 'Sin datos'; }
+      const f4 = nmE.f104 && nmE.f104.cargado ? nmE.f104 : null;
+      if (f4) { const ms = Object.keys(f4.dec || {}).filter(m => f4.dec[m] && f4.dec[m]['520'] !== undefined && f4.dec[m]['520'] !== null); o.f104 = ms.length ? ms.length + (ms.length === 1 ? ' declaración' : ' declaraciones') : 'Sin datos'; }
+      return o;
+    }
+    function ivShellPintar(noCarga) {
+      const sh = $im('iv-shell'); if (!sh) return;
+      if (!ivEnGrupo() || !nmE.cliente) { sh.classList.add('hidden'); sh.innerHTML = ''; return; }
+      const k = ivKey(); if (ivE.key !== k) { ivE.key = k; ivE.pend = { comptxt: [], ats: [], f104: [] }; ivE.msg = ''; ivE.arch104 = null; ivE.res = null; ivE.ped = null; }
+      const e = escapeHtml, info = ivInfoPasos(), act = nmE.tab;
+      sh.classList.remove('hidden');
+      const css = '<style>.ivp{display:flex;gap:8px;flex-wrap:wrap}.ivp button{flex:1 1 170px;min-width:150px;display:flex;align-items:center;gap:10px;text-align:left;padding:9px 12px;border-radius:12px;border:1px solid #e0e0da;background:transparent;cursor:pointer;transition:.12s}.ivp button:hover{background:#ecece8}.ivp .nn{flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;background:#e4e4de;color:#55554f}.ivp .tt{display:block;font-size:13px;font-weight:700;color:#2b2b27;line-height:1.2}.ivp .ss{display:block;font-size:11px;color:#7a7a72;line-height:1.3;margin-top:1px}.ivp button.on{background:#fff;border-color:#8a8a82;box-shadow:0 1px 3px rgba(0,0,0,.07)}.ivp button.on .nn{background:#4a4a44;color:#fff}.ivb{font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:6px 13px;background:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:6px}.ivb:hover{background:#f4f4f1}.ivb.pri{background:#4a4a44;color:#fff;border-color:#4a4a44}.ivb.pri:hover{background:#34342f}.ivb[disabled]{opacity:.5;cursor:wait}.ivch{display:inline-flex;align-items:center;gap:6px;font-size:11px;background:#f4f4f1;border:1px solid #e0e0da;border-radius:999px;padding:2px 4px 2px 10px;margin:2px 4px 2px 0;color:#44443f}.ivch a{cursor:pointer;color:#8a8a82;padding:0 5px;font-size:12px}</style>';
+      const pasos = IV_SUBS.map((s, i) => '<button type="button" class="' + (act === s[0] ? 'on' : '') + '" onclick="ivIr(\'' + s[0] + '\')"><span class="nn">' + (i + 1) + '</span><span><span class="tt">' + e(s[1]) + '</span><span class="ss">' + e(info[s[0]] || s[2]) + '</span></span></button>').join('');
+      const T = { movs: ['Movimiento del IVA en compras según los libros', 'El mayor contable se carga en la pantalla «Mayor contable». Aquí se arma, mes a mes, el IVA en compras de las cuentas marcadas, con su detalle.'],
+        comptxt: ['Compras del archivo TXT del SRI', 'Elija el archivo TXT de comprobantes recibidos que se baja del portal del SRI (puede ser varios) y presione «Procesar».'],
+        ats: ['Anexos de compras del cliente (reporte / ATS)', 'Elija los Excel mensuales de compras que entrega el cliente (puede ser varios) y presione «Procesar».'],
+        f104: ['Declaraciones de IVA (formulario 104)', 'Elija los formularios 104 (PDF) y presione «Procesar»: la aplicación lee las casillas 520 (crédito del mes) y 522 (de importaciones).'],
+        ivcomp: ['Comparativos del IVA en compras', 'Libros, TXT, anexo y formulario 104, mes por mes. Abajo, Claude explica de qué son las diferencias.'] }[act];
+      const pend = ivE.pend[act] || [], pb = pend.length ? '<div style="margin-top:6px">' + pend.map((f, i) => '<span class="ivch">' + e(f.name) + ' <small style="color:#8a8a82">' + tamanoLegible(f.size) + '</small><a title="Quitar" onclick="ivQuitar(\'' + act + '\',' + i + ')">✕</a></span>').join('') + '</div>' : '';
+      let botones = '';
+      if (act === 'movs') botones = '<button type="button" class="ivb" onclick="navegarMenu(\'mayor-contable\')">⬆ Subir información (Mayor contable)</button><button type="button" class="ivb pri" onclick="ivProcesar()">▶ Procesar</button>';
+      else if (act === 'ivcomp') botones = '<button type="button" class="ivb pri" onclick="ivProcesar()">▶ Procesar comparativo</button>';
+      else {
+        const acc = act === 'comptxt' ? '.txt,.csv' : (act === 'ats' ? '.xlsx,.xls' : '.pdf,.png,.jpg,.jpeg,.txt');
+        botones = '<label class="ivb">⬆ Subir información<input type="file" multiple accept="' + acc + '" style="display:none" onchange="ivElegir(\'' + act + '\',this)"></label><button type="button" class="ivb pri" ' + (ivE.busy ? 'disabled ' : '') + 'onclick="ivProcesar()">▶ ' + (ivE.busy ? 'Procesando…' : 'Procesar') + '</button>';
+      }
+      let l104 = '';
+      if (act === 'f104') {
+        if (ivE.arch104 === null) ivCargar104();
+        const L = ivE.arch104 || [];
+        l104 = L.length ? '<div style="margin-top:8px;font-size:11px;color:#6b6b63">Formularios subidos: ' + L.map(a => '<span class="ivch">' + e(a.nombre) + '<a title="Borrar" onclick="ivBorrar104(\'' + a.id + '\')">✕</a></span>').join('') + '</div>' : (ivE.arch104 === null ? '' : '<div style="margin-top:8px;font-size:11px;color:#8a8a82">Todavía no hay formularios 104 subidos en esta hoja.</div>');
+      }
+      sh.innerHTML = css + '<div style="background:#f4f4f1;border:1px solid #e4e4de;border-radius:16px;padding:12px 14px 14px;margin-bottom:2px">'
+        + '<div style="display:flex;align-items:baseline;gap:10px;margin:0 2px 8px"><span style="font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#7a7a72">IVA en compras</span><span style="font-size:11px;color:#9a9a92">Siga los pasos de izquierda a derecha</span></div>'
+        + '<div class="ivp">' + pasos + '</div>'
+        + '<div style="background:#fff;border:1px solid #e4e4de;border-radius:12px;padding:11px 14px;margin-top:10px"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><div style="min-width:240px;flex:1"><div style="font-size:14px;font-weight:800;color:#2b2b27">' + e(T[0]) + '</div><div style="font-size:12px;color:#6b6b63;line-height:1.5;margin-top:2px">' + e(T[1]) + '</div></div><div style="display:flex;gap:8px;flex-wrap:wrap">' + botones + '</div></div>' + pb + l104 + '<div id="iv-msg" style="font-size:12px;color:#55554f;margin-top:6px;line-height:1.5;white-space:pre-wrap">' + e(ivE.msg || '') + '</div></div></div>';
+      // los estados de los pasos se llenan cuando terminan de cargar
+      if (!noCarga) ivCargarTodo();
+    }
+    function ivCargarTodo() {
+      const k = ivKey(); if (!nmE.cliente) return;
+      if (ivE.cargando === k) return; ivE.cargando = k;
+      try { if (!nmE.ct || nmE.ct.key !== k) ctCargar(); } catch (x) { }
+      try { if (!nmE.ats || nmE.ats.key !== k) atsCargar(); } catch (x) { }
+      try { if (!nmE.f104) f104Cargar(); } catch (x) { }
+      try { if (!nmE.mv || nmE.mv.key !== k) mvCargar(); } catch (x) { }
+      [2500, 6000, 12000].forEach(ms => setTimeout(() => { if (ivEnGrupo() && ivKey() === k) ivShellPintar2(); }, ms));
+    }
+    function ivShellPintar2() { const sh = $im('iv-shell'); if (!sh || !ivEnGrupo()) return; ivShellPintar(true); }
+    function ivMsg(t) { ivE.msg = t; const m = document.getElementById('iv-msg'); if (m) m.textContent = t; }
+    function ivElegir(sub, inp) { const fs = [...(inp.files || [])]; inp.value = ''; if (!fs.length) return; ivE.pend[sub] = (ivE.pend[sub] || []).concat(fs); ivE.msg = ''; ivShellPintar2(); }
+    function ivQuitar(sub, i) { (ivE.pend[sub] || []).splice(i, 1); ivShellPintar2(); }
+    async function ivProcesar() {
+      const act = nmE.tab; if (!nmE.cliente || ivE.busy) return;
+      const fs = (ivE.pend[act] || []).slice();
+      try {
+        if (act === 'movs') { nmE.mv = null; ivMsg('Armando el movimiento desde el mayor…'); nmPintar(); return; }
+        if (act === 'ivcomp') { nmE.ct = null; nmE.ats = null; nmE.f104 = null; nmE.mv = null; ivE.cargando = ''; ivE.res = null; ivMsg('Recalculando los comparativos…'); nmPintar(); return; }
+        ivE.busy = true; ivShellPintar2();
+        if (act === 'comptxt') {
+          if (!nmE.ct || nmE.ct.key !== ivKey() || !nmE.ct.cargado) await ctCargar();
+          if (!fs.length) { await ctCargar(); ivMsg('Se actualizó la lectura de las compras del archivo TXT. Para agregar más, use «Subir información».'); }
+          else { await ctSubir({ files: fs, value: '' }); ivE.pend.comptxt = []; ivMsg((nmE.ct && nmE.ct.log || []).join('\n') || 'Listo.'); }
+        } else if (act === 'ats') {
+          if (!nmE.ats || nmE.ats.key !== ivKey() || !nmE.ats.cargado) await atsCargar();
+          if (!fs.length) { await atsCargar(); ivMsg('Se actualizó la lectura de los anexos de compras. Para agregar más, use «Subir información».'); }
+          else { await atsSubir({ files: fs, value: '' }); ivE.pend.ats = []; ivMsg((nmE.ats && nmE.ats.log || []).join('\n') || 'Listo.'); }
+        } else if (act === 'f104') {
+          if (fs.length) await ivSubir104(fs);
+          nmE.f104 = null; ivE.arch104 = null; await f104Cargar();
+          const F = nmE.f104; ivMsg((fs.length ? 'Se subieron ' + fs.length + ' formulario(s). ' : '') + (F && F.avisoForm ? F.avisoForm : (F && F.nForm ? 'Se leyeron ' + F.nForm + ' formulario(s) 104.' : 'Listo.')));
+        }
+      } catch (x) { ivMsg('No se pudo procesar: ' + ((x && x.message) || x)); }
+      ivE.busy = false; ivShellPintar2(); if (nmE.tab === act) nmPintarCuerpo();
+    }
+    // vuelve a dibujar solo el cuerpo (debajo de los pasos)
+    function nmPintarCuerpo() { const t = nmE.tab; if (t === 'comptxt') ctPintar(); else if (t === 'ats') atsPintar(); else if (t === 'f104') f104Pintar(); else if (t === 'ivcomp') ivCompPintar(); else if (t === 'movs') mvPintar(); }
+    async function ivSubir104(fs) {
+      const cli = nmE.cliente, anio = Number(nmE.anio), vis = nmE.visita;
+      const grande = fs.find(f => f.size > 209715200); if (grande) throw new Error('El archivo "' + grande.name + '" supera los 200 MB.');
+      let ok = 0; const falla = [];
+      ivMsg('Subiendo ' + fs.length + ' archivo(s)…');
+      await pcEnParalelo(fs.map((f, i) => [f, i]), 5, async ([f, i]) => {
+        const ruta = 'anexos/' + cli + '/' + anio + '-' + vis + '/' + Date.now() + '_' + i + '_' + f.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_');
+        const up = await supabaseClient.storage.from('pedidos-claude').upload(ruta, f, { contentType: f.type || 'application/octet-stream' });
+        if (up.error) { falla.push(f.name); return; }
+        const ins = await supabaseClient.from('pedidos_claude_archivos').insert([{ pedido_id: null, cliente_id: cli, anio, visita: vis, nombre: f.name, ruta, tamano: f.size, tipo: f.type || '', subido_por: nombreUsuarioActivo(), etiqueta: IV_ETQ104 }]);
+        if (ins.error) { await supabaseClient.storage.from('pedidos-claude').remove([ruta]); falla.push(f.name); return; }
+        ok++; ivMsg('Subiendo archivos: ' + ok + ' de ' + fs.length + ' listos…');
+      });
+      ivE.pend.f104 = falla.length ? fs.filter(f => falla.includes(f.name)) : [];
+      if (falla.length) throw new Error('No se subieron: ' + falla.join('; '));
+      // el texto de los formularios lo extrae el servidor; se espera un momento
+      ivMsg('Leyendo los formularios…'); await new Promise(r => setTimeout(r, 4000));
+    }
+    async function ivCargar104() {
+      const k = ivKey(); ivE.arch104 = [];
+      try {
+        const r = await supabaseClient.from('pedidos_claude_archivos').select('id, nombre, created_at').is('pedido_id', null).eq('cliente_id', nmE.cliente).eq('anio', Number(nmE.anio)).eq('visita', nmE.visita).eq('etiqueta', IV_ETQ104).is('eliminado_at', null).order('created_at', { ascending: true });
+        if (ivKey() === k) ivE.arch104 = r.data || [];
+      } catch (x) { }
+      if (ivEnGrupo() && nmE.tab === 'f104') ivShellPintar2();
+    }
+    async function ivBorrar104(id) {
+      if (!await confirmarApp('¿Borrar este formulario 104? Los valores ya leídos quedan guardados en el cuadro; bórrelos allí si no corresponden.')) return;
+      const { data: a } = await supabaseClient.from('pedidos_claude_archivos').select('id, ruta').eq('id', id).maybeSingle();
+      if (a) { await supabaseClient.storage.from('pedidos-claude').remove([a.ruta]); await supabaseClient.from('pedidos_claude_archivos').update({ eliminado_at: new Date().toISOString(), eliminado_motivo: 'Borrado por ' + (nombreUsuarioActivo() || 'una persona') }).eq('id', id); }
+      ivE.arch104 = null; ivShellPintar2();
+    }
+    // ----- Paso 5: comparativos mes a mes y análisis de Claude -----
+    async function ivResCargar() {
+      const k = ivKey(); ivE.res = { key: k, cargado: false, data: null };
+      try {
+        const r = await supabaseClient.from('v2_resultado').select('titulo, bloques, updated_at').eq('cliente_id', nmE.cliente).eq('anio', Number(nmE.anio)).eq('visita', nmE.visita).eq('sumaria', 'AH').eq('hoja', 'ivacompras').maybeSingle();
+        const p = await supabaseClient.from('pedidos_claude').select('id, estado, progreso, detenido_motivo, created_at').eq('cliente_id', nmE.cliente).eq('anio', Number(nmE.anio)).eq('visita', nmE.visita).eq('sumaria', 'AH').eq('hoja', 'impuestos').ilike('nota', '%IVA EN COMPRAS · COMPARATIVOS%').order('created_at', { ascending: false }).limit(1);
+        if (ivE.res && ivE.res.key === k) { ivE.res.data = r.data || null; ivE.res.ped = (p.data || [])[0] || null; }
+      } catch (x) { }
+      if (ivE.res && ivE.res.key === k) { ivE.res.cargado = true; if (nmE.tab === 'ivcomp') ivCompPintar(); }
+    }
+    function ivCompPintar() {
+      const c = $im('nm-panel'), e = escapeHtml; if (!c) return;
+      if (!nmE.cliente) { c.innerHTML = '<p class="text-xs text-slate-500 p-4">Selecciona el cliente para comenzar.</p>'; return; }
+      const k = ivKey();
+      if (!nmE.ct || nmE.ct.key !== k) { try { ctCargar(); } catch (x) { } }
+      if (!nmE.ats || nmE.ats.key !== k) { try { atsCargar(); } catch (x) { } }
+      if (!nmE.f104) { try { f104Cargar(); } catch (x) { } }
+      if (!nmE.mv || nmE.mv.key !== k) { try { mvCargar(); } catch (x) { } }
+      if (!ivE.res || ivE.res.key !== k) ivResCargar();
+      const MVD = (typeof f104DeMov === 'function') ? f104DeMov() : null, CT = nmE.ct && nmE.ct.cargado ? nmE.ct : null, AT = nmE.ats && nmE.ats.cargado ? nmE.ats : null, F4 = nmE.f104 && nmE.f104.cargado ? nmE.f104.dec || {} : null;
+      ivE.tries = (ivE.tries || 0) + 1; if ((!MVD || !CT || !AT || !F4) && ivE.tries <= 10) setTimeout(() => { if (nmE.tab === 'ivcomp' && ivKey() === k) ivCompPintar(); }, 2500);
+      const N = x => Number(x) || 0, R2 = x => Math.round(N(x) * 100) / 100, TOL = 0.5, RCOL = '#b42318';
+      const f2 = x => { x = R2(x); return x === 0 ? '<span style="color:#c4c4bd">0.00</span>' : x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+      const dif = (a, b) => (a === null || b === null) ? '<span style="color:#d4d4cd">—</span>' : (Math.abs(R2(a - b)) > TOL ? '<b style="color:' + RCOL + '">' + f2(a - b) + '</b>' : '<span style="color:#2f7a4d">' + f2(a - b) + '</span>');
+      let cuerpo = '', nDif = 0; const DT = [0, 0, 0, 0, 0], HD = [false, false, false, false, false]; const T = { l: 0, t: 0, a: 0, d: 0, hl: false, ht: false, ha: false, hd: false };
+      for (let m = 1; m <= 12; m++) {
+        const lib = MVD ? R2(MVD.comp[m - 1]) : null;
+        const fm = CT ? CT.filas.filter(x => Number(x.mes) === m && !x.excluido) : [], txt = CT && fm.length ? R2(fm.reduce((s, x) => s + N(x.iva), 0)) : null;
+        const rep = AT ? (AT.res || []).find(x => x.mes === m && x.tipo === 'C') : null, anx = rep ? R2(rep.iva) : null;
+        const dm = F4 && F4[m] && F4[m]['520'] !== undefined && F4[m]['520'] !== null ? F4[m] : null, d104 = dm ? R2(N(dm['520']) + N(dm['522'])) : null;
+        const libOk = lib !== null && Math.abs(lib) > 0.005 ? lib : (lib !== null ? 0 : null);
+        if (txt === null && anx === null && d104 === null && !(libOk)) continue;
+        const vals = [libOk, txt, anx, d104].filter(v => v !== null), mx = vals.length > 1 ? Math.max(...vals) - Math.min(...vals) : 0, hayD = mx > TOL; if (hayD) nDif++;
+        if (libOk !== null) { T.l += libOk; T.hl = true; } if (txt !== null) { T.t += txt; T.ht = true; } if (anx !== null) { T.a += anx; T.ha = true; } if (d104 !== null) { T.d += d104; T.hd = true; }
+        [[txt, libOk], [anx, libOk], [d104, libOk], [txt, d104], [anx, d104]].forEach((p, i) => { if (p[0] !== null && p[1] !== null) { DT[i] += p[0] - p[1]; HD[i] = true; } });
+        const v = x => x === null ? '<span style="color:#d4d4cd">—</span>' : f2(x);
+        cuerpo += '<tr><td class="mes">' + F104_MESES[m - 1] + '</td><td class="n">' + v(libOk) + '</td><td class="n">' + v(txt) + '</td><td class="n">' + v(anx) + '</td><td class="n">' + v(d104) + '</td>'
+          + '<td class="n">' + dif(txt, libOk) + '</td><td class="n">' + dif(anx, libOk) + '</td><td class="n">' + dif(d104, libOk) + '</td><td class="n">' + dif(txt, d104) + '</td><td class="n">' + dif(anx, d104) + '</td>'
+          + '<td style="text-align:center;font-size:11px;white-space:nowrap">' + (vals.length < 2 ? '<span style="color:#9a9a92">falta información</span>' : (hayD ? '<b style="color:' + RCOL + '">con diferencias</b>' : '<span style="color:#2f7a4d">✓ cuadra</span>')) + '</td></tr>';
+      }
+      const hay = cuerpo !== '';
+      const tot = hay ? '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + (T.hl ? f2(T.l) : '—') + '</td><td class="n">' + (T.ht ? f2(T.t) : '—') + '</td><td class="n">' + (T.ha ? f2(T.a) : '—') + '</td><td class="n">' + (T.hd ? f2(T.d) : '—') + '</td>' + DT.map((x, i) => '<td class="n">' + (HD[i] ? dif(x, 0) : '—') + '</td>').join('') + '<td style="text-align:center;font-size:11px">' + (nDif ? '<b style="color:' + RCOL + '">' + nDif + ' mes(es)</b>' : '') + '</td></tr>' : '';
+      const H = '<tr><th rowspan="2" class="mes" style="text-align:left">Mes</th><th colspan="4" class="g">IVA en compras según…</th><th colspan="5" class="g">Diferencias</th><th rowspan="2">Estado</th></tr><tr><th>Libros (mayor)</th><th>Archivo TXT</th><th>Anexo compras</th><th>Formulario 104 (520 + 522)</th><th>TXT − libros</th><th>Anexo − libros</th><th>104 − libros</th><th>TXT − 104</th><th>Anexo − 104</th></tr>';
+      // análisis de Claude
+      const R = ivE.res && ivE.res.key === k ? ivE.res : null, P = R && R.ped;
+      const estP = P ? ({ solicitado: 'esperando autorización', autorizado: P.detenido_motivo ? 'procesado parcialmente: falta información del cliente' : 'autorizado, Claude lo está trabajando', hecho: 'hecho', cancelado: 'cancelado', rechazado: 'rechazado' }[P.estado] || P.estado) : '';
+      let analisis;
+      if (R && R.data && (R.data.bloques || []).length) analisis = '<style>' + NMR_CSS + '</style><article class="v2r bg-white" style="border:1px solid #e4e4de;border-radius:12px;padding:18px 24px;max-width:980px">' + nmResHtml(R.data.bloques, false) + '</article>';
+      else analisis = '<div style="font-size:12px;color:#6b6b63;line-height:1.55;padding:2px 0">' + (R && R.cargado ? 'Aún no hay análisis de Claude para este cliente, año y visita.' : 'Cargando…') + '</div>';
+      c.innerHTML = '<style>.ct{border-collapse:collapse;font-size:12px;color:#2b2b27}.ct th{background:#f4f4f1;border:1px solid #dfdfdb;padding:3px 6px;font-weight:700;font-size:10.5px;text-align:center;line-height:1.25}.ct th.g{background:#ecece8;font-size:11px}.ct td{border:1px solid #ececE8;padding:2px 6px;white-space:nowrap}.ct td.n{text-align:right;font-variant-numeric:tabular-nums}.ct td.mes,.ct th.mes{text-align:left;font-weight:600;min-width:100px}.ct tr.tot td{font-weight:700;background:#f4f4f1}</style>'
+        + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">IVA en compras: libros, archivo TXT, anexo de compras y formulario 104</div><div style="font-size:12px;color:#6b6b63;margin-top:2px;line-height:1.5">Un mes aparece cuando al menos una fuente tiene datos. Las diferencias en rojo pasan de 0.50. El formulario 104 suma la casilla 520 (compras) y la 522 (importaciones). Débitos positivos y créditos negativos.</div></div>'
+        + (hay ? '<div style="padding:8px 14px 12px;overflow-x:auto"><table class="ct" style="min-width:1100px;width:100%"><thead>' + H + '</thead><tbody>' + cuerpo + tot + '</tbody></table></div>' : '<p class="text-xs text-slate-500 p-4">Todavía no hay datos de ningún paso. Cargue y procese la información en los pasos anteriores.</p>')
+        + '<div style="margin:6px 14px 16px;border-top:1px solid #e4e4de;padding-top:12px"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:8px"><div><div style="font-size:15px;font-weight:800;color:#2b2b27">Análisis de Claude: de qué son las diferencias</div><div style="font-size:12px;color:#6b6b63;margin-top:2px;line-height:1.5">Claude cruza las cuatro fuentes mes por mes, explica cada diferencia (comprobante por comprobante cuando es posible) y deja lo que falta del cliente.' + (estP ? ' <b>Pedido: ' + e(estP) + '.</b>' : '') + '</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="ivb" onclick="ivRecargarRes()">↻ Actualizar</button><button type="button" class="ivb pri" onclick="ivPedirAnalisis()">Pedir análisis a Claude</button></div></div>' + analisis + '</div>';
+    }
+    function ivRecargarRes() { ivE.res = null; ivCompPintar(); }
+    async function ivPedirAnalisis() {
+      if (!usuarioActivo || !nombreUsuarioActivo()) { alert('Ingresa con tu usuario para enviar pedidos.'); return; }
+      const cli = nmE.cliente, anio = Number(nmE.anio), vis = nmE.visita || 'final'; if (!cli) return;
+      try {
+        const { data: pe } = await supabaseClient.from('pedidos_claude').select('id, estado, detenido_motivo').eq('cliente_id', cli).eq('anio', anio).eq('visita', vis).eq('sumaria', 'AH').eq('hoja', 'impuestos').in('estado', ['solicitado', 'autorizado']);
+        const enCurso = (pe || []).find(x => x.estado === 'solicitado' || !x.detenido_motivo);
+        if (enCurso) { alert('Ya hay un pedido de esta hoja en curso (' + (enCurso.estado === 'solicitado' ? 'esperando autorización' : 'autorizado, Claude lo está trabajando') + '). Espere a que termine.'); return; }
+        if (!await confirmarApp('Se enviará un pedido para que Claude compare el IVA en compras de los libros, el archivo TXT, el anexo de compras y el formulario 104, mes por mes, y explique las diferencias.\n\nQuedará esperando la autorización del Socio o Supervisor. ¿Enviar?')) return;
+        const nota = 'AH ACTIVOS POR IMPUESTOS CORRIENTES (VERSIÓN NUEVA, PRUEBA) – PESTAÑA IVA EN COMPRAS · COMPARATIVOS. Las fuentes ya están leídas en la aplicación: (1) libros: mayor contable (Mayor contable, cuentas de IVA en compras de la sumaria AH; usa mayor_clasif_lineas_app para ver líneas); (2) archivo TXT del SRI en la tabla compras_txt (cliente, año y visita; excluido = false); (3) anexo/reporte de compras del cliente en ats_comprobantes (tipo C; función ats_facturas_app); (4) formulario 104 en f104_declarado, casillas 520 + 522 por mes. Cruza mes por mes las cuatro fuentes, explica cada diferencia (comprobante por comprobante cuando sea posible: está en una fuente y no en otra, distinto valor, distinto mes, ajuste o cierre en libros, nota de crédito, importaciones, etc.) y guarda el informe en v2_resultado con sumaria \'AH\' y hoja \'ivacompras\' (NO en la hoja \'impuestos\'), con un cuadro mensual y un detalle de las diferencias. Débitos positivos y créditos negativos. Aplica la regla de cierre con información faltante (progreso 100, detenido_motivo en dos partes separadas por la línea ---REVISAR---). Si falta una fuente, dilo como información pendiente del cliente.';
+        const fila = { cliente_id: cli, anio, visita: vis, sumaria: 'AH', hoja: 'impuestos', carpeta: null, nota, doc_confirmada_por: nombreUsuarioActivo(), doc_confirmada_at: new Date().toISOString(), solicitado_por: nombreUsuarioActivo(), solicitado_email: usuarioActivo.email || null };
+        const { data: ins, error } = await supabaseClient.from('pedidos_claude').insert([fila]).select('id').single();
+        if (error) { alert('No se pudo enviar: ' + (error.message || error)); return; }
+        try { await avisarPedidoCorreo(ins.id, 'solicitado'); await autoAutorizarSiJefe(ins.id, 'pedido'); } catch (er) { }
+        try { registrarActividad('Pidió el análisis de IVA en compras (versión nueva)', 'AH · comparativos', { cliente: cli, anio: String(anio) }); } catch (er) { }
+        ivE.res = null; ivCompPintar(); alert('Pedido enviado. Quedó en «Pedidos y aprobaciones» esperando la autorización del Socio o Supervisor.');
+      } catch (e) { alert('No se pudo enviar: ' + ((e && e.message) || e)); }
     }
     // ===== PB Obligaciones financieras: anexo de créditos y cálculo de intereses, corto y largo plazo (misma idea del anexo de inversiones) =====
     const OB_CUENTA = 'obligaciones_financieras';
@@ -23715,6 +23937,7 @@ ${cont.innerHTML}
     async function abrirIngresos() { nmUsarContexto('ingresos'); return abrirNomina(true); }
     async function abrirGastos() { nmUsarContexto('gastos'); return abrirNomina(true); }
     async function abrirImpuestos() { nmUsarContexto('impuestos'); return abrirNomina(true); }
+    async function abrirImpuestos2() { nmUsarContexto('impuestos2'); return abrirNomina(true); }
     async function abrirNomina(ya) {
       if (!ya) nmUsarContexto('nomina');
       asegurarClientesEn('nm-cliente');
@@ -23892,7 +24115,7 @@ ${cont.innerHTML}
       const H = '<tr><th class="mes" style="text-align:left">Mes</th><th>Comprobantes</th><th>Valor sin impuestos</th><th>IVA</th><th>Importe total</th><th>IVA según reporte de compras</th><th>TXT menos reporte</th><th>IVA compras en libros</th><th>TXT menos libros</th><th>IVA compras según 104 (520 + 522)</th><th>TXT menos 104</th><th>Libros menos 104</th><th></th></tr>';
       c.innerHTML = '<style>.ct{border-collapse:collapse;font-size:12px;color:#2b2b27}.ct th{background:#f4f4f1;border:1px solid #dfdfdb;padding:3px 6px;font-weight:700;font-size:10.5px;text-align:center;line-height:1.25}.ct td{border:1px solid #ececE8;padding:2px 6px;white-space:nowrap}.ct td.n{text-align:right;font-variant-numeric:tabular-nums}.ct td.mes,.ct th.mes{text-align:left;font-weight:600;min-width:100px}.ct tr.tot td{font-weight:700;background:#f4f4f1}</style>'
         + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Compras del archivo TXT del SRI (comprobantes recibidos)</div><div style="font-size:12px;color:#6b6b63;margin-top:2px;line-height:1.5">Suba el archivo TXT de comprobantes recibidos que se descarga del portal del SRI (puede elegir varios). La aplicación detecta el mes de cada comprobante por su fecha de emisión y arma el total por mes; al hacer clic en un mes se despliega el detalle. Las notas de crédito restan y las retenciones no suman. Si vuelve a subir un mes, reemplaza el anterior. Se compara el IVA contra el reporte de compras (Excel) y contra el IVA en compras de los libros.</div></div>'
-        + '<div style="padding:8px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label style="font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:5px 12px;background:#fff;cursor:' + (S.busy ? 'wait' : 'pointer') + '">' + (S.busy ? 'Procesando…' : 'Subir archivo TXT de compras') + '<input type="file" accept=".txt,.csv" multiple style="display:none" ' + (S.busy ? 'disabled ' : '') + 'onchange="ctSubir(this)"></label></div>'
+        + (NM_CTX.v3 ? '' : '<div style="padding:8px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label style="font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:5px 12px;background:#fff;cursor:' + (S.busy ? 'wait' : 'pointer') + '">' + (S.busy ? 'Procesando…' : 'Subir archivo TXT de compras') + '<input type="file" accept=".txt,.csv" multiple style="display:none" ' + (S.busy ? 'disabled ' : '') + 'onchange="ctSubir(this)"></label></div>')
         + (S.error ? '<div style="padding:4px 14px;font-size:12px;color:#b42318">' + e(S.error) + '</div>' : '')
         + (S.log.length ? '<div style="padding:2px 14px 6px;font-size:12px;color:#4a4a44;line-height:1.6">' + S.log.map(l => '<div>' + e(l) + '</div>').join('') + '</div>' : '')
         + (hay ? '<div style="padding:4px 14px 14px;overflow-x:auto"><table class="ct" style="min-width:1250px;width:100%"><thead>' + H + '</thead><tbody>' + cuerpo + totFila + '</tbody></table></div>' : '<p class="text-xs text-slate-500 p-4">Aún no hay compras cargadas desde un archivo TXT para este cliente, año y visita.</p>');
@@ -23900,7 +24123,9 @@ ${cont.innerHTML}
     function nmPintar() {
       flechasLados('sec-nomina', 'nm-panel');
       const tb = $im('nm-tabs');
-      if (tb) { const cbN = nmCobertura().n; tb.innerHTML = (NM_CTX.tabs || NM_TABS).map(([k, n0]) => { const n = (k === 'resultado' && NM_RES_LBL[NM_CTX.hoja]) ? n0 + ' (' + NM_RES_LBL[NM_CTX.hoja] + ')' : n0; return '<button type="button" onclick="nmIrTab(\'' + k + '\')" class="px-3 py-1.5 text-xs transition rounded-lg ' + (nmE.tab === k ? 'bg-slate-200 text-slate-900 font-semibold' : 'text-slate-600 hover:bg-slate-100 font-medium') + '">' + n + (k === 'subir' && cbN ? '<span title="Información incompleta: abra Informe" style="display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center">' + cbN + '</span>' : '') + (k === 'conclusiones' ? pcConcBadgeHtml('nm') : '') + '</button>'; }).join(''); }
+      if (tb) { const cbN = nmCobertura().n; tb.innerHTML = (NM_CTX.tabs || NM_TABS).map(([k, n0]) => { const n = (k === 'resultado' && NM_RES_LBL[NM_CTX.hoja]) ? n0 + ' (' + NM_RES_LBL[NM_CTX.hoja] + ')' : n0; return '<button type="button" onclick="nmIrTab(\'' + k + '\')" class="px-3 py-1.5 text-xs transition rounded-lg ' + ((nmE.tab === k || (k === 'ivac' && ivEnGrupo())) ? 'bg-slate-200 text-slate-900 font-semibold' : 'text-slate-600 hover:bg-slate-100 font-medium') + '">' + n + (k === 'subir' && cbN ? '<span title="Información incompleta: abra Informe" style="display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center">' + cbN + '</span>' : '') + (k === 'conclusiones' ? pcConcBadgeHtml('nm') : '') + '</button>'; }).join(''); }
+      ivShellPintar();
+      if (nmE.tab === 'ivcomp' && NM_CTX.v3) { ivCompPintar(); return; }
       if (nmE.tab === 'subir') { nmSubirPintar(); return; }
       if (nmE.tab === 'f104' && (NM_CTX.hoja === 'impuestos' || NM_CTX.hoja === 'pasivosimp')) { f104Pintar(); return; }
       if (nmE.tab === 'comptxt' && NM_CTX.hoja === 'impuestos') { ctPintar(); return; }
