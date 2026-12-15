@@ -22433,7 +22433,7 @@ ${cont.innerHTML}
       const pasos = IV_SUBS.map((s, i) => '<button type="button" class="' + (act === s[0] ? 'on' : '') + '" onclick="ivIr(\'' + s[0] + '\')"><span><span class="tt">' + e(s[1]) + '</span><span class="ss">' + e(info[s[0]] || s[2]) + '</span></span></button>').join('');
       const T = { movs: ['Movimiento del IVA en compras según los libros', 'El mayor contable se carga en la pantalla «Mayor contable». Aquí se arma, mes a mes, el IVA en compras de las cuentas marcadas, con su detalle.'],
         comptxt: ['Compras del archivo TXT del SRI', 'Elija el archivo TXT de comprobantes recibidos que se baja del portal del SRI (puede ser varios) y presione «Procesar».'],
-        ats: ['Anexos de compras del cliente (reporte / ATS)', 'Elija los Excel mensuales de compras que entrega el cliente (puede ser varios) y presione «Procesar».'],
+        ats: ['Anexos de compras del cliente (reporte)', 'Elija los Excel mensuales de compras que entrega el cliente (puede ser varios) y presione «Procesar».'],
         f104: ['Declaraciones de IVA (formulario 104)', 'Elija los formularios 104 (PDF) y presione «Procesar»: la aplicación lee las casillas 520 (crédito del mes) y 522 (de importaciones).'],
         ivcomp: ['Comparativos del IVA en compras', 'Libros, TXT, anexo y formulario 104, mes por mes. Abajo, Claude explica de qué son las diferencias.'] }[act];
       const pend = ivE.pend[act] || [], pb = pend.length ? '<div style="margin-top:6px">' + pend.map((f, i) => '<span class="ivch">' + e(f.name) + ' <small style="color:#8a8a82">' + tamanoLegible(f.size) + '</small><a title="Quitar" onclick="ivQuitar(\'' + act + '\',' + i + ')">✕</a></span>').join('') + '</div>' : '';
