@@ -21564,7 +21564,7 @@ ${cont.innerHTML}
         B.res = out;
       } catch (er) { B.error = (er && er.message) || String(er); }
       B.cargando = false;
-      if (S.bus && S.bus[k] === B) { if (mvEsTab()) mvPintar(true); else rep(); }
+      if (S.bus && S.bus[k] === B) { if (document.getElementById('mv-bus-' + k)) { try { mvPintar(true); } catch (x) { rep(); } } else rep(); }
     }
     async function mvLiAbrir(k, f, cu, m) {
       const S = nmE.mv, b = MV_BLQ.find(x => x.k === k); if (!S || !b) return;
