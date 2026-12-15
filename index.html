@@ -21533,7 +21533,8 @@ ${cont.innerHTML}
       const REs = mvRe(b), efeR = (cu, m, fk) => (REs.find(r => r.c === cu && r.m === m && r.f === fk) || REs.find(r => r.c === cu && r.m === 0 && r.f === fk) || {}).t || mvDefRe(b, cu, fk);
       // entran también las líneas de otros renglones que la app reasignó a este (por ejemplo, reversos de cuentas de ventas que se netean con la facturación)
       const md = b.modo && b.modo[L.f], lado = x => !md || (md === 'd' ? Number(x.db) > 0.004 : (Number(x.cr) > 0.004 || ((x.cat === 'reverso' || x.cat === 'nc') && Number(x.db) > 0.004)));
-      const entra = x => { if (fila[2].includes(x.cat)) return lado(x) && !efeR(L.cu, Number(String(x.m).slice(5, 7)), L.f); return b.filas.some(f2 => f2[0] !== L.f && f2[2].includes(x.cat) && efeR(L.cu, Number(String(x.m).slice(5, 7)), f2[0]) === L.f); };
+      const LIs = mvLi(b), hk = x => x.comp + '#' + mvHash(x.t + '|' + x.db + '|' + x.cr + '|' + x.d), llego = x => !!x.comp && LIs.some(r => r.t === L.f && r.c === L.cu && r.m === Number(String(x.m).slice(5, 7)) && (r.comp === x.comp || r.comp === hk(x))); // también entran las facturas que se movieron a este renglón a mano
+      const entra = x => { if (llego(x)) return true; if (fila[2].includes(x.cat)) return lado(x) && !efeR(L.cu, Number(String(x.m).slice(5, 7)), L.f); return b.filas.some(f2 => f2[0] !== L.f && f2[2].includes(x.cat) && efeR(L.cu, Number(String(x.m).slice(5, 7)), f2[0]) === L.f); };
       (S.lin[L.cu] || []).filter(x => String(x.m).slice(0, 4) === String(nmE.anio) && entra(x)).forEach(x => {
         const mm = Number(String(x.m).slice(5, 7)), v = b.nat === 'cr' ? Number(x.cr) - Number(x.db) : Number(x.db) - Number(x.cr);
         if (!x.comp) { sin++; sinV += v; return; }
