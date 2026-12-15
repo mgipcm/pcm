@@ -3643,6 +3643,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
     function confirmarApp(msg) { return new Promise(res => dlgAbrir(msg, true, res)); }
     window.alert = function (msg) { dlgAbrir(msg, false, null); };
     function navegarMenu(seccion, sub, cuenta) {
+      try { rubroPanelCerrar(); document.querySelectorAll('.fly-rubro.on').forEach(o => o.classList.remove('on')); } catch (e) { }
       if (seccion === 'mayor') { try { mayorPoblarClientes(); } catch (e) { } }
       if (seccion === 'visitas') {
         modoCalendario = sub === 'inventario' ? 'inventario' : 'visita';
