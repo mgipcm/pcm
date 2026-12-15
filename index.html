@@ -23064,6 +23064,12 @@ ${cont.innerHTML}
     // o el de los mayores depurados con «Movimiento» / «Saldo Inicial» en la columna 15 (documento, fecha, concepto, débito y crédito en otras columnas)
     function obLineaMayor(linea) {
       const q = String(linea || '').split(';');
+      if (q.length >= 12 && /^(movimiento|saldo inicial)$/i.test(String(q[q.length - 1] || '').trim()) && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(String(q[3] || '').trim()) && / - /.test(String(q[2] || ''))) {
+        const n = q.length;
+        if (/saldo inicial/i.test(q[n - 1])) return null;
+        const d = obGiNum(q[n - 4]), h = obGiNum(q[n - 3]);
+        return { fecha: String(q[3]).trim(), ter: String(q[n - 2 - 3] || '').trim(), asi: (String(q[5] || '').trim() + ' ' + String(q[6] || '').trim()).trim(), con: String(q[8] || '').trim(), deb: isNaN(d) ? 0 : d, cre: isNaN(h) ? 0 : h, raro: isNaN(d) || isNaN(h) };
+      }
       if (/^(movimiento|saldo inicial)$/i.test(String(q[14] || '').trim())) {
         if (!String(q[4] || '').trim()) return null;
         const d = obGiNum(q[10]), h = obGiNum(q[11]);
