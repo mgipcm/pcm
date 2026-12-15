@@ -22486,7 +22486,7 @@ ${cont.innerHTML}
       if (act === 'f104') {
         if (ivE.arch104 === null) ivCargar104();
         const L = ivE.arch104 || [];
-        l104 = L.length ? '<div style="margin-top:8px;font-size:11px;color:#6b6b63">Formularios subidos: ' + L.map(a => '<span class="ivch">' + e(a.nombre) + '<a title="Borrar" onclick="ivBorrar104(\'' + a.id + '\')">✕</a></span>').join('') + '</div>' : (ivE.arch104 === null ? '' : '<div style="margin-top:8px;font-size:11px;color:#8a8a82">Todavía no hay formularios 104 subidos en esta hoja.</div>');
+        l104 = L.length ? '<div style="margin-top:8px;font-size:11px;color:#6b6b63;line-height:1.7">Formularios 104 ya subidos de este cliente, año y visita (' + L.length + '). Valen para todas las pantallas: no hace falta subirlos otra vez.<br>' + L.map(a => '<span class="ivch">' + e(a.nombre) + ' <small style="color:#8a8a82">· subido desde ' + e(a.desde) + '</small><a title="Borrar" onclick="ivBorrar104(\'' + a.id + '\')">✕</a></span>').join('') + '</div>' : (ivE.arch104 === null ? '' : '<div style="margin-top:8px;font-size:11px;color:#8a8a82">No hay ningún formulario 104 subido para este cliente, año y visita (desde ninguna pantalla). Los valores ya leídos, si los hay, aparecen en el cuadro del formulario 104.</div>');
       }
       if (act === 'ats' && ivGrp() === 'retiva') {
         if (ivE.archATS === null || ivE.archATS === undefined) ivCargarATS();
@@ -22533,9 +22533,9 @@ ${cont.innerHTML}
           if (!fs.length) { await atsCargar(); ivMsg(ivGrp() === 'retiva' ? 'Se actualizó la lectura del archivo ATS. Para agregar más, use «Subir información».' : 'Se actualizó la lectura de los anexos de compras. Para agregar más, use «Subir información».'); }
           else { await atsSubir({ files: fs, value: '' }); ivE.pend.ats = []; ivMsg((nmE.ats && nmE.ats.log || []).join('\n') || 'Listo.'); }
         } else if (act === 'f104') {
-          if (fs.length) await ivSubir104(fs);
-          nmE.f104 = null; ivE.arch104 = null; await f104Cargar();
-          const F = nmE.f104; ivMsg((fs.length ? 'Se subieron ' + fs.length + ' formulario(s). ' : '') + (F && F.avisoForm ? F.avisoForm : (F && F.nForm ? 'Se leyeron ' + F.nForm + ' formulario(s) 104.' : 'Listo.')));
+          let nuevos = 0; if (fs.length) { await ivSubir104(fs); nuevos = fs.length - (ivE.msgRep ? ivE.msgRep.split('; ').length : 0); if (nuevos < 0) nuevos = 0; }
+          nmE.f104 = null; ivE.arch104 = null; await f104Cargar(); await ivCargar104();
+          const F = nmE.f104; ivMsg((ivE.msgRep ? ivE.msgRep + '\n' : '') + (nuevos ? 'Se subieron ' + nuevos + ' formulario(s). ' : '') + (F && F.avisoForm ? F.avisoForm : (F && F.nForm ? 'Se leyeron ' + F.nForm + ' formulario(s) 104.' : 'Listo.')));
         }
       } catch (x) { ivMsg('No se pudo procesar: ' + ((x && x.message) || x)); }
       ivE.busy = false; ivShellPintar2(); if (nmE.tab === act) nmPintarCuerpo();
@@ -22553,15 +22553,22 @@ ${cont.innerHTML}
     // vuelve a dibujar solo el cuerpo (debajo de los pasos)
     function nmPintarCuerpo() { const t = nmE.tab; if (t === 'comptxt') ctPintar(); else if (t === 'ats') atsPintar(); else if (t === 'f104') f104Pintar(); else if (t === 'ivcomp') ivCompPintar(); else if (t === 'movs') mvPintar(); }
     async function ivSubir104(fs, etq, pk) {
+      ivE.msgRep = '';
       const cli = nmE.cliente, anio = Number(nmE.anio), vis = nmE.visita;
       const grande = fs.find(f => f.size > 209715200); if (grande) throw new Error('El archivo "' + grande.name + '" supera los 200 MB.');
       let ok = 0; const falla = [];
+      if (!etq) { // formulario 104: no repetir lo que ya se subió desde otra pantalla
+        await ivCargar104(); const ya = ivE.arch104 || [], rep = [];
+        fs = fs.filter(f => { const x = ya.find(a => String(a.nombre).toLowerCase() === String(f.name).toLowerCase() && (!a.tamano || Number(a.tamano) === f.size)); if (x) { rep.push(f.name + ' (ya estaba, subido desde ' + x.desde + ')'); return false; } return true; });
+        if (rep.length) ivE.msgRep = 'No se volvió a subir: ' + rep.join('; ') + '.';
+        if (!fs.length) { ivE.pend.f104 = []; return; }
+      }
       ivMsg('Subiendo ' + fs.length + ' archivo(s)…');
       await pcEnParalelo(fs.map((f, i) => [f, i]), 5, async ([f, i]) => {
         const ruta = 'anexos/' + cli + '/' + anio + '-' + vis + '/' + Date.now() + '_' + i + '_' + f.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_');
         const up = await supabaseClient.storage.from('pedidos-claude').upload(ruta, f, { contentType: f.type || 'application/octet-stream' });
         if (up.error) { falla.push(f.name); return; }
-        const ins = await supabaseClient.from('pedidos_claude_archivos').insert([{ pedido_id: null, cliente_id: cli, anio, visita: vis, nombre: f.name, ruta, tamano: f.size, tipo: f.type || '', subido_por: nombreUsuarioActivo(), etiqueta: etq || IV_ETQ104 }]);
+        const ins = await supabaseClient.from('pedidos_claude_archivos').insert([{ pedido_id: null, cliente_id: cli, anio, visita: vis, nombre: f.name, ruta, tamano: f.size, tipo: f.type || '', subido_por: nombreUsuarioActivo(), etiqueta: etq || IV_ETQ104, origen: 'Activos por impuestos corrientes · ' + (ivGrp() === 'retiva' ? 'Retenciones de IVA recibidas' : 'IVA en compras') + ' (versión nueva)' }]);
         if (ins.error) { await supabaseClient.storage.from('pedidos-claude').remove([ruta]); falla.push(f.name); return; }
         ok++; ivMsg('Subiendo archivos: ' + ok + ' de ' + fs.length + ' listos…');
       });
@@ -22570,11 +22577,20 @@ ${cont.innerHTML}
       // el texto de los formularios lo extrae el servidor; se espera un momento
       if (!pk) { ivMsg('Leyendo los formularios…'); await new Promise(r => setTimeout(r, 4000)); }
     }
+    // Los formularios 104 son del cliente, año y visita: se ven los subidos desde cualquier pantalla (IVA en compras, Retenciones de IVA recibidas, Pasivos por impuestos, Ingresos, pedidos)
+    const IV_NOMBRE_HOJA = { 'AH:impuestos': 'Activos por impuestos corrientes', 'PH:pasivosimp': 'Pasivos por impuestos corrientes', 'RA:ingresos': 'Ingresos' };
     async function ivCargar104() {
       const k = ivKey(); ivE.arch104 = [];
+      const cli = nmE.cliente, anio = Number(nmE.anio), vis = nmE.visita;
       try {
-        const r = await supabaseClient.from('pedidos_claude_archivos').select('id, nombre, created_at').is('pedido_id', null).eq('cliente_id', nmE.cliente).eq('anio', Number(nmE.anio)).eq('visita', nmE.visita).eq('etiqueta', IV_ETQ104).is('eliminado_at', null).order('created_at', { ascending: true });
-        if (ivKey() === k) ivE.arch104 = r.data || [];
+        const rp = await supabaseClient.from('pedidos_claude').select('id, sumaria, hoja, created_at').eq('cliente_id', cli).eq('anio', anio).eq('visita', vis);
+        const ped = {}; (rp.data || []).forEach(x => { ped[x.id] = x; });
+        const ids = Object.keys(ped);
+        const r1 = await supabaseClient.from('pedidos_claude_archivos').select('id, nombre, created_at, tamano, origen').is('pedido_id', null).eq('cliente_id', cli).eq('anio', anio).eq('visita', vis).eq('etiqueta', IV_ETQ104).is('eliminado_at', null);
+        const r2 = ids.length ? await supabaseClient.from('pedidos_claude_archivos').select('id, nombre, created_at, tamano, pedido_id').in('pedido_id', ids).eq('etiqueta', IV_ETQ104).is('eliminado_at', null) : { data: [] };
+        const L = (r1.data || []).map(a => Object.assign({}, a, { desde: a.origen || 'Activos por impuestos corrientes (versión nueva)' })).concat((r2.data || []).map(a => { const p = ped[a.pedido_id] || {}; return Object.assign({}, a, { desde: (IV_NOMBRE_HOJA[(p.sumaria || '') + ':' + (p.hoja || '')] || ((p.sumaria || '') + ' ' + (p.hoja || '')).trim() || 'un pedido') + ' (pedido)' }); }));
+        L.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
+        if (ivKey() === k) ivE.arch104 = L;
       } catch (x) { }
       if (ivEnGrupo() && nmE.tab === 'f104') ivShellPintar2();
     }
