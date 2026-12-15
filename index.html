@@ -21965,15 +21965,22 @@ ${cont.innerHTML}
       const MVD = (typeof f104DeMov === 'function') ? f104DeMov() : null;
       const get = (m, t) => S.res.find(x => x.mes === m && x.tipo === t) || null;
       const dif = (a, b) => { const d = Math.round((a - b) * 100) / 100; return Math.abs(d) > TOL ? '<b style="color:' + RCOL + '">' + f2(d) + '</b>' : f2(d); };
-      if (NM_CTX.v3 && ivGrp() === 'retiva') { // versión nueva, retenciones de IVA recibidas: resumen de ventas por mes
-        const N3 = x => Number(x) || 0; let cu = '', t3 = { n: 0, i: 0, r: 0, d: 0, hd: false };
-        for (let m = 1; m <= 12; m++) { const k = get(m, 'V'); if (!k) continue; const lb = MVD ? MVD.ret[m - 1] : null, dl = lb !== null ? Math.round((N3(k.ret_iva) - lb) * 100) / 100 : null; t3.n += N3(k.n); t3.i += N3(k.iva); t3.r += N3(k.ret_iva); if (dl !== null) { t3.d += dl; t3.hd = true; }
-          cu += '<tr><td class="mes">' + F104_MESES[m - 1] + '</td><td class="n">' + k.n + '</td><td class="n">' + f2(k.base_grav) + '</td><td class="n">' + f2(k.iva) + '</td><td class="n">' + f2(k.ret_iva) + '</td><td class="n">' + (lb !== null ? f2(lb) : '—') + '</td><td class="n">' + (lb !== null ? dif(N3(k.ret_iva), lb) : '—') + '</td><td class="n"><a href="#" onclick="atsBorrarMes(' + m + ');return false" style="font-size:11px;color:#8a8a82;text-decoration:underline">borrar</a></td></tr>'; }
-        const tt3 = cu ? '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + t3.n + '</td><td></td><td class="n">' + f2(t3.i) + '</td><td class="n">' + f2(t3.r) + '</td><td></td><td class="n">' + (t3.hd ? f2(t3.d) : '') + '</td><td></td></tr>' : '';
+      if (NM_CTX.v3 && ivGrp() === 'retiva') { // versión nueva, retenciones de IVA recibidas: resumen por mes del ATS (PDF)
+        if (!ivE.atsPdf || ivE.atsPdf.key !== ivKey()) ivCargarATS();
+        const P = ivE.atsPdf && ivE.atsPdf.key === ivKey() ? ivE.atsPdf : null, N3 = x => Number(x) || 0; let cu = '', tt = { c: 0, p: 0, r: 0, d: 0, hr: false, hd: false };
+        for (let m = 1; m <= 12; m++) {
+          const x = P && P.meses[m]; const rec = ivAtsRec(m); if (!x && rec === null) continue;
+          const lb = MVD ? MVD.ret[m - 1] : null, dl = rec !== null && lb !== null ? Math.round((rec - lb) * 100) / 100 : null;
+          if (x && x.comp !== null) tt.c += x.comp; if (x && x.retPrac !== null) tt.p += x.retPrac; if (rec !== null) { tt.r += rec; tt.hr = true; } if (dl !== null) { tt.d += dl; tt.hd = true; }
+          cu += '<tr><td class="mes">' + F104_MESES[m - 1] + '</td><td class="n">' + (x && x.comp !== null ? f2(x.comp) : '—') + '</td><td class="n">' + (x && x.retPrac !== null ? f2(x.retPrac) : '—') + '</td><td class="n">' + (rec !== null ? f2(rec) : '<span style="color:#9a9a92;font-size:11px">no consta</span>') + '</td><td class="n">' + (lb !== null ? f2(lb) : '—') + '</td><td class="n">' + (dl !== null ? dif(rec, lb) : '—') + '</td><td style="font-size:11px;color:#8a8a82">' + e(x ? x.archivo : 'Excel del reporte') + '</td></tr>';
+        }
+        const tot3 = cu ? '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + f2(tt.c) + '</td><td class="n">' + f2(tt.p) + '</td><td class="n">' + (tt.hr ? f2(tt.r) : '—') + '</td><td></td><td class="n">' + (tt.hd ? f2(tt.d) : '') + '</td><td></td></tr>' : '';
+        const sinRec = P && P.sin && P.sin === Object.keys(P.meses).length;
         c.innerHTML = '<style>.f104{border-collapse:collapse;font-size:12px;color:#2b2b27;width:100%}.f104 th{background:#f4f4f1;border:1px solid #dfdfdb;padding:4px 6px;font-weight:700;font-size:10.5px;text-align:center;line-height:1.25}.f104 td{border:1px solid #ececE8;padding:2px 6px;white-space:nowrap}.f104 td.n{text-align:right;font-variant-numeric:tabular-nums}.f104 td.mes,.f104 th.mes{text-align:left;font-weight:600;min-width:100px}.f104 tr.tot td{font-weight:700;background:#f4f4f1}</style>'
-          + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Retenciones de IVA recibidas según el ATS, por mes</div><div style="font-size:12px;color:#6b6b63;margin-top:2px;line-height:1.5">Resumen por mes del IVA que le retuvieron al cliente, según el ATS en PDF. Débitos positivos.</div></div>'
+          + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Retenciones de IVA recibidas según el ATS, por mes</div><div style="font-size:12px;color:#6b6b63;margin-top:2px;line-height:1.5">Resumen por mes del talón del ATS en PDF: IVA de compras, retenciones de IVA practicadas y retenciones de IVA recibidas. Débitos positivos.</div></div>'
+          + (sinRec ? '<div style="margin:6px 14px;padding:7px 10px;border:1px solid #e8d9a8;background:#fbf6e4;border-radius:8px;font-size:12px;color:#6b5a1c">Los ATS de este cliente no traen retenciones de IVA recibidas (el talón solo muestra compras y retenciones practicadas). Esa columna queda en «no consta».</div>' : '')
           + (S.msg ? '<div style="margin:6px 14px;font-size:12px;color:' + RCOL + '">' + e(S.msg) + '</div>' : '')
-          + (cu ? '<div style="padding:8px 14px 14px;overflow-x:auto"><table class="f104" style="min-width:760px"><thead><tr><th class="mes" style="text-align:left">Mes</th><th>Comprobantes de ventas</th><th>Base tarifa 15%</th><th>IVA en ventas</th><th>IVA retenido</th><th>Retenciones en libros</th><th>ATS menos libros</th><th></th></tr></thead><tbody>' + cu + tt3 + '</tbody></table></div>' : '<p style="padding:6px 14px 14px;font-size:12px;color:#6b6b63">Todavía no hay resumen mensual del ATS para este cliente, año y visita. Suba los ATS en PDF arriba.</p>');
+          + (cu ? '<div style="padding:8px 14px 14px;overflow-x:auto"><table class="f104" style="min-width:820px"><thead><tr><th class="mes" style="text-align:left">Mes</th><th>IVA compras (ATS)</th><th>Retenciones de IVA practicadas</th><th>Retenciones de IVA recibidas</th><th>Retenciones en libros</th><th>ATS menos libros</th><th>Archivo</th></tr></thead><tbody>' + cu + tot3 + '</tbody></table></div>' : '<p style="padding:6px 14px 14px;font-size:12px;color:#6b6b63">' + (P && !P.cargado ? 'Leyendo los ATS…' : 'Todavía no hay ATS en PDF leídos para este cliente, año y visita. Suba los PDF arriba.') + '</p>');
         panelNm.scrollTop = sc; return;
       }
       if (NM_CTX.v3) { // versión nueva: solo compras
@@ -22418,7 +22425,7 @@ ${cont.innerHTML}
       ['ivcomp', 'Comparativos', 'Todo mes a mes y análisis']
     ];
     const IV_ETQ104 = 'Formulario 104 (declaración de IVA)';
-    const IV_ETQATS = 'ATS (anexo transaccional, PDF)';
+    const IV_ETQATS = 'ATS (anexo transaccional)';
     const ivE = { key: '', pend: { comptxt: [], ats: [], f104: [] }, msg: '', busy: false, arch104: null, res: null, ped: null };
     const ivKey = () => nmE.cliente + '|' + Number(nmE.anio) + '|' + nmE.visita;
     const IV_SUBS_R = [
@@ -22444,7 +22451,7 @@ ${cont.innerHTML}
       const f4 = nmE.f104 && nmE.f104.cargado ? nmE.f104 : null;
       if (f4) { const ms = Object.keys(f4.dec || {}).filter(m => f4.dec[m] && f4.dec[m]['520'] !== undefined && f4.dec[m]['520'] !== null); o.f104 = ms.length ? ms.length + (ms.length === 1 ? ' declaración' : ' declaraciones') : 'Sin datos'; }
       if (ivGrp() === 'retiva') {
-        if (at) { const ms = new Set((at.res || []).filter(x => x.tipo === 'V').map(x => x.mes)); o.ats = ms.size ? ms.size + ' mes' + (ms.size === 1 ? '' : 'es') + ' cargado' + (ms.size === 1 ? '' : 's') : 'Sin datos'; }
+        { const P = ivE.atsPdf && ivE.atsPdf.key === k ? ivE.atsPdf : null, ms = new Set(P ? Object.keys(P.meses) : []); if (at) (at.res || []).filter(x => x.tipo === 'V').forEach(x => ms.add(String(x.mes))); o.ats = ms.size ? ms.size + ' mes' + (ms.size === 1 ? '' : 'es') + ' cargado' + (ms.size === 1 ? '' : 's') : 'Sin datos'; }
         if (f4) { const ms = Object.keys(f4.dec || {}).filter(m => f4.dec[m] && f4.dec[m]['609'] !== undefined && f4.dec[m]['609'] !== null); o.f104 = ms.length ? ms.length + (ms.length === 1 ? ' declaración' : ' declaraciones') : 'Sin datos'; }
       }
       return o;
@@ -22518,7 +22525,7 @@ ${cont.innerHTML}
           if (!fs.length) { await ctCargar(); ivMsg('Se actualizó la lectura de las compras del archivo TXT. Para agregar más, use «Subir información».'); }
           else { await ctSubir({ files: fs, value: '' }); ivE.pend.comptxt = []; ivMsg((nmE.ct && nmE.ct.log || []).join('\n') || 'Listo.'); }
         } else if (act === 'ats' && ivGrp() === 'retiva') {
-          if (fs.length) { await ivSubir104(fs, IV_ETQATS, 'ats'); ivMsg('Se subieron ' + fs.length + ' ATS en PDF.'); ivE.pend.ats = []; }
+          if (fs.length) { await ivSubir104(fs, IV_ETQATS, 'ats'); ivMsg('Se subieron ' + fs.length + ' ATS en PDF. Se están leyendo; el resumen aparece en unos segundos.'); ivE.pend.ats = []; [8000, 20000, 40000].forEach(ms => setTimeout(() => { if (ivGrp() === 'retiva') ivCargarATS(); }, ms)); }
           else ivMsg('Ya están guardados los ATS en PDF que se muestran arriba. Para agregar más, use «Subir información».');
           ivE.archATS = null; await ivCargarATS();
         } else if (act === 'ats') {
@@ -22571,13 +22578,78 @@ ${cont.innerHTML}
       } catch (x) { }
       if (ivEnGrupo() && nmE.tab === 'f104') ivShellPintar2();
     }
+    // Lee el talón resumen del ATS (PDF ya transcrito por el servidor): compras, retenciones de IVA practicadas y retenciones de IVA recibidas
+    const IV_MESES_N = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+    function ivNumATS(x) { const n = parseFloat(String(x || '').replace(/[^0-9.\-]/g, '')); return isNaN(n) ? null : n; }
+    function ivParseATS(txt) {
+      const t = String(txt || ''), o = { mes: 0, anio: 0, comp: null, retPrac: null, retRec: null, nota: '' };
+      const pm = t.match(/Periodo:\s*([A-ZÁÉÍÓÚ]+)\s+(\d{4})/i);
+      if (pm) { o.mes = IV_MESES_N.indexOf(pm[1].toUpperCase()) + 1; o.anio = Number(pm[2]); }
+      const filas = t.split(/\r?\n/).map(l => l.trim());
+      const celdas = l => l.split('|').map(c => c.trim());
+      // secciones
+      const idx = re => filas.findIndex(l => re.test(l));
+      const fin = (desde) => { let k = desde + 1; while (k < filas.length && !/^(COMPRAS|VENTAS|EXPORTACIONES|IMPORTACIONES|RESUMEN DE RETENCIONES|RETENCION EN LA FUENTE|Declaro|COMPROBANTES ANULADOS)/i.test(filas[k])) k++; return k; };
+      const seccion = (re) => { const a = idx(re); if (a < 0) return null; return filas.slice(a, fin(a)); };
+      const totalDe = (sec, patronCab) => {
+        if (!sec) return null;
+        const cab = sec.find(l => /^Cod\./i.test(l)); if (!cab) return null;
+        const hc = celdas(cab), ix = hc.findIndex(c => patronCab.test(c)); if (ix < 0) return null;
+        const tot = sec.find(l => /^TOTAL/i.test(l)); if (!tot) return null;
+        const tc = celdas(tot), v = tc[tc.length - 1 - (hc.length - 1 - ix)]; return ivNumATS(v);
+      };
+      const sc = seccion(/^COMPRAS$/i);
+      o.comp = totalDe(sc, /valor\s*iva/i);
+      // retención en la fuente de IVA (operación COMPRA = practicada; VENTA = recibida)
+      const a = idx(/^RETENCION EN LA FUENTE DE IVA/i);
+      if (a >= 0) {
+        let pr = 0, rc = 0, hayP = false, hayR = false;
+        for (let k = a + 1; k < filas.length && !/^(Declaro|TOTAL)/i.test(filas[k]); k++) {
+          const c = celdas(filas[k]); if (c.length < 3) continue;
+          const v = ivNumATS(c[c.length - 1]); if (v === null) continue;
+          if (/^COMPRA/i.test(c[0])) { pr += v; hayP = true; } else if (/^VENTA/i.test(c[0])) { rc += v; hayR = true; }
+        }
+        if (hayP) o.retPrac = Math.round(pr * 100) / 100;
+        if (hayR) o.retRec = Math.round(rc * 100) / 100;
+      }
+      // sección de ventas con columna de IVA retenido
+      if (o.retRec === null) {
+        const sv = seccion(/^VENTAS/i);
+        if (sv) { const v = totalDe(sv, /ret.*iva|iva.*ret/i); if (v !== null) o.retRec = v; }
+      }
+      if (o.retRec === null) o.nota = 'Este ATS no trae retenciones de IVA recibidas.';
+      return o;
+    }
     async function ivCargarATS() {
-      const k = ivKey(); ivE.archATS = [];
+      const k = ivKey(); ivE.archATS = []; ivE.atsPdf = { key: k, cargado: false, meses: {}, sin: 0, n: 0 };
+      const cli = nmE.cliente, anio = Number(nmE.anio), vis = nmE.visita;
       try {
-        const r = await supabaseClient.from('pedidos_claude_archivos').select('id, nombre, created_at').is('pedido_id', null).eq('cliente_id', nmE.cliente).eq('anio', Number(nmE.anio)).eq('visita', nmE.visita).eq('etiqueta', IV_ETQATS).is('eliminado_at', null).order('created_at', { ascending: true });
-        if (ivKey() === k) ivE.archATS = r.data || [];
+        const rp = await supabaseClient.from('pedidos_claude').select('id').eq('cliente_id', cli).eq('anio', anio).eq('visita', vis);
+        const ids = (rp.data || []).map(x => x.id);
+        const r1 = await supabaseClient.from('pedidos_claude_archivos').select('id, nombre, created_at').is('pedido_id', null).eq('cliente_id', cli).eq('anio', anio).eq('visita', vis).eq('etiqueta', IV_ETQATS).is('eliminado_at', null);
+        const r2 = ids.length ? await supabaseClient.from('pedidos_claude_archivos').select('id, nombre, created_at').in('pedido_id', ids).eq('etiqueta', IV_ETQATS).is('eliminado_at', null) : { data: [] };
+        const L = ((r1.data || []).concat(r2.data || [])).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
+        if (ivKey() !== k) return;
+        ivE.archATS = L;
+        if (L.length) {
+          const rt = await supabaseClient.from('pedidos_claude_textos').select('archivo_id, texto, error').in('archivo_id', L.map(x => x.id));
+          const tx = {}; (rt.data || []).forEach(x => { if (!x.error && x.texto) tx[x.archivo_id] = x.texto; });
+          L.forEach(a => {
+            const p = tx[a.id] ? ivParseATS(tx[a.id]) : null; ivE.atsPdf.n++;
+            if (!p || !p.mes || p.anio !== anio) { a.estado = p ? 'El período del PDF no corresponde al año de la pantalla' : 'Todavía se está leyendo el PDF'; return; }
+            ivE.atsPdf.meses[p.mes] = Object.assign({ archivo: a.nombre }, p); if (p.retRec === null) ivE.atsPdf.sin++;
+          });
+        }
       } catch (x) { }
-      if (ivEnGrupo() && nmE.tab === 'ats' && ivGrp() === 'retiva') { ivShellPintar2(); atsPintar(); }
+      if (ivE.atsPdf && ivE.atsPdf.key === k) ivE.atsPdf.cargado = true;
+      if (ivEnGrupo() && ivGrp() === 'retiva') { ivShellPintar2(); if (nmE.tab === 'ats') atsPintar(); else if (nmE.tab === 'ivcomp') ivRetPintar(); }
+    }
+    // valor de retenciones de IVA recibidas según el ATS del mes (PDF; si no hay, el Excel del reporte)
+    function ivAtsRec(m) {
+      const P = ivE.atsPdf && ivE.atsPdf.key === ivKey() ? ivE.atsPdf : null;
+      if (P && P.meses[m] && P.meses[m].retRec !== null && P.meses[m].retRec !== undefined) return Math.round(P.meses[m].retRec * 100) / 100;
+      const AT = nmE.ats && nmE.ats.cargado ? nmE.ats : null, r = AT ? (AT.res || []).find(x => x.mes === m && x.tipo === 'V') : null;
+      return r ? Math.round((Number(r.ret_iva) || 0) * 100) / 100 : null;
     }
     async function ivBorrar104(id) {
       if (!await confirmarApp('¿Borrar este archivo? Los valores ya leídos quedan guardados en el cuadro; bórrelos allí si no corresponden.')) return;
@@ -22652,14 +22724,15 @@ ${cont.innerHTML}
       if (!nmE.mv || nmE.mv.key !== k) { try { mvCargar(); } catch (x) { } }
       if (!ivE.res || ivE.res.key !== ivRK()) ivResCargar();
       const MVD = (typeof f104DeMov === 'function') ? f104DeMov() : null, AT = nmE.ats && nmE.ats.cargado ? nmE.ats : null, F4 = nmE.f104 && nmE.f104.cargado ? nmE.f104.dec || {} : null;
-      ivE.tries = (ivE.tries || 0) + 1; if ((!MVD || !AT || !F4) && ivE.tries <= 10) setTimeout(() => { if (nmE.tab === 'ivcomp' && ivKey() === k && ivGrp() === 'retiva') ivRetPintar(); }, 2500);
+      ivE.tries = (ivE.tries || 0) + 1; if (!ivE.atsPdf || ivE.atsPdf.key !== k) ivCargarATS();
+      if ((!MVD || !AT || !F4) && ivE.tries <= 10) setTimeout(() => { if (nmE.tab === 'ivcomp' && ivKey() === k && ivGrp() === 'retiva') ivRetPintar(); }, 2500);
       const N = x => Number(x) || 0, R2 = x => Math.round(N(x) * 100) / 100, TOL = 0.5, RCOL = '#b42318';
       const f2 = x => { x = R2(x); return x === 0 ? '<span style="color:#c4c4bd">0.00</span>' : x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
       const dif = (a, b) => (a === null || b === null) ? '<span style="color:#d4d4cd">—</span>' : (Math.abs(R2(a - b)) > TOL ? '<b style="color:' + RCOL + '">' + f2(a - b) + '</b>' : '<span style="color:#2f7a4d">' + f2(a - b) + '</span>');
       let cuerpo = '', nDif = 0; const DT = [0, 0, 0], HD = [false, false, false]; const T = { l: 0, a: 0, d: 0, hl: false, ha: false, hd: false };
       for (let m = 1; m <= 12; m++) {
         let lib = MVD ? R2(MVD.ret[m - 1]) : null;
-        const rep = AT ? (AT.res || []).find(x => x.mes === m && x.tipo === 'V') : null, ats = rep ? R2(rep.ret_iva) : null;
+        const ats = ivAtsRec(m);
         const dm = F4 && F4[m] && F4[m]['609'] !== undefined && F4[m]['609'] !== null ? F4[m] : null, d104 = dm ? R2(N(dm['609'])) : null;
         if (lib !== null && Math.abs(lib) < 0.005 && ats === null && d104 === null) continue;
         if (lib === null && ats === null && d104 === null) continue;
