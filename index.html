@@ -21972,7 +21972,7 @@ ${cont.innerHTML}
           const x = P && P.meses[m]; const rec = ivAtsRec(m); if (!x && rec === null) continue;
           const lb = MVD ? MVD.ret[m - 1] : null, dl = rec !== null && lb !== null ? Math.round((rec - lb) * 100) / 100 : null;
           if (x && x.comp !== null) tt.c += x.comp; if (x && x.retPrac !== null) tt.p += x.retPrac; if (rec !== null) { tt.r += rec; tt.hr = true; } if (dl !== null) { tt.d += dl; tt.hd = true; }
-          cu += '<tr><td class="mes">' + F104_MESES[m - 1] + '</td><td class="n">' + (x && x.comp !== null ? f2(x.comp) : '—') + '</td><td class="n">' + (x && x.retPrac !== null ? f2(x.retPrac) : '—') + '</td><td class="n">' + (rec !== null ? f2(rec) : '<span style="color:#9a9a92;font-size:11px">no consta</span>') + '</td><td class="n">' + (lb !== null ? f2(lb) : '—') + '</td><td class="n">' + (dl !== null ? dif(rec, lb) : '—') + '</td><td style="font-size:11px;color:#8a8a82">' + e(x ? x.archivo : 'Excel del reporte') + '</td></tr>';
+          cu += '<tr><td class="mes">' + F104_MESES[m - 1] + '</td><td class="n">' + (x && x.comp !== null ? f2(x.comp) : '—') + '</td><td class="n">' + (x && x.retPrac !== null ? f2(x.retPrac) : '—') + '</td><td class="n">' + (rec !== null ? f2(rec) : '<span style="color:#9a9a92;font-size:11px">no consta</span>') + '</td><td class="n">' + (lb !== null ? f2(lb) : '—') + '</td><td class="n">' + (dl !== null ? dif(rec, lb) : '—') + '</td><td style="font-size:11px;color:#8a8a82">' + e(x ? x.archivo : '') + '</td></tr>';
         }
         const tot3 = cu ? '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + f2(tt.c) + '</td><td class="n">' + f2(tt.p) + '</td><td class="n">' + (tt.hr ? f2(tt.r) : '—') + '</td><td></td><td class="n">' + (tt.hd ? f2(tt.d) : '') + '</td><td></td></tr>' : '';
         const sinRec = P && P.sin && P.sin === Object.keys(P.meses).length;
@@ -22451,7 +22451,7 @@ ${cont.innerHTML}
       const f4 = nmE.f104 && nmE.f104.cargado ? nmE.f104 : null;
       if (f4) { const ms = Object.keys(f4.dec || {}).filter(m => f4.dec[m] && f4.dec[m]['520'] !== undefined && f4.dec[m]['520'] !== null); o.f104 = ms.length ? ms.length + (ms.length === 1 ? ' declaración' : ' declaraciones') : 'Sin datos'; }
       if (ivGrp() === 'retiva') {
-        { const P = ivE.atsPdf && ivE.atsPdf.key === k ? ivE.atsPdf : null, ms = new Set(P ? Object.keys(P.meses) : []); if (at) (at.res || []).filter(x => x.tipo === 'V').forEach(x => ms.add(String(x.mes))); o.ats = ms.size ? ms.size + ' mes' + (ms.size === 1 ? '' : 'es') + ' cargado' + (ms.size === 1 ? '' : 's') : 'Sin datos'; }
+        { const P = ivE.atsPdf && ivE.atsPdf.key === k ? ivE.atsPdf : null, ms = new Set(P ? Object.keys(P.meses) : []); o.ats = ms.size ? ms.size + ' mes' + (ms.size === 1 ? '' : 'es') + ' cargado' + (ms.size === 1 ? '' : 's') : 'Sin datos'; }
         if (f4) { const ms = Object.keys(f4.dec || {}).filter(m => f4.dec[m] && f4.dec[m]['609'] !== undefined && f4.dec[m]['609'] !== null); o.f104 = ms.length ? ms.length + (ms.length === 1 ? ' declaración' : ' declaraciones') : 'Sin datos'; }
       }
       return o;
@@ -22644,12 +22644,11 @@ ${cont.innerHTML}
       if (ivE.atsPdf && ivE.atsPdf.key === k) ivE.atsPdf.cargado = true;
       if (ivEnGrupo() && ivGrp() === 'retiva') { ivShellPintar2(); if (nmE.tab === 'ats') atsPintar(); else if (nmE.tab === 'ivcomp') ivRetPintar(); }
     }
-    // valor de retenciones de IVA recibidas según el ATS del mes (PDF; si no hay, el Excel del reporte)
+    // valor de retenciones de IVA recibidas según el ATS del mes (solo PDF)
     function ivAtsRec(m) {
       const P = ivE.atsPdf && ivE.atsPdf.key === ivKey() ? ivE.atsPdf : null;
       if (P && P.meses[m] && P.meses[m].retRec !== null && P.meses[m].retRec !== undefined) return Math.round(P.meses[m].retRec * 100) / 100;
-      const AT = nmE.ats && nmE.ats.cargado ? nmE.ats : null, r = AT ? (AT.res || []).find(x => x.mes === m && x.tipo === 'V') : null;
-      return r ? Math.round((Number(r.ret_iva) || 0) * 100) / 100 : null;
+      return null;
     }
     async function ivBorrar104(id) {
       if (!await confirmarApp('¿Borrar este archivo? Los valores ya leídos quedan guardados en el cuadro; bórrelos allí si no corresponden.')) return;
