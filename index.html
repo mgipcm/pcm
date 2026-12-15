@@ -22474,8 +22474,8 @@ ${cont.innerHTML}
       const act = nmE.tab; if (!nmE.cliente || ivE.busy) return;
       const fs = (ivE.pend[act] || []).slice();
       try {
-        if (act === 'movs') { nmE.mv = null; ivMsg('Armando el movimiento desde el mayor…'); nmPintar(); return; }
-        if (act === 'ivcomp') { nmE.ct = null; nmE.ats = null; nmE.f104 = null; nmE.mv = null; ivE.cargando = ''; ivE.res = null; ivMsg('Recalculando los comparativos…'); nmPintar(); return; }
+        if (act === 'movs') { nmE.mv = null; ivMsg('Armando el movimiento desde el mayor…'); nmPintar(); ivEsperar(() => nmE.mv && nmE.mv.cargado, () => (nmE.mv.error ? 'No se pudo procesar: ' + nmE.mv.error : (nmE.mv.ids && nmE.mv.ids.length ? '✓ Procesado: movimiento del IVA en compras armado desde el mayor' : 'Procesado, pero no hay un mayor contable leído para este cliente, año y visita. Súbalo en «Mayor contable».'))); return; }
+        if (act === 'ivcomp') { nmE.ct = null; nmE.ats = null; nmE.f104 = null; nmE.mv = null; ivE.cargando = ''; ivE.res = null; ivMsg('Recalculando los comparativos…'); nmPintar(); ivEsperar(() => nmE.ct && nmE.ct.cargado && nmE.ats && nmE.ats.cargado && nmE.f104 && nmE.f104.cargado && nmE.mv && nmE.mv.cargado, () => '✓ Procesado: comparativos actualizados'); return; }
         ivE.busy = true; ivShellPintar2();
         if (act === 'comptxt') {
           if (!nmE.ct || nmE.ct.key !== ivKey() || !nmE.ct.cargado) await ctCargar();
@@ -22492,6 +22492,16 @@ ${cont.innerHTML}
         }
       } catch (x) { ivMsg('No se pudo procesar: ' + ((x && x.message) || x)); }
       ivE.busy = false; ivShellPintar2(); if (nmE.tab === act) nmPintarCuerpo();
+    }
+    // espera a que termine de cargar y avisa en el mensaje de los pasos
+    function ivEsperar(cond, texto) {
+      const k = ivKey(), t0 = Date.now(), hora = () => new Date().toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' });
+      const iv = setInterval(() => {
+        if (ivKey() !== k || !ivEnGrupo()) { clearInterval(iv); return; }
+        let ok = false; try { ok = !!cond(); } catch (x) { }
+        if (ok) { clearInterval(iv); ivMsg(texto() + ' (' + hora() + ')'); ivShellPintar2(); }
+        else if (Date.now() - t0 > 90000) { clearInterval(iv); ivMsg('Está tardando más de lo normal. Espere un momento o vuelva a presionar «Procesar».'); }
+      }, 700);
     }
     // vuelve a dibujar solo el cuerpo (debajo de los pasos)
     function nmPintarCuerpo() { const t = nmE.tab; if (t === 'comptxt') ctPintar(); else if (t === 'ats') atsPintar(); else if (t === 'f104') f104Pintar(); else if (t === 'ivcomp') ivCompPintar(); else if (t === 'movs') mvPintar(); }
