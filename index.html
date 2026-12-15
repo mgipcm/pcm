@@ -279,6 +279,8 @@ main hr, main .divide-y > * { border-color:#cdcdc9; }
 /* Menú lateral: alineado a la izquierda y sin saltos de línea innecesarios */
 #sidebar nav button, #sidebar nav a { text-align:left !important; }
 #sidebar nav button .text-xs, #sidebar nav button.text-xs, #sidebar nav a.text-xs, #sidebar nav button span { font-size:12px !important; line-height:1.35 !important; }
+.rp-btn { transition: background-color .15s ease, border-color .15s ease !important; }
+.rp-btn:hover { background:#e4e4de !important; border-color:#8a8a82 !important; }
 #sidebar nav #nav-tablero > span:first-child, #sidebar nav #nav-planificacion > div > span, #sidebar nav #nav-analisis > div > span, #sidebar nav #nav-herramientas > div > span, #sidebar nav #nav-config > div > span { font-size:14px !important; }
 #sidebar nav > button, #sidebar nav > div > button { padding-left:12px !important; padding-right:10px !important; }
 #sidebar nav button > span:last-child:not(:first-child), #sidebar nav button > [id^="icon-"] { flex-shrink:0; margin-left:6px; }
@@ -3961,7 +3963,7 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
         const txt = (b.querySelector('span') || b).textContent.trim(), pronto = b.classList.contains('opacity-60');
         const m = txt.match(/^([A-Z]{1,4}\d*|[a-z]\))\s+(.+)$/), cod = m && !/^[a-z]\)$/.test(m[1]) ? m[1] : '', nom = m ? m[2] : txt;
         rpBotones.push(b); const i = rpBotones.length - 1;
-        return `<button type="button" onclick="rubroPanelIr(${i})" style="background:#fff;border:1px solid #e2e8f0" class="text-left rounded-xl px-3 py-2.5 ${vert ? 'min-h-[48px]' : 'min-h-[64px]'} flex flex-col justify-center transition hover:border-slate-500 ${pronto ? 'opacity-60' : ''}">${cod ? `<span class="text-[10px] font-bold text-slate-500">${escapeHtml(cod)}</span>` : ''}<span class="text-[14px] font-medium text-slate-800 leading-snug">${escapeHtml(nom)}</span>${pronto ? '<span class="text-[10px] text-slate-400">Pronto</span>' : ''}${(() => { const bd = b.querySelector('[id^="badge-"]'); return bd && !bd.classList.contains('hidden') && bd.textContent.trim() ? `<span class="mt-1 self-start text-[10px] font-bold rounded-full px-2 py-0.5 bg-slate-300 text-slate-800">${escapeHtml(bd.textContent.trim())}</span>` : ''; })()}</button>`;
+        return `<button type="button" onclick="rubroPanelIr(${i})" style="background:#fff;border:1px solid #e2e8f0" class="text-left rounded-xl px-3 py-2.5 ${vert ? 'min-h-[48px]' : 'min-h-[64px]'} flex flex-col justify-center transition rp-btn ${pronto ? 'opacity-60' : ''}">${cod ? `<span class="text-[10px] font-bold text-slate-500">${escapeHtml(cod)}</span>` : ''}<span class="text-[14px] font-medium text-slate-800 leading-snug">${escapeHtml(nom)}</span>${pronto ? '<span class="text-[10px] text-slate-400">Pronto</span>' : ''}${(() => { const bd = b.querySelector('[id^="badge-"]'); return bd && !bd.classList.contains('hidden') && bd.textContent.trim() ? `<span class="mt-1 self-start text-[10px] font-bold rounded-full px-2 py-0.5 bg-slate-300 text-slate-800">${escapeHtml(bd.textContent.trim())}</span>` : ''; })()}</button>`;
       };
       let cuerpo = '';
       E.rubros.forEach(r => {
