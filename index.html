@@ -22504,7 +22504,7 @@ ${cont.innerHTML}
       const act = nmE.tab; if (!nmE.cliente || ivE.busy) return;
       const fs = (ivE.pend[act] || []).slice();
       try {
-        if (act === 'movs') { nmE.mv = null; ivMsg('Armando el movimiento desde el mayor…'); nmPintar(); ivEsperar(() => nmE.mv && nmE.mv.cargado, () => (nmE.mv.error ? 'No se pudo procesar: ' + nmE.mv.error : (nmE.mv.ids && nmE.mv.ids.length ? '✓ Procesado: movimiento del IVA en compras armado desde el mayor' : 'Procesado, pero no hay un mayor contable leído para este cliente, año y visita. Súbalo en «Mayor contable».'))); return; }
+        if (act === 'movs') { nmE.mv = null; ivMsg('Armando el movimiento ' + (ivGrp() === 'retiva' ? 'de retenciones de IVA recibidas' : 'del IVA en compras') + ' desde el mayor…'); nmPintar(); ivEsperar(() => nmE.mv && nmE.mv.cargado, () => (nmE.mv.error ? 'No se pudo procesar: ' + nmE.mv.error : (nmE.mv.ids && nmE.mv.ids.length ? '✓ Procesado: movimiento ' + (ivGrp() === 'retiva' ? 'de retenciones de IVA recibidas' : 'del IVA en compras') + ' armado desde el mayor' : 'Procesado, pero no hay un mayor contable leído para este cliente, año y visita. Súbalo en «Mayor contable».'))); return; }
         if (act === 'ivcomp') { nmE.ct = null; nmE.ats = null; nmE.f104 = null; nmE.mv = null; ivE.cargando = ''; ivE.res = null; ivMsg('Recalculando los comparativos…'); nmPintar(); ivEsperar(() => nmE.ct && nmE.ct.cargado && nmE.ats && nmE.ats.cargado && nmE.f104 && nmE.f104.cargado && nmE.mv && nmE.mv.cargado, () => '✓ Procesado: comparativos actualizados'); return; }
         ivE.busy = true; ivShellPintar2();
         if (act === 'comptxt') {
@@ -22513,7 +22513,7 @@ ${cont.innerHTML}
           else { await ctSubir({ files: fs, value: '' }); ivE.pend.comptxt = []; ivMsg((nmE.ct && nmE.ct.log || []).join('\n') || 'Listo.'); }
         } else if (act === 'ats') {
           if (!nmE.ats || nmE.ats.key !== ivKey() || !nmE.ats.cargado) await atsCargar();
-          if (!fs.length) { await atsCargar(); ivMsg('Se actualizó la lectura de los anexos de compras. Para agregar más, use «Subir información».'); }
+          if (!fs.length) { await atsCargar(); ivMsg(ivGrp() === 'retiva' ? 'Se actualizó la lectura del archivo ATS. Para agregar más, use «Subir información».' : 'Se actualizó la lectura de los anexos de compras. Para agregar más, use «Subir información».'); }
           else { await atsSubir({ files: fs, value: '' }); ivE.pend.ats = []; ivMsg((nmE.ats && nmE.ats.log || []).join('\n') || 'Listo.'); }
         } else if (act === 'f104') {
           if (fs.length) await ivSubir104(fs);
