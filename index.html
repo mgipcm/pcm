@@ -3996,6 +3996,42 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
     document.addEventListener('keydown', e => { if (e.key === 'Escape') rubroPanelCerrar(); });
     document.addEventListener('click', e => { const sb = document.getElementById('sidebar'); if (sb && sb.contains(e.target) && !e.target.closest('#nav-estado-esf, #nav-estado-eri, #nav-planificacion, #nav-herramientas, #nav-analisis')) rubroPanelCerrar(); });
 
+    // Vista previa al pasar el mouse por una opción del menú: muestra qué contiene antes de abrirla
+    const PREVIA_MENU = { 'nav-planificacion': ['plan', 'planificacion'], 'nav-analisis': ['claves', 'analisis'], 'nav-herramientas': ['herr', 'herramientas'], 'nav-config': ['config', 'config'] };
+    let previaTimer = null;
+    function menuPreviaOcultar() { clearTimeout(previaTimer); const p = document.getElementById('menu-previa'); if (p) p.style.display = 'none'; }
+    function menuPreviaMostrar(btn) {
+      const def = PREVIA_MENU[btn.id]; if (!def) return;
+      const pan = document.getElementById('rubro-panel'); if (pan && !pan.classList.contains('hidden')) return;
+      const oculto = b => b.style.display === 'none' || b.classList.contains('hidden');
+      const nombre = b => ((b.querySelector('span') || b).textContent || '').trim();
+      let titulo = '', items = [];
+      if (def[0] === 'config') {
+        const lock = document.getElementById('icon-config'); if (!lock || lock.classList.contains('hidden')) return; // restringido: no se muestra
+        const caja = document.getElementById('submenu-config'); if (!caja || !caja.classList.contains('hidden')) return; // ya está desplegado
+        titulo = 'Configuración';
+        [...caja.querySelectorAll('button')].forEach(b => { if (!oculto(b) && nombre(b)) items.push({ t: nombre(b) }); });
+      } else {
+        const E = ESTADOS_PANEL[def[0]]; titulo = E.titulo;
+        const caja = document.getElementById('submenu-' + def[1]); if (!caja) return;
+        [...caja.children].forEach(h => {
+          if (h.tagName === 'BUTTON') { if (!oculto(h) && nombre(h)) items.push({ t: nombre(h) }); }
+          else if (h.tagName === 'DIV' && !oculto(h)) { const t = (h.querySelector('button span') || {}).textContent || ''; if (t.trim()) items.push({ t: t.trim(), g: true }); }
+        });
+      }
+      if (!items.length) return;
+      let p = document.getElementById('menu-previa');
+      if (!p) { p = document.createElement('div'); p.id = 'menu-previa'; p.style.cssText = 'position:fixed;z-index:80;min-width:230px;max-width:340px;padding:8px 10px;background:#f5f5f4;border:1px solid #d9d9d5;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.14);pointer-events:none;font-size:12px;color:#44403c'; document.body.appendChild(p); }
+      p.innerHTML = '<div style="font-weight:700;color:#292524;padding-bottom:4px;margin-bottom:3px;border-bottom:1px solid #d6d3d1">' + escapeHtml(titulo) + '</div>' + items.map(i => '<div style="padding:2px 0;' + (i.g ? 'font-weight:600;' : '') + '">' + escapeHtml(i.t) + '</div>').join('');
+      const sb = document.getElementById('sidebar'), rb = btn.getBoundingClientRect(), rs = sb ? sb.getBoundingClientRect() : rb;
+      p.style.display = 'block';
+      p.style.left = (Math.max(rs.right, 56) + 6) + 'px';
+      p.style.top = Math.max(8, Math.min(rb.top, window.innerHeight - p.offsetHeight - 8)) + 'px';
+    }
+    document.addEventListener('mouseover', e => { const b = e.target.closest && e.target.closest('#nav-planificacion, #nav-analisis, #nav-herramientas, #nav-config'); if (b) { clearTimeout(previaTimer); previaTimer = setTimeout(() => menuPreviaMostrar(b), 150); } });
+    document.addEventListener('mouseout', e => { const b = e.target.closest && e.target.closest('#nav-planificacion, #nav-analisis, #nav-herramientas, #nav-config'); if (b && !b.contains(e.relatedTarget)) menuPreviaOcultar(); });
+    document.addEventListener('click', menuPreviaOcultar, true);
+
     function abrirAnalisis(rubro, cuenta) {
       const clave = RUBROS_ANALISIS[rubro] ? rubro : 'activos';
       const def = RUBROS_ANALISIS[clave];
