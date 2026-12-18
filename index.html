@@ -4041,7 +4041,7 @@ body.menu-fijo #tablero-inicio { left:0 !important; }
     }
     function rubroPanelIr(i) { const b = rpBotones[i]; rpVieneDe = rpActual; rubroPanelCerrar(); if (b) b.click(); }
     document.addEventListener('keydown', e => { if (e.key === 'Escape') rubroPanelCerrar(); });
-    document.addEventListener('click', e => { const sb = document.getElementById('sidebar'); if (sb && sb.contains(e.target) && !e.target.closest('#nav-estado-esf, #nav-estado-eri, #nav-planificacion, #nav-herramientas, #nav-analisis')) rubroPanelCerrar(); });
+    document.addEventListener('click', e => { const sb = document.getElementById('sidebar'); if (sb && sb.contains(e.target) && !e.target.closest('#nav-estado-esf, #nav-estado-eri, #nav-planificacion, #nav-herramientas, #nav-analisis, #nav-config, #submenu-config')) rubroPanelCerrar(); });
 
     // Menú de arriba: al elegir una opción se despliega directo su lista (Planificación, Análisis Claves, Herramientas)
     const MENU_IDS = { plan: 'nav-planificacion', claves: 'nav-analisis', herr: 'nav-herramientas' };
