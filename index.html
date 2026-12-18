@@ -435,6 +435,9 @@ body.mgi-bg { flex-direction:column !important; }
 #submenu-config { position:fixed; top:44px; left:0; min-width:250px; max-height:calc(100vh - 60px); overflow-y:auto; z-index:200; padding:6px !important; background:#f5f5f4; border:1px solid #d9d9d5; border-radius:10px; box-shadow:0 8px 24px rgba(15,23,42,.14); }
 #submenu-config:not(.md-abierto) { display:none !important; }
 #submenu-config.md-abierto { display:block !important; }
+#icon-config, #icon-config-lock { display:none !important; }
+#sidebar nav #nav-config.cfg-bloqueado { opacity:.4; cursor:not-allowed; }
+#sidebar nav #nav-config.cfg-bloqueado:hover { background:transparent !important; color:inherit !important; }
 main { max-height:calc(100vh - 42px) !important; }
 main > section { min-height:calc(100vh - 58px) !important; }
 body.menu-fijo #tablero-inicio { left:0 !important; }
@@ -3450,8 +3453,10 @@ body.menu-fijo #tablero-inicio { left:0 !important; }
       const flecha = document.getElementById('icon-config');
       const sub = document.getElementById('submenu-config');
       const info = document.getElementById('config-usuario-info');
-      if (lock) lock.classList.toggle('hidden', ok);
-      if (flecha) flecha.classList.toggle('hidden', !ok);
+      if (lock) lock.classList.add('hidden');
+      if (flecha) flecha.classList.add('hidden');
+      const botonCfg = document.getElementById('nav-config');
+      if (botonCfg) { botonCfg.classList.toggle('cfg-bloqueado', !ok); botonCfg.title = ok ? '' : 'Solo Socio o Supervisor pueden abrir Configuración'; }
       if (!ok) {
         if (sub) sub.classList.add('hidden');
         if (flecha) flecha.classList.remove('rotate-180');
