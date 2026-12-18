@@ -3982,6 +3982,7 @@ body.menu-fijo #tablero-inicio { left:0 !important; }
     const ESTADOS_PANEL = {
       esf: { titulo: 'Estado de Situación Financiera', rubros: ['activos', 'pasivos', 'patrimonio'] },
       eri: { titulo: 'Estado de Resultado Integral', rubros: ['ingresos', 'costos-gastos'] },
+      todos: { titulo: 'Estados financieros', rubros: ['activos', 'pasivos', 'patrimonio', 'ingresos', 'costos-gastos'], ayuda: 'elige el estado o la cuenta que vas a trabajar' },
       herr: { titulo: 'Herramientas de auditoría', rubros: ['herramientas'], palabra: 'herramienta', palabras: 'herramientas', ayuda: 'elige la que vas a usar' },
       claves: { titulo: 'Auditoría/Análisis Claves', rubros: ['analisis'], palabra: 'opción', palabras: 'opciones', ayuda: 'elige a dónde ir' },
       plan: { titulo: 'Auditoría/Planificación', rubros: ['planificacion'], palabra: 'opción', palabras: 'opciones', ayuda: 'elige a dónde ir' }
@@ -3991,7 +3992,7 @@ body.menu-fijo #tablero-inicio { left:0 !important; }
     function toggleRubroAnalisis(rubro) { estadoPanelAbrir(null, [rubro]); }
     function estadoPanelAbrir(clave, rubrosDirectos) {
       if (clave === 'plan' || clave === 'claves' || clave === 'herr') { menuDesplegar(clave); return; }
-      const volver = (clave === 'esf' || clave === 'eri') && rpVieneDe === 'claves'; rpVieneDe = null; rpActual = clave;
+      const volver = (clave === 'esf' || clave === 'eri') && (rpVieneDe === 'claves' || rpVieneDe === 'todos'); rpVieneDe = null; rpActual = clave;
       const E = clave ? ESTADOS_PANEL[clave] : { titulo: ((RUBROS_ANALISIS[rubrosDirectos[0]] || {}).titulo || ''), rubros: rubrosDirectos };
       const sb = document.getElementById('sidebar'); if (sb) sb.classList.remove('abierto');
       const oculto = b => b.style.display === 'none' || b.classList.contains('hidden');
@@ -4005,6 +4006,10 @@ body.menu-fijo #tablero-inicio { left:0 !important; }
         return `<button type="button" onclick="rubroPanelIr(${i})" style="background:#fff;border:1px solid #e2e8f0" class="text-left rounded-xl px-3 py-2.5 ${vert ? 'min-h-[48px]' : 'min-h-[64px]'} flex flex-col justify-center transition rp-btn ${pronto ? 'opacity-60' : ''}">${cod ? `<span class="text-[10px] font-bold text-slate-500">${escapeHtml(cod)}</span>` : ''}<span class="text-[14px] font-medium text-slate-800 leading-snug">${escapeHtml(nom)}</span>${pronto ? '<span class="text-[10px] text-slate-400">Pronto</span>' : ''}${(() => { const bd = b.querySelector('[id^="badge-"]'); return bd && !bd.classList.contains('hidden') && bd.textContent.trim() ? `<span class="mt-1 self-start text-[10px] font-bold rounded-full px-2 py-0.5 bg-slate-300 text-slate-800">${escapeHtml(bd.textContent.trim())}</span>` : ''; })()}</button>`;
       };
       let cuerpo = '';
+      if (clave === 'todos') {
+        const bs = ['nav-estado-esf', 'nav-estado-eri'].map(i => document.getElementById(i)).filter(b => b && !oculto(b));
+        if (bs.length) cuerpo += `<div><div class="text-[13px] font-bold text-slate-800 mb-2 pb-1 border-b border-slate-300">Estados</div>${grilla}${bs.map(tarjeta).join('')}</div></div>`;
+      }
       E.rubros.forEach(r => {
         const caja = document.getElementById((r === 'planificacion' || r === 'herramientas' || r === 'analisis') ? 'submenu-' + r : 'submenu-rubro-' + r); if (!caja) return;
         let sueltas = [], grupos = '', estados = [];
@@ -4023,7 +4028,7 @@ body.menu-fijo #tablero-inicio { left:0 !important; }
       let el = document.getElementById('rubro-panel');
       if (!el) { el = document.createElement('div'); el.id = 'rubro-panel'; el.className = 'hidden fixed overflow-y-auto'; el.style.cssText = 'z-index:55;top:42px;bottom:0;right:0;left:0;background:#f5f5f4'; el.addEventListener('click', e => { if (e.target === el || e.target.id === 'rubro-panel-fondo') rubroPanelCerrar(); }); document.body.appendChild(el); }
       el.innerHTML = `<div id="rubro-panel-fondo" class="min-h-full flex items-start ${vert ? 'justify-start' : 'justify-center'} p-3 sm:p-8"><div class="w-full ${vert ? 'max-w-sm' : 'max-w-5xl'} rounded-2xl shadow-2xl overflow-hidden border border-slate-200" style="background:#fff">
-        <div class="px-6 py-5 text-slate-900 border-b border-slate-300"><div class="flex flex-wrap items-start justify-between gap-3"><div><div class="text-xl font-bold">${escapeHtml(E.titulo)}</div><div class="text-[12px] text-slate-600 mt-0.5">${n} ${n === 1 ? (E.palabra || 'cuenta') : (E.palabras || 'cuentas')} · ${E.ayuda || 'elige la que vas a trabajar'}</div></div><div class="flex gap-2">${volver ? '<button type="button" onclick="estadoPanelAbrir(\'claves\')" class="px-4 py-2 rounded-lg bg-white text-slate-800 text-xs font-bold border border-slate-300">‹ Volver</button>' : ''}<button type="button" onclick="rubroPanelCerrar()" class="px-4 py-2 rounded-lg bg-white text-slate-800 text-xs font-bold border border-slate-300">Cerrar</button></div></div></div>
+        <div class="px-6 py-5 text-slate-900 border-b border-slate-300"><div class="flex flex-wrap items-start justify-between gap-3"><div><div class="text-xl font-bold">${escapeHtml(E.titulo)}</div><div class="text-[12px] text-slate-600 mt-0.5">${n} ${n === 1 ? (E.palabra || 'cuenta') : (E.palabras || 'cuentas')} · ${E.ayuda || 'elige la que vas a trabajar'}</div></div><div class="flex gap-2">${volver ? '<button type="button" onclick="estadoPanelAbrir(\'todos\')" class="px-4 py-2 rounded-lg bg-white text-slate-800 text-xs font-bold border border-slate-300">‹ Volver</button>' : ''}<button type="button" onclick="rubroPanelCerrar()" class="px-4 py-2 rounded-lg bg-white text-slate-800 text-xs font-bold border border-slate-300">Cerrar</button></div></div></div>
         <div class="p-5 max-h-[calc(100vh-9rem)] overflow-y-auto">${cuerpo}</div></div></div>`;
       el.style.left = '0px'; el.style.top = '42px';
       el.classList.remove('hidden'); el.scrollTop = 0;
@@ -4055,13 +4060,13 @@ body.menu-fijo #tablero-inicio { left:0 !important; }
         const caja = document.getElementById('submenu-' + r); if (!caja) return;
         let sueltas = '', grupos = '', estados = '';
         [...caja.children].forEach(h => {
-          if (h.tagName === 'BUTTON') { if (!oculto(h)) { if (/^nav-estado-/.test(h.id)) estados += fila(h); else sueltas += fila(h); } }
+          if (h.tagName === 'BUTTON') { if (!oculto(h)) { if (/^nav-estado-/.test(h.id)) estados = '<button type="button" class="md-fila" onclick="menuEstadosAbrir()">Estados financieros</button>'; else sueltas += fila(h); } }
           else if (h.tagName === 'DIV' && !oculto(h)) {
             const t = (h.querySelector('button span') || {}).textContent || '', hijos = [...h.querySelectorAll('div button')].filter(b => !oculto(b));
             if (hijos.length) grupos += '<div class="md-tit">' + escapeHtml(t.trim()) + '</div>' + hijos.map(fila).join('');
           }
         });
-        html += sueltas + grupos + (estados ? '<div class="md-tit">Estados financieros</div>' + estados : '');
+        html += sueltas + grupos + estados;
       });
       if (!html) html = '<div style="padding:8px 10px;font-size:12px;color:#9a9a94">Aún sin opciones.</div>';
       if (!dd) { dd = document.createElement('div'); dd.id = 'menu-lista-arriba'; document.body.appendChild(dd); }
@@ -4069,6 +4074,7 @@ body.menu-fijo #tablero-inicio { left:0 !important; }
       const rb = btn.getBoundingClientRect();
       dd.style.left = Math.max(4, Math.min(rb.left, window.innerWidth - dd.offsetWidth - 8)) + 'px'; dd.style.top = (rb.bottom + 4) + 'px';
     }
+    function menuEstadosAbrir() { menuDesplegarCerrar(); estadoPanelAbrir('todos'); }
     function menuDesplegarIr(i) { const b = rpBotones[i]; menuDesplegarCerrar(); if (b) { rpVieneDe = rpActual; b.click(); } }
     document.addEventListener('click', e => {
       if (!e.target.closest('#menu-lista-arriba, #nav-planificacion, #nav-analisis, #nav-herramientas')) { const d = document.getElementById('menu-lista-arriba'); if (d) { d.style.display = 'none'; d.dataset.clave = ''; } }
