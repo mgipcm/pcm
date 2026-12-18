@@ -432,7 +432,7 @@ body.mgi-bg { flex-direction:column !important; }
 #panel-usuario p { margin:0 !important; line-height:1.1; }
 #panel-usuario > p:first-child { display:none; }
 #panel-usuario button { width:auto !important; padding:3px 9px !important; font-size:11px !important; }
-#submenu-config { position:absolute; top:calc(100% + 4px); left:0; min-width:250px; z-index:80; padding:6px !important; background:#f5f5f4; border:1px solid #d9d9d5; border-radius:10px; box-shadow:0 8px 24px rgba(15,23,42,.14); }
+#submenu-config { position:fixed; top:44px; left:0; min-width:250px; max-height:calc(100vh - 60px); overflow-y:auto; z-index:200; padding:6px !important; background:#f5f5f4; border:1px solid #d9d9d5; border-radius:10px; box-shadow:0 8px 24px rgba(15,23,42,.14); }
 #submenu-config:not(.md-abierto) { display:none !important; }
 #submenu-config.md-abierto { display:block !important; }
 main { max-height:calc(100vh - 42px) !important; }
@@ -3465,6 +3465,11 @@ body.menu-fijo #tablero-inicio { left:0 !important; }
       const flecha = document.getElementById('icon-config');
       const abrir = !sub.classList.contains('md-abierto');
       menuDesplegarCerrar();
+      if (abrir) {
+        // El menú queda fijo justo debajo del botón, para que la barra no lo recorte
+        const boton = document.getElementById('nav-config');
+        if (boton) { const r = boton.getBoundingClientRect(); sub.style.top = Math.round(r.bottom + 4) + 'px'; sub.style.left = Math.max(4, Math.min(Math.round(r.left), window.innerWidth - 260)) + 'px'; }
+      }
       sub.classList.toggle('md-abierto', abrir);
       if (flecha) flecha.classList.toggle('rotate-180', abrir);
     }
