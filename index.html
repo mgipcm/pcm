@@ -407,12 +407,49 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
 #icon-planificacion, #icon-analisis, #icon-herramientas, #icon-tablero { display:none !important; }
 .fly-rubro > button, .fly-rubro > div > button { border:1px solid #d9d9d5; background:var(--menu,#f1f1ef); margin-bottom:5px; }
 .fly-rubro > button:last-child { margin-bottom:0; }
+
+/* ===== Menú horizontal arriba (barra compacta de 42 px) ===== */
+body.mgi-bg { flex-direction:column !important; }
+#sidebar-slot, body.menu-fijo #sidebar-slot { width:100% !important; height:42px; flex:none; }
+#sidebar, #sidebar:hover, #sidebar.abierto, #sidebar.fijo { left:0 !important; right:0 !important; top:0 !important; width:100% !important; height:42px !important; min-height:42px !important; max-height:42px !important; margin:0 !important; border-radius:0 !important; border:0 !important; border-bottom:1px solid #d9d9d5 !important; overflow:visible !important; box-shadow:none !important; transition:none !important; }
+#sidebar-rail, #btn-fijar-menu { display:none !important; }
+#sidebar-in { opacity:1 !important; pointer-events:auto !important; width:100% !important; min-height:0 !important; height:42px; display:flex !important; flex-direction:row !important; align-items:center; justify-content:flex-start !important; padding:0 10px; gap:2px; }
+#sidebar-in > div { display:contents; }
+#sidebar-in > div:first-child > div:first-child { display:none; }
+#sidebar .mgi-sidebar-head { padding:0 14px 0 2px !important; background:none !important; border:0 !important; display:flex; align-items:center; }
+#sidebar .mgi-logo-card img { height:30px; width:auto; }
+#sidebar .mgi-sidebar-head .mgi-tagline { display:none; }
+#sidebar nav { display:flex !important; flex-direction:row; align-items:center; padding:0 !important; gap:2px; flex:0 1 auto; }
+#sidebar nav * { margin-top:0 !important; margin-bottom:0 !important; }
+#sidebar nav > div { position:relative; padding:0 !important; border:0 !important; }
+#sidebar nav > div:first-child { display:contents !important; }
+#sidebar nav > div:first-child > div { position:relative; padding:0 !important; }
+#sidebar nav button { width:auto !important; padding:5px 11px !important; border-radius:8px !important; font-size:13px !important; white-space:nowrap; }
+#sidebar nav button > div { gap:6px !important; }
+#sidebar nav button > span:last-child:not(:first-child) { margin-left:4px; }
+#sidebar-in > div:last-child > div:not(#panel-usuario) { display:none !important; }
+#panel-usuario:not(.hidden) { display:flex !important; align-items:center; gap:10px; margin-left:auto; padding:0 !important; border:0 !important; }
+#panel-usuario p { margin:0 !important; line-height:1.1; }
+#panel-usuario > p:first-child { display:none; }
+#panel-usuario button { width:auto !important; padding:3px 9px !important; font-size:11px !important; }
+#submenu-config { position:absolute; top:calc(100% + 4px); left:0; min-width:250px; z-index:80; padding:6px !important; background:#f5f5f4; border:1px solid #d9d9d5; border-radius:10px; box-shadow:0 8px 24px rgba(15,23,42,.14); }
+#submenu-config:not(.md-abierto) { display:none !important; }
+main { max-height:calc(100vh - 42px) !important; }
+main > section { min-height:calc(100vh - 58px) !important; }
+body.menu-fijo #tablero-inicio { left:0 !important; }
+#tablero-inicio { top:42px !important; left:0 !important; }
+#menu-lista-arriba { display:none; position:fixed; z-index:80; min-width:260px; max-width:360px; max-height:calc(100vh - 60px); overflow-y:auto; padding:6px; background:#f5f5f4; border:1px solid #d9d9d5; border-radius:10px; box-shadow:0 8px 24px rgba(15,23,42,.14); }
+#menu-lista-arriba .md-fila { display:block; width:100%; text-align:left; padding:6px 10px; border-radius:7px; font-size:13px; color:#383836; background:transparent; border:0; cursor:pointer; }
+#menu-lista-arriba .md-fila:hover { background:#dcdcd8; }
+#menu-lista-arriba .md-fila.md-pronto { opacity:.6; }
+#menu-lista-arriba .md-fila small { color:#6b6b68; margin-right:6px; }
+#menu-lista-arriba .md-tit { font-size:11px; font-weight:700; color:#6b6b68; padding:8px 10px 3px; margin-top:4px; border-top:1px solid #d6d3d1; }
 </style>
 </head>
 <body class="mgi-bg min-h-screen text-slate-800 font-sans flex relative">
 
   <!-- ==================== PANTALLA DE INGRESO ==================== -->
-  <div id="tablero-inicio" class="hidden fixed overflow-y-auto" style="z-index:55;top:0;bottom:0;right:0;left:56px;background:#f5f5f4"></div>
+  <div id="tablero-inicio" class="hidden fixed overflow-y-auto" style="z-index:55;top:42px;bottom:0;right:0;left:0;background:#f5f5f4"></div>
   <div id="puerta-acceso" class="fixed inset-0 flex items-center justify-center p-4 overflow-y-auto bg-white" style="background:#fff">
     <div class="w-full max-w-md my-auto">
       <div class="text-center mb-7">
@@ -3425,13 +3462,10 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       if (!requerirPermisoConfig()) return;
       const sub = document.getElementById('submenu-config');
       const flecha = document.getElementById('icon-config');
-      if (sub.classList.contains('hidden')) {
-        sub.classList.remove('hidden');
-        if (flecha) flecha.classList.add('rotate-180');
-      } else {
-        sub.classList.add('hidden');
-        if (flecha) flecha.classList.remove('rotate-180');
-      }
+      const abrir = !sub.classList.contains('md-abierto');
+      menuDesplegarCerrar();
+      sub.classList.toggle('md-abierto', abrir);
+      if (flecha) flecha.classList.toggle('rotate-180', abrir);
     }
 
     // Configuración ya no pide otro ingreso: solo se permite según el cargo de quien inició sesión
@@ -3952,9 +3986,10 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       plan: { titulo: 'Auditoría/Planificación', rubros: ['planificacion'], palabra: 'opción', palabras: 'opciones', ayuda: 'elige a dónde ir' }
     };
     let rpBotones = [], rpActual = null, rpVieneDe = null;
-    function rubroPanelCerrar() { const el = document.getElementById('rubro-panel'); if (el) el.classList.add('hidden'); }
+    function rubroPanelCerrar() { const el = document.getElementById('rubro-panel'); if (el) el.classList.add('hidden'); try { menuDesplegarCerrar(); } catch (e) { } }
     function toggleRubroAnalisis(rubro) { estadoPanelAbrir(null, [rubro]); }
     function estadoPanelAbrir(clave, rubrosDirectos) {
+      if (clave === 'plan' || clave === 'claves' || clave === 'herr') { menuDesplegar(clave); return; }
       const volver = (clave === 'esf' || clave === 'eri') && rpVieneDe === 'claves'; rpVieneDe = null; rpActual = clave;
       const E = clave ? ESTADOS_PANEL[clave] : { titulo: ((RUBROS_ANALISIS[rubrosDirectos[0]] || {}).titulo || ''), rubros: rubrosDirectos };
       const sb = document.getElementById('sidebar'); if (sb) sb.classList.remove('abierto');
@@ -3985,52 +4020,61 @@ body.menu-fijo #sidebar-slot { width:calc(18rem + 12px); }
       });
       const n = rpBotones.length;
       let el = document.getElementById('rubro-panel');
-      if (!el) { el = document.createElement('div'); el.id = 'rubro-panel'; el.className = 'hidden fixed overflow-y-auto'; el.style.cssText = 'z-index:55;top:0;bottom:0;right:0;left:56px;background:#f5f5f4'; el.addEventListener('click', e => { if (e.target === el || e.target.id === 'rubro-panel-fondo') rubroPanelCerrar(); }); document.body.appendChild(el); }
+      if (!el) { el = document.createElement('div'); el.id = 'rubro-panel'; el.className = 'hidden fixed overflow-y-auto'; el.style.cssText = 'z-index:55;top:42px;bottom:0;right:0;left:0;background:#f5f5f4'; el.addEventListener('click', e => { if (e.target === el || e.target.id === 'rubro-panel-fondo') rubroPanelCerrar(); }); document.body.appendChild(el); }
       el.innerHTML = `<div id="rubro-panel-fondo" class="min-h-full flex items-start ${vert ? 'justify-start' : 'justify-center'} p-3 sm:p-8"><div class="w-full ${vert ? 'max-w-sm' : 'max-w-5xl'} rounded-2xl shadow-2xl overflow-hidden border border-slate-200" style="background:#fff">
         <div class="px-6 py-5 text-slate-900 border-b border-slate-300"><div class="flex flex-wrap items-start justify-between gap-3"><div><div class="text-xl font-bold">${escapeHtml(E.titulo)}</div><div class="text-[12px] text-slate-600 mt-0.5">${n} ${n === 1 ? (E.palabra || 'cuenta') : (E.palabras || 'cuentas')} · ${E.ayuda || 'elige la que vas a trabajar'}</div></div><div class="flex gap-2">${volver ? '<button type="button" onclick="estadoPanelAbrir(\'claves\')" class="px-4 py-2 rounded-lg bg-white text-slate-800 text-xs font-bold border border-slate-300">‹ Volver</button>' : ''}<button type="button" onclick="rubroPanelCerrar()" class="px-4 py-2 rounded-lg bg-white text-slate-800 text-xs font-bold border border-slate-300">Cerrar</button></div></div></div>
         <div class="p-5 max-h-[calc(100vh-9rem)] overflow-y-auto">${cuerpo}</div></div></div>`;
-      { const sb2 = document.getElementById('sidebar'); const r2 = sb2 ? sb2.getBoundingClientRect() : null; el.style.left = Math.max(56, r2 && sb2.classList.contains('fijo') ? Math.round(r2.right) : 56) + 'px'; } // si el menú está fijo, el panel empieza después de él
+      el.style.left = '0px'; el.style.top = '42px';
       el.classList.remove('hidden'); el.scrollTop = 0;
     }
     function rubroPanelIr(i) { const b = rpBotones[i]; rpVieneDe = rpActual; rubroPanelCerrar(); if (b) b.click(); }
     document.addEventListener('keydown', e => { if (e.key === 'Escape') rubroPanelCerrar(); });
     document.addEventListener('click', e => { const sb = document.getElementById('sidebar'); if (sb && sb.contains(e.target) && !e.target.closest('#nav-estado-esf, #nav-estado-eri, #nav-planificacion, #nav-herramientas, #nav-analisis')) rubroPanelCerrar(); });
 
-    // Vista previa al pasar el mouse por una opción del menú: muestra qué contiene antes de abrirla
-    const PREVIA_MENU = { 'nav-planificacion': ['plan', 'planificacion'], 'nav-analisis': ['claves', 'analisis'], 'nav-herramientas': ['herr', 'herramientas'], 'nav-config': ['config', 'config'] };
-    let previaTimer = null;
-    function menuPreviaOcultar() { clearTimeout(previaTimer); const p = document.getElementById('menu-previa'); if (p) p.style.display = 'none'; }
-    function menuPreviaMostrar(btn) {
-      const def = PREVIA_MENU[btn.id]; if (!def) return;
-      const pan = document.getElementById('rubro-panel'); if (pan && !pan.classList.contains('hidden')) return;
-      const oculto = b => b.style.display === 'none' || b.classList.contains('hidden');
-      const nombre = b => ((b.querySelector('span') || b).textContent || '').trim();
-      let titulo = '', items = [];
-      if (def[0] === 'config') {
-        const lock = document.getElementById('icon-config'); if (!lock || lock.classList.contains('hidden')) return; // restringido: no se muestra
-        const caja = document.getElementById('submenu-config'); if (!caja || !caja.classList.contains('hidden')) return; // ya está desplegado
-        titulo = 'Configuración';
-        [...caja.querySelectorAll('button')].forEach(b => { if (!oculto(b) && nombre(b)) items.push({ t: nombre(b) }); });
-      } else {
-        const E = ESTADOS_PANEL[def[0]]; titulo = E.titulo;
-        const caja = document.getElementById('submenu-' + def[1]); if (!caja) return;
+    // Menú de arriba: al elegir una opción se despliega directo su lista (Planificación, Análisis Claves, Herramientas)
+    const MENU_IDS = { plan: 'nav-planificacion', claves: 'nav-analisis', herr: 'nav-herramientas' };
+    function menuDesplegarCerrar() { const d = document.getElementById('menu-lista-arriba'); if (d) { d.style.display = 'none'; d.dataset.clave = ''; } const c = document.getElementById('submenu-config'); if (c) c.classList.remove('md-abierto'); }
+    function menuDesplegar(clave, forzar) {
+      const btn = document.getElementById(MENU_IDS[clave]); if (!btn) return;
+      let dd = document.getElementById('menu-lista-arriba');
+      if (!forzar && dd && dd.dataset.clave === clave && dd.style.display === 'block') { menuDesplegarCerrar(); return; }
+      rubroPanelCerrar(); rpActual = clave;
+      const E = ESTADOS_PANEL[clave], oculto = b => b.style.display === 'none' || b.classList.contains('hidden');
+      rpBotones = [];
+      const fila = b => {
+        const sp = (b.querySelector('span') || b).cloneNode(true); sp.querySelectorAll('*').forEach(x => x.remove());
+        const txt = sp.textContent.trim(), pronto = b.classList.contains('opacity-60');
+        if (/^\+\s*espacio/i.test(txt)) return '';
+        const m = txt.match(/^([A-Z]{1,4}\d*|[a-z]\))\s+(.+)$/), cod = m && !/^[a-z]\)$/.test(m[1]) ? m[1] : '', nom = m ? m[2] : txt;
+        rpBotones.push(b);
+        return '<button type="button" class="md-fila' + (pronto ? ' md-pronto' : '') + '" onclick="menuDesplegarIr(' + (rpBotones.length - 1) + ')">' + (cod ? '<small>' + escapeHtml(cod) + '</small>' : '') + escapeHtml(nom) + '</button>';
+      };
+      let html = '';
+      E.rubros.forEach(r => {
+        const caja = document.getElementById('submenu-' + r); if (!caja) return;
+        let sueltas = '', grupos = '', estados = '';
         [...caja.children].forEach(h => {
-          if (h.tagName === 'BUTTON') { if (!oculto(h) && nombre(h)) items.push({ t: nombre(h) }); }
-          else if (h.tagName === 'DIV' && !oculto(h)) { const t = (h.querySelector('button span') || {}).textContent || ''; if (t.trim()) items.push({ t: t.trim(), g: true }); }
+          if (h.tagName === 'BUTTON') { if (!oculto(h)) { if (/^nav-estado-/.test(h.id)) estados += fila(h); else sueltas += fila(h); } }
+          else if (h.tagName === 'DIV' && !oculto(h)) {
+            const t = (h.querySelector('button span') || {}).textContent || '', hijos = [...h.querySelectorAll('div button')].filter(b => !oculto(b));
+            if (hijos.length) grupos += '<div class="md-tit">' + escapeHtml(t.trim()) + '</div>' + hijos.map(fila).join('');
+          }
         });
-      }
-      if (!items.length) return;
-      let p = document.getElementById('menu-previa');
-      if (!p) { p = document.createElement('div'); p.id = 'menu-previa'; p.style.cssText = 'position:fixed;z-index:80;min-width:230px;max-width:340px;padding:8px 10px;background:#f5f5f4;border:1px solid #d9d9d5;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.14);pointer-events:none;font-size:12px;color:#44403c'; document.body.appendChild(p); }
-      p.innerHTML = '<div style="font-weight:700;color:#292524;padding-bottom:4px;margin-bottom:3px;border-bottom:1px solid #d6d3d1">' + escapeHtml(titulo) + '</div>' + items.map(i => '<div style="padding:2px 0;' + (i.g ? 'font-weight:600;' : '') + '">' + escapeHtml(i.t) + '</div>').join('');
-      const sb = document.getElementById('sidebar'), rb = btn.getBoundingClientRect(), rs = sb ? sb.getBoundingClientRect() : rb;
-      p.style.display = 'block';
-      p.style.left = (Math.max(rs.right, 56) + 6) + 'px';
-      p.style.top = Math.max(8, Math.min(rb.top, window.innerHeight - p.offsetHeight - 8)) + 'px';
+        html += sueltas + grupos + (estados ? '<div class="md-tit">Estados financieros</div>' + estados : '');
+      });
+      if (!html) html = '<div style="padding:8px 10px;font-size:12px;color:#9a9a94">Aún sin opciones.</div>';
+      if (!dd) { dd = document.createElement('div'); dd.id = 'menu-lista-arriba'; document.body.appendChild(dd); }
+      dd.innerHTML = html; dd.dataset.clave = clave; dd.style.display = 'block';
+      const rb = btn.getBoundingClientRect();
+      dd.style.left = Math.max(4, Math.min(rb.left, window.innerWidth - dd.offsetWidth - 8)) + 'px'; dd.style.top = (rb.bottom + 4) + 'px';
     }
-    document.addEventListener('mouseover', e => { const b = e.target.closest && e.target.closest('#nav-planificacion, #nav-analisis, #nav-herramientas, #nav-config'); if (b) { clearTimeout(previaTimer); previaTimer = setTimeout(() => menuPreviaMostrar(b), 150); } });
-    document.addEventListener('mouseout', e => { const b = e.target.closest && e.target.closest('#nav-planificacion, #nav-analisis, #nav-herramientas, #nav-config'); if (b && !b.contains(e.relatedTarget)) menuPreviaOcultar(); });
-    document.addEventListener('click', menuPreviaOcultar, true);
+    function menuDesplegarIr(i) { const b = rpBotones[i]; menuDesplegarCerrar(); if (b) { rpVieneDe = rpActual; b.click(); } }
+    document.addEventListener('click', e => {
+      if (!e.target.closest('#menu-lista-arriba, #nav-planificacion, #nav-analisis, #nav-herramientas')) { const d = document.getElementById('menu-lista-arriba'); if (d) { d.style.display = 'none'; d.dataset.clave = ''; } }
+      const c = document.getElementById('submenu-config');
+      if (c && c.classList.contains('md-abierto') && !e.target.closest('#nav-config')) { if (!e.target.closest('#submenu-config') || e.target.closest('#submenu-config button')) { c.classList.remove('md-abierto'); const f = document.getElementById('icon-config'); if (f) f.classList.remove('rotate-180'); } }
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') menuDesplegarCerrar(); });
 
     function abrirAnalisis(rubro, cuenta) {
       const clave = RUBROS_ANALISIS[rubro] ? rubro : 'activos';
