@@ -21075,11 +21075,12 @@ ${cont.innerHTML}
       filas.forEach(f => { (F.dec[mes] = F.dec[mes] || {})[f.casilla] = f.valor; });
       nmE.f104MesPeg = mes; ta.value = ''; f104Pintar();
     }
-    async function f104BorrarMes() {
-      const F = nmE.f104, ms = $im('f104-mespeg'), mes = Number(ms ? ms.value : 0); if (!F || !mes || !confirm('¿Borrar lo declarado de ' + F104_MESES[mes - 1] + '?')) return;
+    async function f104BorrarMes(m0) {
+      const F = nmE.f104, ms = $im('f104-mespeg'), mes = Number(m0 || (ms ? ms.value : 0)); if (!F || !mes || !confirm('¿Borrar lo declarado de ' + F104_MESES[mes - 1] + '?')) return;
       const r = await supabaseClient.from('f104_declarado').delete().eq('cliente_id', nmE.cliente).eq('anio', Number(nmE.anio)).eq('visita', nmE.visita).eq('mes', mes);
       if (r.error) { alert('No se pudo borrar: ' + r.error.message); return; }
-      delete F.dec[mes]; f104Pintar();
+      delete F.dec[mes]; ivE.res = null; f104Pintar();
+      try { if (NM_CTX.v3 && ivEnGrupo()) ivShellPintar2(); } catch (x) { }
     }
     async function f104GuardarMapeo(clave, texto, modo) {
       const F = nmE.f104; if (!F) return;
@@ -21291,7 +21292,7 @@ ${cont.innerHTML}
       // 1) Lo declarado en el formulario 104 (todos los casilleros, tal como se declararon)
       const todas = [...new Set(F104_CASILLAS.concat([].concat(...Object.keys(F.dec).map(m => Object.keys(F.dec[m] || {})))))].sort((p, q) => Number(p) - Number(q));
       const cDec = todas.filter(k => k !== '799' && !['721', '723', '725', '727', '729', '731'].includes(k)).concat(['721', '723', '725', '727', '729', '731', '799'].filter(k => todas.includes(k)));
-      const declFilas = FILAS.map(r => '<tr><td class="mes">' + F104_MESES[r.m - 1] + '</td>' + cDec.map(k => '<td class="n d">' + inp(r.m, k, (F.dec[r.m] || {})[k]) + '</td>').join('') + '</tr>').join('');
+      const declFilas = FILAS.map(r => '<tr><td class="mes">' + F104_MESES[r.m - 1] + (Object.keys(F.dec[r.m] || {}).some(k => (F.dec[r.m] || {})[k] !== null && (F.dec[r.m] || {})[k] !== undefined) ? ' <a href="#" title="Borrar lo declarado de este mes" onclick="f104BorrarMes(' + r.m + ');return false" style="color:#b42318;text-decoration:none;font-weight:700;margin-left:4px">✕</a>' : '') + '</td>' + cDec.map(k => '<td class="n d">' + inp(r.m, k, (F.dec[r.m] || {})[k]) + '</td>').join('') + '</tr>').join('');
       const declTot = '<tr class="tot"><td class="mes">TOTAL</td>' + cDec.map(k => { const v = FILAS.some(r => (F.dec[r.m] || {})[k] !== undefined && (F.dec[r.m] || {})[k] !== null) ? f104R(FILAS.reduce((t, r) => t + (Number((F.dec[r.m] || {})[k]) || 0), 0)) : null; return '<td class="n">' + n(v) + '</td>'; }).join('') + '</tr>';
       const declH = '<tr><th class="mes">Mes</th>' + cDec.map(k => '<th title="' + e(CNOM[k] || 'Casillero ' + k) + '">' + k + (CNOM[k] ? '<div style="font-weight:400;font-size:9.5px;color:#6b6b63;white-space:normal;min-width:118px;max-width:150px;line-height:1.2">' + e(CNOM[k]) + '</div>' : '') + '</th>').join('') + '</tr>';
       const declHtml = '<div class="f104-h">Formulario 104: lo declarado, mes por mes</div><div style="padding:0 14px 6px;font-size:11px;color:#6b6b63">Digite o pegue aquí lo que dice cada casillero del formulario. Es la única fuente de «lo declarado»: los cuadros de abajo lo toman de esta tabla y cada mes se compara solo, sin arrastre de un mes al siguiente.</div>'
@@ -22187,11 +22188,13 @@ ${cont.innerHTML}
       await atsCargar();
       try { if (NM_CTX.v3 && ivEnGrupo()) ivShellPintar2(); } catch (x) { }
     }
-    async function atsBorrarMes(m) {
-      if (!await confirmarApp('¿Borrar los reportes de ventas y compras de ' + F104_MESES[m - 1] + '? Podrá volver a subirlos.')) return;
-      const r = await supabaseClient.from('ats_comprobantes').delete().eq('cliente_id', nmE.cliente).eq('anio', Number(nmE.anio)).eq('visita', nmE.visita).eq('mes', m);
+    async function atsBorrarMes(m, tipo) {
+      if (!await confirmarApp('¿Borrar ' + (tipo === 'V' ? 'las ventas' : tipo === 'C' ? 'las compras' : 'los reportes de ventas y compras') + ' de ' + F104_MESES[m - 1] + '? Podrá volver a subirlos.')) return;
+      let q = supabaseClient.from('ats_comprobantes').delete().eq('cliente_id', nmE.cliente).eq('anio', Number(nmE.anio)).eq('visita', nmE.visita).eq('mes', m); if (tipo) q = q.eq('tipo', tipo);
+      const r = await q;
       if (r.error) { alert('No se pudo borrar: ' + r.error.message); return; }
-      nmE.atsSub = null; atsCargar();
+      nmE.atsSub = null; ivE.res = null; await atsCargar();
+      try { if (NM_CTX.v3 && ivEnGrupo()) ivShellPintar2(); } catch (x) { }
     }
     function atsPintar() {
       atsPintar0();
@@ -22784,6 +22787,14 @@ ${cont.innerHTML}
         if (ivE.arch104 === null) ivCargar104();
         const L = ivE.arch104 || [];
         l104 = L.length ? '<div style="margin-top:8px;font-size:11px;color:#6b6b63;line-height:1.7">Formularios 104 ya subidos de este cliente, año y visita (' + L.length + '). Valen para todas las pantallas: no hace falta subirlos otra vez.<br>' + L.map(a => '<span class="ivch">' + e(a.nombre) + ' <small style="color:#8a8a82">· subido desde ' + e(a.desde) + '</small><a title="Borrar" onclick="ivBorrar104(\'' + a.id + '\')">✕</a></span>').join('') + '</div>' : (ivE.arch104 === null ? '' : '<div style="margin-top:8px;font-size:11px;color:#8a8a82">No hay ningún formulario 104 subido para este cliente, año y visita (desde ninguna pantalla). Los valores ya leídos, si los hay, aparecen en el cuadro del formulario 104.</div>');
+      }
+      if (act === 'f104' && nmE.f104 && nmE.f104.dec) {
+        const ms = Object.keys(nmE.f104.dec).map(Number).filter(m => Object.keys(nmE.f104.dec[m] || {}).some(k => nmE.f104.dec[m][k] !== null && nmE.f104.dec[m][k] !== undefined)).sort((a, b) => a - b);
+        if (ms.length) l104 += '<div style="margin-top:8px;font-size:11px;color:#6b6b63;line-height:1.7">Declaraciones leídas (borre con la ✕ las que no correspondan):<br>' + ms.map(m => '<span class="ivch">' + F104_MESES[m - 1] + '<a title="Borrar lo declarado de este mes" onclick="f104BorrarMes(' + m + ')">✕</a></span>').join('') + '</div>';
+      }
+      if (act === 'ats' && ivGrp() !== 'retiva' && nmE.ats && nmE.ats.res) {
+        const tp = ivGrp() === 'ivven' ? 'V' : 'C', ms = [...new Set(nmE.ats.res.filter(x => x.tipo === tp).map(x => x.mes))].sort((a, b) => a - b);
+        if (ms.length) l104 += '<div style="margin-top:8px;font-size:11px;color:#6b6b63;line-height:1.7">Meses de ' + (tp === 'V' ? 'ventas' : 'compras') + ' leídos (borre con la ✕ los que no correspondan):<br>' + ms.map(m => '<span class="ivch">' + F104_MESES[m - 1] + '<a title="Borrar este mes" onclick="atsBorrarMes(' + m + ',\'' + tp + '\')">✕</a></span>').join('') + '</div>';
       }
       if (act === 'ats' && ivGrp() === 'retiva') {
         if (ivE.archATS === null || ivE.archATS === undefined) ivCargarATS();
