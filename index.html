@@ -4016,10 +4016,6 @@ body.menu-fijo #tablero-inicio { left:0 !important; }
         return `<button type="button" onclick="rubroPanelIr(${i})" style="background:#fff;border:1px solid #e2e8f0" class="text-left rounded-xl px-3 py-2.5 ${vert ? 'min-h-[48px]' : (clave === 'todos' ? 'min-h-[46px]' : 'min-h-[64px]')} flex flex-col justify-center transition rp-btn ${pronto ? 'opacity-60' : ''}">${cod ? `<span class="text-[10px] font-bold text-slate-500">${escapeHtml(cod)}</span>` : ''}<span class="text-[14px] font-medium text-slate-800 leading-snug">${escapeHtml(nom)}</span>${pronto ? '<span class="text-[10px] text-slate-400">Pronto</span>' : ''}${(() => { const bd = b.querySelector('[id^="badge-"]'); return bd && !bd.classList.contains('hidden') && bd.textContent.trim() ? `<span class="mt-1 self-start text-[10px] font-bold rounded-full px-2 py-0.5 bg-slate-300 text-slate-800">${escapeHtml(bd.textContent.trim())}</span>` : ''; })()}</button>`;
       };
       let cuerpo = '';
-      if (clave === 'todos') {
-        const bs = ['nav-estado-esf', 'nav-estado-eri'].map(i => document.getElementById(i)).filter(b => b && !oculto(b));
-        if (bs.length) cuerpo += `<div><div class="text-[13px] font-bold text-slate-800 mb-2 pb-1 border-b border-slate-300">Estados</div>${grilla}${bs.map(tarjeta).join('')}</div></div>`;
-      }
       E.rubros.forEach(r => {
         const caja = document.getElementById((r === 'planificacion' || r === 'herramientas' || r === 'analisis') ? 'submenu-' + r : 'submenu-rubro-' + r); if (!caja) return;
         let sueltas = [], grupos = '', estados = [];
