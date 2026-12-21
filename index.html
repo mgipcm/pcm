@@ -22168,18 +22168,52 @@ ${cont.innerHTML}
       let btns = '', info = '';
       if (que === 'f104') {
         const F = nmE.f104; const n = F && F.dec ? Object.keys(F.dec).filter(m => Object.keys(F.dec[m] || {}).some(k => F.dec[m][k] !== null && F.dec[m][k] !== undefined)).length : 0;
-        if (!n) return;
-        info = n + (n === 1 ? ' declaración cargada' : ' declaraciones cargadas');
-        btns = '<button type="button" class="dbb-b" onclick="f104BorrarTodo()">Borrar todos los formularios 104</button>';
+        info = n ? n + (n === 1 ? ' declaración cargada' : ' declaraciones cargadas') : 'sin declaraciones leídas';
+        btns = '<button type="button" class="dbb-b" style="color:#2b2b27" onclick="f104Reprocesar()">↻ Reprocesar desde los archivos</button>' + (n ? '<button type="button" class="dbb-b" onclick="f104BorrarTodo()">Borrar todos los formularios 104</button>' : '');
       } else {
         const R = (nmE.ats && nmE.ats.res) || [], g = (typeof ivGrp === 'function' && NM_CTX.v3) ? ivGrp() : '';
         const tv = new Set(R.filter(x => x.tipo === 'V').map(x => x.mes)).size, tc = new Set(R.filter(x => x.tipo === 'C').map(x => x.mes)).size;
         const verV = tv && (!g || g === 'ivven'), verC = tc && (!g || g !== 'ivven');
         if (!verV && !verC) return;
         info = [verV ? tv + ' mes(es) de ventas' : '', verC ? tc + ' mes(es) de compras' : ''].filter(Boolean).join(' y ') + ' cargados';
-        btns = (verV ? '<button type="button" class="dbb-b" onclick="atsBorrarTodo(\'V\')">Borrar todas las ventas</button>' : '') + (verC ? '<button type="button" class="dbb-b" onclick="atsBorrarTodo(\'C\')">Borrar todas las compras</button>' : '');
+        btns = (verV ? '<button type="button" class="dbb-b" style="color:#2b2b27" onclick="atsReprocesar(\'V\')">↻ Reprocesar ventas</button><button type="button" class="dbb-b" onclick="atsBorrarTodo(\'V\')">Borrar todas las ventas</button>' : '') + (verC ? '<button type="button" class="dbb-b" style="color:#2b2b27" onclick="atsReprocesar(\'C\')">↻ Reprocesar compras</button><button type="button" class="dbb-b" onclick="atsBorrarTodo(\'C\')">Borrar todas las compras</button>' : '');
       }
-      c.insertAdjacentHTML('beforeend', '<div class="dbb-barra" style="margin:6px 14px 14px;padding:8px 12px;border:1px solid #e4e4de;border-radius:10px;background:#faf9f6;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:12px;color:#6b6b63"><style>.dbb-b{border:1px solid #c9c9c1;background:#fff;color:#b42318;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer}.dbb-b:hover{background:#fdf2f1}</style><span>Si se subió información de otro cliente por error: ' + escapeHtml(info) + '.</span>' + btns + '</div>');
+      c.insertAdjacentHTML('beforeend', '<div class="dbb-barra" style="margin:6px 14px 14px;padding:8px 12px;border:1px solid #e4e4de;border-radius:10px;background:#faf9f6;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:12px;color:#6b6b63"><style>.dbb-b{border:1px solid #c9c9c1;background:#fff;color:#b42318;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer}.dbb-b:hover{background:#fdf2f1}</style><span>' + escapeHtml(info.charAt(0).toUpperCase() + info.slice(1)) + '. Si se borraron archivos repetidos o subidos por error, reprocese para que los valores salgan solo de lo que queda.</span>' + btns + '</div>');
+    }
+    // ----- Reprocesar: vuelve a leer los valores desde los archivos que quedan subidos -----
+    async function f104Reprocesar() {
+      if (!nmE.cliente || ivE.busy) return;
+      if (!await confirmarApp('¿Reprocesar los formularios 104 de este cliente, año ' + nmE.anio + ' y visita?\n\nSe borran los valores leídos de todos los meses y se vuelven a leer de los PDF que quedan subidos. Los valores escritos a mano también se pierden.')) return;
+      ivE.busy = true; try { ivMsg('Reprocesando los formularios 104…'); } catch (x) { }
+      try {
+        const r = await supabaseClient.from('f104_declarado').delete().eq('cliente_id', nmE.cliente).eq('anio', Number(nmE.anio)).eq('visita', nmE.visita);
+        if (r.error) { alert('No se pudo reprocesar: ' + r.error.message); ivE.busy = false; return; }
+        nmE.f104 = null; ivE.arch104 = null; ivE.res = null;
+        await f104Cargar(); try { await ivCargar104(); } catch (x) { }
+        const F = nmE.f104; try { ivMsg(F && F.avisoForm ? F.avisoForm : '✓ Reprocesado: se leyeron ' + ((F && F.nForm) || 0) + ' formulario(s) 104.'); } catch (x) { }
+      } catch (x) { alert('No se pudo reprocesar: ' + ((x && x.message) || x)); }
+      ivE.busy = false;
+      try { if (NM_CTX.v3 && ivEnGrupo()) ivShellPintar2(); } catch (x) { }
+      if (nmE.tab === 'f104') f104Pintar();
+    }
+    async function atsReprocesar(tipo) {
+      if (!nmE.cliente || ivE.busy) return;
+      const rx = tipo === 'V' ? /^reporte de ventas/i : /^reporte de compras/i;
+      let fs = []; try { fs = await ivArchivosPedido(rx); } catch (x) { }
+      if (!fs.length) { alert('No hay archivos de ' + (tipo === 'V' ? 'reporte de ventas' : 'reporte de compras') + ' guardados para este cliente, año y visita, así que no se puede reprocesar. Los valores actuales no se tocaron. Suba el archivo en «Subir información».'); return; }
+      if (!await confirmarApp('¿Reprocesar ' + (tipo === 'V' ? 'las ventas' : 'las compras') + ' del ATS?\n\nSe borran los valores leídos y se vuelven a leer de: ' + fs.map(f => f.name).join(', ') + '.')) return;
+      ivE.busy = true; try { ivMsg('Reprocesando… si el archivo es grande puede tardar un par de minutos.'); } catch (x) { }
+      try {
+        const r = await supabaseClient.from('ats_comprobantes').delete().eq('cliente_id', nmE.cliente).eq('anio', Number(nmE.anio)).eq('visita', nmE.visita).eq('tipo', tipo);
+        if (r.error) { alert('No se pudo reprocesar: ' + r.error.message); ivE.busy = false; return; }
+        nmE.atsSub = null; ivE.res = null;
+        if (!nmE.ats || nmE.ats.key !== ivKey()) await atsCargar();
+        await atsSubir({ files: fs, value: '' });
+        try { ivMsg((nmE.ats && nmE.ats.log || []).join('\n') || '✓ Reprocesado.'); } catch (x) { }
+      } catch (x) { alert('No se pudo reprocesar: ' + ((x && x.message) || x)); }
+      ivE.busy = false;
+      try { if (NM_CTX.v3 && ivEnGrupo()) ivShellPintar2(); } catch (x) { }
+      try { await atsCargar(); } catch (x) { }
     }
     async function f104BorrarTodo() {
       if (!nmE.cliente) return;
