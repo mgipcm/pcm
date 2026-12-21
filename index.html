@@ -22017,6 +22017,32 @@ ${cont.innerHTML}
         if (n) { out.multi = true; out.avisos.push('Hoja «' + nom + '»: reporte de ventas de varios meses (' + n + ' comprobantes), repartido por la fecha de emisión.'); }
       });
     }
+    // Reporte de ventas del sistema de facturación: una hoja con las líneas de venta (FECHA, FACTURA, Precio, IVA, Tipo Iva, RUC, NOMBRE) y otra hoja de notas de crédito (NC).
+    // Se agrupa por factura (una fila por comprobante); las notas de crédito se guardan en positivo con tipo 04 (el sistema las resta).
+    function atsLeerFacturacion(wb, out) {
+      wb.SheetNames.forEach(nom => {
+        const m = XLSX.utils.sheet_to_json(wb.Sheets[nom], { header: 1, raw: true, defval: null });
+        let hi = -1, ix = {};
+        for (let i = 0; i < Math.min(m.length, 25) && hi < 0; i++) {
+          const fila = (m[i] || []).map(ATS_SIN), f = k => fila.indexOf(k);
+          if (f('fecha') >= 0 && f('factura') >= 0 && f('precio') >= 0 && f('iva') >= 0) { hi = i; ix = { fecha: f('fecha'), fac: f('factura'), precio: f('precio'), iva: f('iva'), ruc: f('ruc'), cli: f('nombre'), tipoiva: f('tipoiva'), mot: f('motivo') }; }
+        }
+        if (hi < 0) return;
+        const esNC = /^nc$|credito/.test(ATS_SIN(nom)), g = {}; let nl = 0;
+        for (let i = hi + 1; i < m.length; i++) {
+          const r = m[i]; if (!r) continue; const fec = atsFecha(r[ix.fecha]); if (!fec) continue;
+          const fac = atsTxt(r[ix.fac]); if (!fac) continue;
+          const comp = /^\d{15}$/.test(fac) ? fac.slice(0, 3) + '-' + fac.slice(3, 6) + '-' + fac.slice(6) : fac;
+          const precio = atsNum(r[ix.precio]), iva = atsNum(r[ix.iva]);
+          const k = comp + '|' + fec; let x = g[k];
+          if (!x) x = g[k] = { tipo: 'V', comprobante: comp, tipo_comp: esNC ? '04' : '01', fecha: fec, concepto: null, tercero_id: atsTxt(r[ix.ruc]), tercero: atsTxt(r[ix.cli]), base_no_obj: 0, base_0: 0, base_grav: 0, base_exe: 0, iva: 0, ret_iva: 0, ret_renta: 0, id_sistema: null, registro: esNC ? 'NC' : 'VTA' };
+          if (iva) x.base_grav += Math.abs(precio); else x.base_0 += Math.abs(precio);
+          x.iva += Math.abs(iva); nl++;
+        }
+        const arr = Object.values(g).map(x => Object.assign(x, { base_0: Math.round(x.base_0 * 100) / 100, base_grav: Math.round(x.base_grav * 100) / 100, iva: Math.round(x.iva * 100) / 100 }));
+        if (arr.length) { out.multi = true; arr.forEach(x => out.ventas.push(x)); out.avisos.push('Hoja «' + nom + '»: ' + (esNC ? 'notas de crédito' : 'ventas') + ' del sistema de facturación (' + nl + ' líneas, ' + arr.length + ' comprobantes), repartido por la fecha de emisión.'); }
+      });
+    }
     // Lee un Excel: devuelve { ventas:[...], compras:[...], mes, anio, avisos:[] }
     async function atsLeerArchivo(f) {
       if (!window.XLSX) throw new Error('No se pudo cargar el lector de Excel. Revise su conexión a internet e inténtelo de nuevo.');
@@ -22043,6 +22069,7 @@ ${cont.innerHTML}
         }
       });
       if (!out.ventas.length && !out.compras.length) atsLeerAnualVentas(wb, out);
+      if (!out.ventas.length && !out.compras.length) atsLeerFacturacion(wb, out);
       // mes y año del reporte: el más frecuente entre las fechas; si no hay, el nombre del archivo
       const cnt = {}; out.ventas.concat(out.compras).forEach(x => { if (x.fecha) { const k = x.fecha.slice(0, 7); cnt[k] = (cnt[k] || 0) + 1; } });
       const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
@@ -22722,7 +22749,14 @@ ${cont.innerHTML}
           ivE.archATS = null; await ivCargarATS();
         } else if (act === 'ats') {
           if (!nmE.ats || nmE.ats.key !== ivKey() || !nmE.ats.cargado) await atsCargar();
-          if (!fs.length) { await atsCargar(); ivMsg(ivGrp() === 'retiva' ? 'Se actualizó la lectura del archivo ATS. Para agregar más, use «Subir información».' : (ivGrp() === 'ivven' ? 'Se actualizó la lectura de los anexos de ventas. Para agregar más, use «Subir información».' : 'Se actualizó la lectura de los anexos de compras. Para agregar más, use «Subir información».')); }
+          let fsP = [];
+          if (!fs.length) {
+            await atsCargar();
+            const yaT = ((nmE.ats && nmE.ats.res) || []).some(x => x.tipo === (ivGrp() === 'ivven' ? 'V' : 'C'));
+            if (!yaT) { ivMsg('Buscando el reporte de ' + (ivGrp() === 'ivven' ? 'ventas' : 'compras') + ' que ya subió en los pedidos de este cliente, año y visita…'); fsP = await ivArchivosPedido(ivGrp() === 'ivven' ? /^reporte de ventas/i : /^reporte de compras/i); }
+          }
+          if (fsP.length) { ivMsg('Leyendo ' + fsP.map(f => f.name).join(', ') + '. Si el archivo es grande puede tardar un par de minutos…'); await atsSubir({ files: fsP, value: '' }); ivMsg((nmE.ats && nmE.ats.log || []).join('\n') || 'Listo.'); }
+          else if (!fs.length) { await atsCargar(); ivMsg(ivGrp() === 'retiva' ? 'Se actualizó la lectura del archivo ATS. Para agregar más, use «Subir información».' : (ivGrp() === 'ivven' ? 'Se actualizó la lectura de los anexos de ventas. Para agregar más, use «Subir información».' : 'Se actualizó la lectura de los anexos de compras. Para agregar más, use «Subir información».')); }
           else { await atsSubir({ files: fs, value: '' }); ivE.pend.ats = []; ivMsg((nmE.ats && nmE.ats.log || []).join('\n') || 'Listo.'); }
         } else if (act === 'f104') {
           let nuevos = 0; if (fs.length) { await ivSubir104(fs); nuevos = fs.length - (ivE.msgRep ? ivE.msgRep.split('; ').length : 0); if (nuevos < 0) nuevos = 0; }
@@ -22744,6 +22778,24 @@ ${cont.innerHTML}
     }
     // vuelve a dibujar solo el cuerpo (debajo de los pasos)
     function nmPintarCuerpo() { const t = nmE.tab; if (t === 'comptxt') ctPintar(); else if (t === 'ats') atsPintar(); else if (t === 'f104') f104Pintar(); else if (t === 'ivcomp') ivCompPintar(); else if (t === 'movs') mvPintar(); }
+    // Archivos Excel ya subidos en los pedidos del cliente, año y visita con una etiqueta (p. ej. «Reporte de ventas»): se bajan y se devuelven como archivos para leerlos aquí
+    async function ivArchivosPedido(rx) {
+      const cli = nmE.cliente, anio = Number(nmE.anio), vis = nmE.visita, out = [];
+      try {
+        const rp = await supabaseClient.from('pedidos_claude').select('id').eq('cliente_id', cli).eq('anio', anio).eq('visita', vis);
+        const ids = (rp.data || []).map(x => x.id); if (!ids.length) return out;
+        const ra = await supabaseClient.from('pedidos_claude_archivos').select('nombre, ruta, etiqueta, created_at').in('pedido_id', ids).is('eliminado_at', null).order('created_at', { ascending: false });
+        const L = (ra.data || []).filter(a => rx.test(String(a.etiqueta || '')) && /\.xlsx?$/i.test(a.nombre || ''));
+        const vistos = {};
+        for (const a of L) {
+          if (vistos[a.nombre]) continue; vistos[a.nombre] = 1;
+          const dl = await supabaseClient.storage.from('pedidos-claude').download(a.ruta);
+          if (dl.error || !dl.data) continue;
+          out.push(new File([dl.data], a.nombre, { type: dl.data.type || '' }));
+        }
+      } catch (x) { }
+      return out;
+    }
     async function ivSubir104(fs, etq, pk) {
       ivE.msgRep = '';
       const cli = nmE.cliente, anio = Number(nmE.anio), vis = nmE.visita;
