@@ -22117,8 +22117,9 @@ ${cont.innerHTML}
           x.iva += Math.abs(iva); nl++;
         }
         const arr = Object.values(g).map(x => Object.assign(x, { base_no_obj: Math.round(x.base_no_obj * 100) / 100, base_exe: Math.round(x.base_exe * 100) / 100, base_0: Math.round(x.base_0 * 100) / 100, base_grav: Math.round(x.base_grav * 100) / 100, iva: Math.round(x.iva * 100) / 100 }));
-        if (arr.length) { out.multi = true; arr.forEach(x => out.ventas.push(x)); const nNC = arr.filter(x => x.tipo_comp === '04').length, nFa = arr.length - nNC; out.avisos.push('Hoja «' + nom + '»: ' + nFa + ' facturas y ' + nNC + ' notas de crédito del sistema de facturación (' + nl + ' líneas), repartido por la fecha de emisión.' + (nFa === 0 ? ' OJO: este archivo trae solo notas de crédito; para comparar las ventas hace falta el reporte con las facturas.' : '')); }
+        if (arr.length) { out.multi = true; arr.forEach(x => out.ventas.push(x)); const nNC = arr.filter(x => x.tipo_comp === '04').length, nFa = arr.length - nNC; out.avisos.push('Hoja «' + nom + '»: ' + nFa + ' facturas y ' + nNC + ' notas de crédito del sistema de facturación (' + nl + ' líneas), repartido por la fecha de emisión.'); }
       });
+      if (out.ventas.length && !out.ventas.some(x => x.tipo_comp !== '04')) out.avisos.push('OJO: el archivo trae solo notas de crédito y ninguna factura; para comparar las ventas hace falta el reporte con las facturas.');
     }
     // Libro de compras del sistema contable (una hoja con todo el año): Fecha Conta., Cod. Prov., Proveedor, Base Exenta, Base Diferente 0%, Base IVA 0%, Base No Graba Iva, IVA, Impuesto Renta y Ret. Iva 10% a 100%.
     // Cada fila se guarda en su mes según la fecha de contabilización.
@@ -22149,6 +22150,58 @@ ${cont.innerHTML}
       });
     }
     // Lee un Excel: devuelve { ventas:[...], compras:[...], mes, anio, avisos:[] }
+    // Excel muy grande (cientos de miles de líneas): se lee por trozos, solo con las columnas que sirven, para que el navegador no se quede sin memoria
+    let ATS_PROG = null;
+    const ATS_COLS_UTILES = ['fecha', 'fechaemision', 'fechadeemision', 'factura', 'comprobante', 'numerofactura', 'nofactura', 'precio', 'subtotal', 'base', 'baseimponible', 'valorsinimpuestos', 'valorneto', 'iva', 'valoriva', 'impuesto', 'ruc', 'identificacion', 'cedulaoruc', 'nombre', 'cliente', 'razonsocial', 'tipoiva', 'tarifaiva', 'tarifa', 'motivo', 'nc', 'folio'];
+    async function atsXlsxGrande(src) {
+      if (typeof JSZip === 'undefined') throw new Error('Falta el lector de zip. Recargue la página con Ctrl+F5.');
+      const zip = await JSZip.loadAsync(src);
+      const ent = t => String(t).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (m, n) => String.fromCharCode(Number(n))).replace(/&amp;/g, '&');
+      const ss = []; const fss = zip.file('xl/sharedStrings.xml');
+      if (fss) { const sx = await fss.async('string'); sx.replace(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g, (m, a) => { ss.push(a ? ent((a.match(/<t\b[^>]*>[\s\S]*?<\/t>/g) || []).map(x => x.replace(/<[^>]+>/g, '')).join('')) : ''); return ''; }); }
+      const wbx = await zip.file('xl/workbook.xml').async('string'), rl = await zip.file('xl/_rels/workbook.xml.rels').async('string');
+      const rels = {}; (rl.match(/<Relationship\b[^>]*>/g) || []).forEach(t => { const i = /\bId="([^"]*)"/.exec(t), g = /\bTarget="([^"]*)"/.exec(t); if (i && g) rels[i[1]] = g[1]; });
+      const hojas = []; (wbx.match(/<sheet\b[^>]*>/g) || []).forEach(t => { const n = /\bname="([^"]*)"/.exec(t), r = /\br:id="([^"]*)"/.exec(t); if (n && r && rels[r[1]]) { let ru = rels[r[1]]; ru = ru.charAt(0) === '/' ? ru.slice(1) : 'xl/' + ru; hojas.push({ nombre: ent(n[1]), ruta: ru }); } });
+      const wb = { SheetNames: [], Sheets: {} };
+      for (const h of hojas) {
+        const fz = zip.file(h.ruta); if (!fz) continue;
+        const ws = {}; let maxC = 0, maxR = 0, nf = 0, keep = null; const prim = [];
+        const td = new TextDecoder('utf-8'); let buf = '';
+        const col2n = L => { let n = 0; for (let i = 0; i < L.length; i++) n = n * 26 + (L.charCodeAt(i) - 64); return n - 1; };
+        const filaProc = (rn, cont) => {
+          const cel = []; cont.replace(/<c\b r="([A-Z]+)\d+"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, (m, L, at, inner) => {
+            if (inner === undefined) return ''; const tm = /\bt="([^"]*)"/.exec(at), t = tm ? tm[1] : 'n'; let v = null, x;
+            if (t === 'inlineStr') { x = /<t\b[^>]*>([\s\S]*?)<\/t>/.exec(inner); v = x ? ent(x[1]) : null; }
+            else { x = /<v>([\s\S]*?)<\/v>/.exec(inner); if (!x) return ''; if (t === 's') v = ss[Number(x[1])]; else if (t === 'str') v = ent(x[1]); else if (t === 'e') return ''; else v = Number(x[1]); }
+            if (v === null || v === undefined || v === '') return ''; cel.push([L, v]); return '';
+          });
+          if (!cel.length) return;
+          if (rn <= 25 && !keep) { prim.push([rn, cel]); }
+          const ponerFila = (r, lista) => { lista.forEach(([L, v]) => { const c = col2n(L); ws[L + r] = typeof v === 'number' ? { t: 'n', v } : { t: 's', v: String(v) }; if (c > maxC) maxC = c; }); if (r > maxR) maxR = r; };
+          if (!keep) {
+            if (rn >= 25 || nf >= 25) { keep = new Set(); prim.forEach(([r, cs]) => cs.forEach(([L, v]) => { if (typeof v === 'string' && ATS_COLS_UTILES.includes(ATS_SIN(v))) keep.add(L); })); if (!keep.size) keep = null; prim.forEach(([r, cs]) => ponerFila(r, cs)); prim.length = 0; if (keep) { const k = keep; ponerFila(rn, cel.filter(([L]) => k.has(L))); } else ponerFila(rn, cel); }
+            nf++; return;
+          }
+          ponerFila(rn, cel.filter(([L]) => keep.has(L))); nf++;
+        };
+        await new Promise((res, rej) => {
+          const trozo = fin => {
+            for (;;) {
+              const s0 = buf.indexOf('<row '); if (s0 < 0) { buf = fin ? '' : buf.slice(Math.max(0, buf.length - 6)); break; }
+              const g = buf.indexOf('>', s0); if (g < 0) { buf = buf.slice(s0); break; }
+              if (buf.charAt(g - 1) === '/') { buf = buf.slice(g + 1); continue; }
+              const e0 = buf.indexOf('</row>', g); if (e0 < 0) { buf = buf.slice(s0); break; }
+              const rm = /\br="(\d+)"/.exec(buf.slice(s0, g)); filaProc(rm ? Number(rm[1]) : 0, buf.slice(g + 1, e0)); buf = buf.slice(e0 + 6);
+            }
+            if (ATS_PROG && nf % 5000 < 50) ATS_PROG('hoja «' + h.nombre + '»: ' + nf.toLocaleString('en-US') + ' líneas leídas');
+          };
+          fz.internalStream('uint8array').on('data', d => { buf += td.decode(d, { stream: true }); trozo(false); }).on('error', rej).on('end', () => { buf += td.decode(); trozo(true); if (prim.length && !keep) { prim.forEach(([r, cs]) => cs.forEach(([L, v]) => { const c = col2n(L); ws[L + r] = typeof v === 'number' ? { t: 'n', v } : { t: 's', v: String(v) }; if (c > maxC) maxC = c; if (r > maxR) maxR = r; })); } res(); }).resume();
+        });
+        if (maxR > 0) { ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: maxR - 1, c: maxC } }); }
+        wb.SheetNames.push(h.nombre); wb.Sheets[h.nombre] = ws;
+      }
+      return wb;
+    }
     async function atsLeerArchivo(f) {
       if (!window.XLSX) throw new Error('No se pudo cargar el lector de Excel. Revise su conexión a internet e inténtelo de nuevo.');
       let wb;
@@ -22158,7 +22211,8 @@ ${cont.innerHTML}
         const l1 = tx.slice(0, tx.search(/\r?\n/) > 0 ? tx.search(/\r?\n/) : 2000), cs = { ';': (l1.match(/;/g) || []).length, ',': (l1.match(/,/g) || []).length, '\t': (l1.match(/\t/g) || []).length };
         const fs = Object.keys(cs).sort((a, b) => cs[b] - cs[a])[0];
         wb = XLSX.read(tx, { type: 'string', FS: fs, raw: true });
-      } else wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
+      } else if (/\.xlsx$/i.test(f.name) && f.size > 12 * 1024 * 1024) wb = await atsXlsxGrande(f);
+      else wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
       const out = { ventas: [], compras: [], avisos: [], archivo: f.name };
       wb.SheetNames.forEach(nom => {
         const nm = ATS_SIN(nom), esV = /venta/.test(nm), esC = /compra/.test(nm) && !/reembolso/.test(nm);
@@ -22181,7 +22235,7 @@ ${cont.innerHTML}
         }
       });
       if (!out.ventas.length && !out.compras.length) atsLeerAnualVentas(wb, out);
-      if (!out.ventas.length && !out.compras.length) atsLeerFacturacion(wb, out);
+      if (!out.ventas.length && !out.compras.length) { atsLeerFacturacion(wb, out); if (out.ventas.length) out.avisos = out.avisos.filter(x => !/^La hoja «.*no se reconoció/.test(x)); }
       if (!out.ventas.length && !out.compras.length) atsLeerLibroCompras(wb, out);
       // mes y año del reporte: el más frecuente entre las fechas; si no hay, el nombre del archivo
       const cnt = {}; out.ventas.concat(out.compras).forEach(x => { if (x.fecha) { const k = x.fecha.slice(0, 7); cnt[k] = (cnt[k] || 0) + 1; } });
@@ -22215,7 +22269,8 @@ ${cont.innerHTML}
       for (const f of files) {
         try {
           S.log.push('Leyendo ' + f.name + '…'); atsPintar();
-          const d = await atsLeerArchivo(f); const ult = () => S.log.length - 1;
+          const ult = () => S.log.length - 1; ATS_PROG = t => { S.log[ult()] = 'Leyendo ' + f.name + ': ' + t; atsPintar(); };
+          const d = await atsLeerArchivo(f); ATS_PROG = null;
           if (!d.ventas.length && !d.compras.length) { S.log[ult()] = f.name + ': no se encontraron ventas ni compras. ' + d.avisos.join(' '); continue; }
           if (!d.mes) { S.log[ult()] = f.name + ': no se pudo saber a qué mes corresponde.'; continue; }
           if (d.anio !== anio) { S.log[ult()] = f.name + ': las fechas son del año ' + d.anio + ' y la pantalla está en ' + anio + '; no se guardó.'; continue; }
