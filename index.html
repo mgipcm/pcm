@@ -23077,7 +23077,7 @@ ${cont.innerHTML}
       sh.innerHTML = css + '<div style="font-family:\'FlechaGrande\',Arial,Helvetica,\'Liberation Sans\',sans-serif;background:#f4f4f1;border:1px solid #e4e4de;border-radius:16px;padding:12px 14px 14px;margin-bottom:2px">'
         + '<div style="display:flex;align-items:baseline;gap:10px;margin:0 2px 8px"><span style="font-family:FlechaGrande,Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a7a72">' + ({ retiva: 'Retenciones de IVA recibidas', ivven: 'IVA en ventas', retef: 'Retenciones de IVA efectuadas', retir: 'Retenciones de IR efectuadas', ingv: 'Ingresos ordinarios' }[ivGrp()] || 'IVA en compras') + '</span></div>'
         + '<div class="ivp">' + pasos + '</div>'
-        + '<div style="background:#fff;border:1px solid #e4e4de;border-radius:12px;padding:11px 14px;margin-top:10px"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><div style="min-width:240px;flex:1"><div style="font-size:14px;font-weight:800;color:#2b2b27">' + e(T[0]) + '</div><div style="font-size:12px;color:#6b6b63;line-height:1.5;margin-top:2px">' + e(T[1]) + '</div></div><div style="display:flex;gap:8px;flex-wrap:wrap">' + botones + '</div></div>' + pb + l104 + '<div id="iv-msg" style="font-size:12px;color:#55554f;margin-top:6px;line-height:1.5;white-space:pre-wrap">' + e(ivE.msg || '') + '</div></div></div>';
+        + '<div style="background:#fff;border:1px solid #e4e4de;border-radius:12px;padding:11px 14px;margin-top:10px"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><div style="min-width:240px;flex:1"><div style="font-size:14px;font-weight:800;color:#2b2b27">' + e(T[0]) + '</div><div style="font-size:12px;color:#6b6b63;line-height:1.5;margin-top:2px">' + e(T[1]) + '</div></div><div style="display:flex;gap:8px;flex-wrap:wrap">' + botones + '</div></div>' + pb + l104 + '<div id="iv-msg" style="font-size:12px;color:#55554f;margin-top:6px;line-height:1.5;white-space:pre-wrap">' + e(ivE.msgTab === act ? (ivE.msg || '') : '') + '</div></div></div>';
       // el reporte de compras que ya se subió en otra pantalla (pedido de este cliente, año y visita) se lee solo la primera vez
       try {
         if (act === 'ats' && ivGrp() !== 'retiva' && !ivEsV() && !ivE.busy && nmE.ats && nmE.ats.cargado && nmE.ats.key === k && !(nmE.ats.res || []).some(x => x.tipo === 'C')) {
@@ -23099,11 +23099,11 @@ ${cont.innerHTML}
       [2500, 6000, 12000].forEach(ms => setTimeout(() => { if (ivEnGrupo() && ivKey() === k) ivShellPintar2(); }, ms));
     }
     function ivShellPintar2() { const sh = $im('iv-shell'); if (!sh || !ivEnGrupo()) return; ivShellPintar(true); }
-    function ivMsg(t) { ivE.msg = t; const m = document.getElementById('iv-msg'); if (m) m.textContent = t; }
+    function ivMsg(t) { ivE.msg = t; const m = document.getElementById('iv-msg'); if (m && (!ivE.msgTab || ivE.msgTab === nmE.tab)) m.textContent = t; }
     function ivElegir(sub, inp) { const fs = [...(inp.files || [])]; inp.value = ''; if (!fs.length) return; ivE.pend[sub] = (ivE.pend[sub] || []).concat(fs); ivE.msg = ''; ivShellPintar2(); }
     function ivQuitar(sub, i) { (ivE.pend[sub] || []).splice(i, 1); ivShellPintar2(); }
     async function ivProcesar() {
-      const act = nmE.tab; if (!nmE.cliente || ivE.busy) return;
+      const act = nmE.tab; if (!nmE.cliente || ivE.busy) return; ivE.msgTab = act;
       const fs = (ivE.pend[act] || []).slice();
       try {
         if (act === 'movs') { nmE.mv = null; ivMsg('Armando el movimiento ' + ivNom() + ' desde el mayor…'); nmPintar(); ivEsperar(() => nmE.mv && nmE.mv.cargado, () => (nmE.mv.error ? 'No se pudo procesar: ' + nmE.mv.error : (nmE.mv.ids && nmE.mv.ids.length ? '✓ Procesado: movimiento ' + ivNom() + ' armado desde el mayor' : 'Procesado, pero no hay un mayor contable leído para este cliente, año y visita. Súbalo en «Mayor contable».'))); return; }
