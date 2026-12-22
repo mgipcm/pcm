@@ -22047,8 +22047,12 @@ ${cont.innerHTML}
       if (v === null || v === undefined || v === '') return null;
       if (v instanceof Date && !isNaN(v)) { const t = new Date(v.getTime() - v.getTimezoneOffset() * 60000 + 12 * 3600000); return t.toISOString().slice(0, 10); }
       if (typeof v === 'number') return v > 20000 && v < 80000 ? new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000).toISOString().slice(0, 10) : null;
-      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v)) || null; if (m) return m[1] + '-' + m[2] + '-' + m[3];
-      const q = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/.exec(String(v)); if (q) return q[3] + '-' + q[2].padStart(2, '0') + '-' + q[1].padStart(2, '0');
+      v = String(v).trim();
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v) || null; if (m) return m[1] + '-' + m[2] + '-' + m[3];
+      const q = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/.exec(v); if (q) return q[3] + '-' + q[2].padStart(2, '0') + '-' + q[1].padStart(2, '0');
+      // día, mes escrito en letras y año: 05-enero-2026, 5 ene 2026, 05/Sep/2026
+      const w = /^(\d{1,2})[\/\-\s.]+([A-Za-zÁÉÍÓÚáéíóúñÑ]{3,})\.?[\/\-\s.,]+(\d{4})/.exec(v);
+      if (w) { const pf = w[2].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().slice(0, 3), mm = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'].indexOf(pf === 'set' ? 'sep' : pf); if (mm >= 0) return w[3] + '-' + String(mm + 1).padStart(2, '0') + '-' + w[1].padStart(2, '0'); }
       return null;
     }
     function atsNum(v) { if (typeof v === 'number') return v; if (v === null || v === undefined || v === '') return 0; const x = Number(String(v).replace(/[^0-9.\-]/g, '')); return isNaN(x) ? 0 : x; }
@@ -22093,22 +22097,26 @@ ${cont.innerHTML}
         const m = XLSX.utils.sheet_to_json(wb.Sheets[nom], { header: 1, raw: true, defval: null });
         let hi = -1, ix = {};
         for (let i = 0; i < Math.min(m.length, 25) && hi < 0; i++) {
-          const fila = (m[i] || []).map(ATS_SIN), f = k => fila.indexOf(k);
-          if (f('fecha') >= 0 && f('factura') >= 0 && f('precio') >= 0 && f('iva') >= 0) { hi = i; ix = { fecha: f('fecha'), fac: f('factura'), precio: f('precio'), iva: f('iva'), ruc: f('ruc'), cli: f('nombre'), tipoiva: f('tipoiva'), mot: f('motivo') }; }
+          const fila = (m[i] || []).map(ATS_SIN), f = (...ks) => { for (const k of ks) { const j = fila.indexOf(k); if (j >= 0) return j; } return -1; };
+          const cF = f('fecha', 'fechaemision', 'fechadeemision'), cFa = f('factura', 'comprobante', 'numerofactura', 'nofactura'), cP = f('precio', 'subtotal', 'base', 'baseimponible', 'valorsinimpuestos', 'valorneto'), cI = f('iva', 'valoriva', 'impuesto');
+          if (cF >= 0 && cFa >= 0 && cP >= 0 && cI >= 0) { hi = i; ix = { fecha: cF, fac: cFa, precio: cP, iva: cI, ruc: f('ruc', 'identificacion', 'cedulaoruc'), cli: f('nombre', 'cliente', 'razonsocial'), tipoiva: f('tipoiva', 'tarifaiva', 'tarifa'), mot: f('motivo'), nc: f('nc'), folio: f('folio') }; }
         }
         if (hi < 0) return;
         const esNC = /^nc$|credito/.test(ATS_SIN(nom)), g = {}; let nl = 0;
         for (let i = hi + 1; i < m.length; i++) {
           const r = m[i]; if (!r) continue; const fec = atsFecha(r[ix.fecha]); if (!fec) continue;
           const fac = atsTxt(r[ix.fac]); if (!fac) continue;
+          // en un mismo reporte pueden ir facturas y notas de crédito: la columna «NC» o el folio que empieza con NC marcan la nota de crédito
+          const esNCf = esNC || (ix.nc >= 0 && /^nc$/i.test(String(r[ix.nc] == null ? '' : r[ix.nc]).trim())) || (ix.folio >= 0 && /^nc/i.test(String(r[ix.folio] == null ? '' : r[ix.folio]).trim()));
           const comp = /^\d{15}$/.test(fac) ? fac.slice(0, 3) + '-' + fac.slice(3, 6) + '-' + fac.slice(6) : fac;
           const precio = atsNum(r[ix.precio]), iva = atsNum(r[ix.iva]);
-          const k = comp + '|' + fec; let x = g[k];
-          if (!x) x = g[k] = { tipo: 'V', comprobante: comp, tipo_comp: esNC ? '04' : '01', fecha: fec, concepto: null, tercero_id: atsTxt(r[ix.ruc]), tercero: atsTxt(r[ix.cli]), base_no_obj: 0, base_0: 0, base_grav: 0, base_exe: 0, iva: 0, ret_iva: 0, ret_renta: 0, id_sistema: null, registro: esNC ? 'NC' : 'VTA' };
-          if (iva) x.base_grav += Math.abs(precio); else x.base_0 += Math.abs(precio);
+          const k = comp + '|' + fec + '|' + (esNCf ? 'NC' : 'F'); let x = g[k];
+          if (!x) x = g[k] = { tipo: 'V', comprobante: comp, tipo_comp: esNCf ? '04' : '01', fecha: fec, concepto: null, tercero_id: atsTxt(r[ix.ruc]), tercero: atsTxt(r[ix.cli]), base_no_obj: 0, base_0: 0, base_grav: 0, base_exe: 0, iva: 0, ret_iva: 0, ret_renta: 0, id_sistema: null, registro: esNCf ? 'NC' : 'VTA' };
+          const tiv = ix.tipoiva >= 0 ? String(r[ix.tipoiva] == null ? '' : r[ix.tipoiva]).toLowerCase() : '';
+          if (iva) x.base_grav += Math.abs(precio); else if (/no\s*obj|no\s*grav/.test(tiv)) x.base_no_obj += Math.abs(precio); else if (/exent/.test(tiv)) x.base_exe += Math.abs(precio); else x.base_0 += Math.abs(precio);
           x.iva += Math.abs(iva); nl++;
         }
-        const arr = Object.values(g).map(x => Object.assign(x, { base_0: Math.round(x.base_0 * 100) / 100, base_grav: Math.round(x.base_grav * 100) / 100, iva: Math.round(x.iva * 100) / 100 }));
+        const arr = Object.values(g).map(x => Object.assign(x, { base_no_obj: Math.round(x.base_no_obj * 100) / 100, base_exe: Math.round(x.base_exe * 100) / 100, base_0: Math.round(x.base_0 * 100) / 100, base_grav: Math.round(x.base_grav * 100) / 100, iva: Math.round(x.iva * 100) / 100 }));
         if (arr.length) { out.multi = true; arr.forEach(x => out.ventas.push(x)); out.avisos.push('Hoja «' + nom + '»: ' + (esNC ? 'notas de crédito' : 'ventas') + ' del sistema de facturación (' + nl + ' líneas, ' + arr.length + ' comprobantes), repartido por la fecha de emisión.'); }
       });
     }
@@ -22143,7 +22151,14 @@ ${cont.innerHTML}
     // Lee un Excel: devuelve { ventas:[...], compras:[...], mes, anio, avisos:[] }
     async function atsLeerArchivo(f) {
       if (!window.XLSX) throw new Error('No se pudo cargar el lector de Excel. Revise su conexión a internet e inténtelo de nuevo.');
-      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
+      let wb;
+      if (/\.(csv|txt)$/i.test(f.name)) {
+        // CSV con punto y coma (o coma o tabulador): se lee como texto con el separador que traiga el encabezado
+        const bu = await f.arrayBuffer(); let tx = new TextDecoder('utf-8').decode(bu); if (tx.indexOf('\ufffd') >= 0) tx = new TextDecoder('windows-1252').decode(bu);
+        const l1 = tx.slice(0, tx.search(/\r?\n/) > 0 ? tx.search(/\r?\n/) : 2000), cs = { ';': (l1.match(/;/g) || []).length, ',': (l1.match(/,/g) || []).length, '\t': (l1.match(/\t/g) || []).length };
+        const fs = Object.keys(cs).sort((a, b) => cs[b] - cs[a])[0];
+        wb = XLSX.read(tx, { type: 'string', FS: fs, raw: true });
+      } else wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
       const out = { ventas: [], compras: [], avisos: [], archivo: f.name };
       wb.SheetNames.forEach(nom => {
         const nm = ATS_SIN(nom), esV = /venta/.test(nm), esC = /compra/.test(nm) && !/reembolso/.test(nm);
