@@ -21517,6 +21517,11 @@ ${cont.innerHTML}
             // Se ofrecen las cuentas que el balance asigna a las sumarias del bloque y, en los bloques de impuestos, todas las cuentas del mayor de esa clase (activos por impuestos corrientes 11402…, pasivos por impuestos corrientes 21503…) aunque terminen en cero, porque pueden tener movimientos. Cualquier otra se agrega a mano con el buscador
       const otraSum = new Set(S.bc.filter(r => !mvS(b).includes(String(r.sumaria || '').trim())).map(r => String(r.codigo).trim()));
       if (b.pref) S.lista.forEach(c => { if (vistos.has(c) || otraSum.has(c) || !b.pref.some(p => c.startsWith(p))) return; vistos.add(c); out.push({ c, nombre: S.ctas[c].nombre, bc: false, saldo: null }); });
+      // Además, todas las cuentas del mayor que cuelgan del mismo grupo que las cuentas de la sumaria en el balance (mismo código sin el último nivel), aunque terminen en cero: sirve para cualquier cliente y cualquier plan de cuentas
+      if (b.pref) {
+        const par = new Set(); out.forEach(o => { if (!o.bc) return; const i = o.c.lastIndexOf('.'); par.add(i > 0 ? o.c.slice(0, i + 1) : o.c.slice(0, Math.max(4, o.c.length - 2))); });
+        if (par.size) S.lista.forEach(c => { if (vistos.has(c) || otraSum.has(c) || !S.ctas[c]) return; if (![...par].some(q => c.startsWith(q))) return; vistos.add(c); out.push({ c, nombre: S.ctas[c].nombre, bc: false, saldo: null }); });
+      }
       if (b.nom) S.lista.forEach(c => { if (vistos.has(c) || !(b.prefN || ['']).some(p => c.startsWith(p)) || !b.nom.test(S.ctas[c].nombre || '')) return; vistos.add(c); out.push({ c, nombre: S.ctas[c].nombre, bc: false, saldo: null }); });
       ((S.mapeo[mvK(b)]) || []).forEach(c => { if (vistos.has(c)) return; vistos.add(c); out.push({ c, nombre: (S.ctas[c] || {}).nombre || '(no está en el mayor)', bc: false, saldo: null, man: true }); });
       return out;
