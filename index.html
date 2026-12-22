@@ -22104,6 +22104,34 @@ ${cont.innerHTML}
         if (arr.length) { out.multi = true; arr.forEach(x => out.ventas.push(x)); out.avisos.push('Hoja «' + nom + '»: ' + (esNC ? 'notas de crédito' : 'ventas') + ' del sistema de facturación (' + nl + ' líneas, ' + arr.length + ' comprobantes), repartido por la fecha de emisión.'); }
       });
     }
+    // Libro de compras del sistema contable (una hoja con todo el año): Fecha Conta., Cod. Prov., Proveedor, Base Exenta, Base Diferente 0%, Base IVA 0%, Base No Graba Iva, IVA, Impuesto Renta y Ret. Iva 10% a 100%.
+    // Cada fila se guarda en su mes según la fecha de contabilización.
+    function atsLeerLibroCompras(wb, out) {
+      wb.SheetNames.forEach(nom => {
+        if (!/compra/.test(ATS_SIN(nom)) || /reembolso/.test(ATS_SIN(nom))) return;
+        const m = XLSX.utils.sheet_to_json(wb.Sheets[nom], { header: 1, raw: true, defval: null });
+        let hi = -1, ix = {};
+        for (let i = 0; i < Math.min(m.length, 25) && hi < 0; i++) {
+          const fila = (m[i] || []).map(ATS_SIN), f = k => fila.indexOf(k);
+          if ((f('fechaconta') >= 0 || f('fechacontabilizacion') >= 0) && f('proveedor') >= 0 && (f('baseiva0') >= 0 || f('basediferente0') >= 0)) {
+            hi = i; ix = { conc: 0, fecha: Math.max(f('fechaconta'), f('fechacontabilizacion')), cod: f('codprov'), prov: f('proveedor'), doc: f('nodocumentosap'), sec: f('secuencial'), exe: f('baseexenta'), grav: f('basediferente0'), b0: f('baseiva0'), noobj: f('basenograbaiva'), iva: f('iva'), renta: f('impuestorenta'), tc: f('tipocomp'),
+              rets: ['retiva10', 'retiva20', 'retiva30', 'retiva50', 'retiva70', 'retiva100'].map(k => f(k)).filter(j => j >= 0) };
+          }
+        }
+        if (hi < 0) return;
+        const v = (r, j) => j >= 0 ? atsNum(r[j]) : 0; let n = 0;
+        for (let i = hi + 1; i < m.length; i++) {
+          const r = m[i]; if (!r) continue; const fec = atsFecha(r[ix.fecha]); if (!fec) continue;
+          const sec = ix.sec >= 0 ? atsTxt(r[ix.sec]) : null, doc = ix.doc >= 0 ? atsTxt(r[ix.doc]) : null, conc = atsTxt(r[0]);
+          const nc = /nota.{0,6}cr[eé]dito/i.test(String(conc || ''));
+          const sg = x => nc ? Math.abs(x) : x;
+          out.compras.push({ tipo: 'C', comprobante: sec || doc, tipo_comp: nc ? '04' : (ix.tc >= 0 ? atsTxt(r[ix.tc]) : null), fecha: fec, concepto: conc, tercero_id: ix.cod >= 0 ? atsTxt(r[ix.cod]) : null, tercero: atsTxt(r[ix.prov]),
+            base_no_obj: sg(v(r, ix.noobj)), base_0: sg(v(r, ix.b0)), base_grav: sg(v(r, ix.grav)), base_exe: sg(v(r, ix.exe)), iva: sg(v(r, ix.iva)), ret_iva: Math.round(sg(ix.rets.reduce((t, j) => t + atsNum(r[j]), 0)) * 100) / 100, ret_renta: sg(v(r, ix.renta)), id_sistema: doc, registro: 'LC' });
+          n++;
+        }
+        if (n) { out.multi = true; out.avisos.push('Hoja «' + nom + '»: libro de compras de varios meses (' + n + ' registros), repartido por la fecha de contabilización.'); }
+      });
+    }
     // Lee un Excel: devuelve { ventas:[...], compras:[...], mes, anio, avisos:[] }
     async function atsLeerArchivo(f) {
       if (!window.XLSX) throw new Error('No se pudo cargar el lector de Excel. Revise su conexión a internet e inténtelo de nuevo.');
@@ -22131,6 +22159,7 @@ ${cont.innerHTML}
       });
       if (!out.ventas.length && !out.compras.length) atsLeerAnualVentas(wb, out);
       if (!out.ventas.length && !out.compras.length) atsLeerFacturacion(wb, out);
+      if (!out.ventas.length && !out.compras.length) atsLeerLibroCompras(wb, out);
       // mes y año del reporte: el más frecuente entre las fechas; si no hay, el nombre del archivo
       const cnt = {}; out.ventas.concat(out.compras).forEach(x => { if (x.fecha) { const k = x.fecha.slice(0, 7); cnt[k] = (cnt[k] || 0) + 1; } });
       const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
