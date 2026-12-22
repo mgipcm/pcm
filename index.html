@@ -21906,7 +21906,7 @@ ${cont.innerHTML}
       const vi = mvValores('ing'), vc = mvValores('ivac'), vr = mvValores('ret');
       const bv = MV_BLQ.find(x => x.k === 'ivav'); let ivv = null; try { if (bv && mvSel(bv).every(cu => cu in S.cache)) ivv = mvValores('ivav').mov; } catch (x) { }
       let retp = null; try { const bp = MV_BLQ.find(x => x.k === 'retp'), sp = mvSel(bp); if (sp.length && sp.every(cu => cu in S.cache)) retp = mvValores('retp'); } catch (x) { }
-      return { retp, grav: vi.fac.map((x, i) => mvR(x + vi.aj[i])), cd: vi.fac0.map((x, i) => mvR(x + vi.aj0[i])), sd: vi.fac0s.map((x, i) => mvR(x + vi.aj0s[i])), comp: vc.mov, ret: vr.mov, ivv };
+      return { retp, grav: vi.fac.map((x, i) => mvR(x + vi.aj[i])), cd: vi.fac0.map((x, i) => mvR(x + vi.aj0[i])), sd: vi.fac0s.map((x, i) => mvR(x + vi.aj0s[i])), comp: vc.mov, compn: vc.mov.map((x, i) => mvR(x + (vc.cie ? vc.cie[i] : 0))), ret: vr.mov, ivv };
     }
     // ===== Retenciones en la fuente: formulario 103, ATS (compras) y mayor, mes por mes =====
     const F103_CASILLAS = ['352', '499', '890', '902', '999'];
@@ -23325,7 +23325,7 @@ ${cont.innerHTML}
       const dif = (a, b) => (a === null || b === null) ? '<span style="color:#d4d4cd">—</span>' : (Math.abs(R2(a - b)) > TOL ? '<b style="color:' + RCOL + '">' + f2(a - b) + '</b>' : '<span style="color:#2f7a4d">' + f2(a - b) + '</span>');
       let cuerpo = '', nDif = 0; const DT = [0, 0, 0, 0, 0], HD = [false, false, false, false, false]; const T = { l: 0, t: 0, a: 0, d: 0, hl: false, ht: false, ha: false, hd: false };
       for (let m = 1; m <= 12; m++) {
-        const lib = MVD ? R2(MVD.comp[m - 1]) : null;
+        const lib = MVD ? R2((MVD.compn || MVD.comp)[m - 1]) : null;
         const fm = CT ? CT.filas.filter(x => Number(x.mes) === m && !x.excluido) : [], txt = CT && fm.length ? R2(fm.reduce((s, x) => s + N(x.iva), 0)) : null;
         const rep = AT ? (AT.res || []).find(x => x.mes === m && x.tipo === 'C') : null, anx = rep ? R2(rep.iva) : null;
         const dm = F4 && F4[m] && F4[m]['520'] !== undefined && F4[m]['520'] !== null ? F4[m] : null, d104 = dm ? R2(N(dm['520']) + N(dm['522'])) : null;
@@ -23341,7 +23341,7 @@ ${cont.innerHTML}
       }
       const hay = cuerpo !== '';
       const tot = hay ? '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + (T.hl ? f2(T.l) : '—') + '</td><td class="n">' + (T.ht ? f2(T.t) : '—') + '</td><td class="n">' + (T.ha ? f2(T.a) : '—') + '</td><td class="n">' + (T.hd ? f2(T.d) : '—') + '</td>' + DT.map((x, i) => '<td class="n">' + (HD[i] ? dif(x, 0) : '—') + '</td>').join('') + '<td style="text-align:center;font-size:11px">' + (nDif ? '<b style="color:' + RCOL + '">' + nDif + ' mes(es)</b>' : '') + '</td></tr>' : '';
-      const H = '<tr><th rowspan="2" class="mes" style="text-align:left">Mes</th><th colspan="4" class="g">IVA en compras según…</th><th colspan="5" class="gd">Diferencias</th><th rowspan="2">Estado</th></tr><tr><th>Libros (mayor)</th><th>Archivo TXT</th><th>Anexo compras</th><th>Formulario 104 (520 + 522)</th><th class="gs">TXT − libros</th><th class="gs">Anexo − libros</th><th class="gs">104 − libros</th><th class="gs">TXT − 104</th><th class="gs">Anexo − 104</th></tr>';
+      const H = '<tr><th rowspan="2" class="mes" style="text-align:left">Mes</th><th colspan="4" class="g">IVA en compras según…</th><th colspan="5" class="gd">Diferencias</th><th rowspan="2">Estado</th></tr><tr><th>Libros (mayor − cierre)</th><th>Archivo TXT</th><th>Anexo compras</th><th>Formulario 104 (520 + 522)</th><th class="gs">TXT − libros</th><th class="gs">Anexo − libros</th><th class="gs">104 − libros</th><th class="gs">TXT − 104</th><th class="gs">Anexo − 104</th></tr>';
       // análisis de Claude
       const R = ivE.res && ivE.res.key === ivRK() ? ivE.res : null, P = R && R.ped;
       const estP = P ? ({ solicitado: 'esperando autorización', autorizado: P.detenido_motivo ? 'procesado parcialmente: falta información del cliente' : 'autorizado, Claude lo está trabajando', hecho: 'hecho', cancelado: 'cancelado', rechazado: 'rechazado' }[P.estado] || P.estado) : '';
