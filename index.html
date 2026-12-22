@@ -21603,6 +21603,39 @@ ${cont.innerHTML}
       else if (q[0] === 'rt') { lista = lista.filter(r => !(r.c === mn.cu && r.f === q[1] && (r.m === 0 || r.m === mn.m))); }
       mvGuardarRe(b, lista);
     }
+    // ===== Cuentas completas de ingresos en tarifa 0% (con o sin derecho a crédito): se eligen por cuenta, con aviso de dónde está hoy =====
+    const MV_T0 = { fac0: { nom: 'Tarifa 0% con derecho a crédito tributario', a: 'aj0' }, fac0s: { nom: 'Tarifa 0% sin derecho a crédito tributario', a: 'aj0s' } };
+    function mvT0Dest(REs, cu) { const d = []; Object.keys(MV_T0).forEach(t => { if (REs.some(r => r.c === cu && r.m === 0 && r.f === 'fac' && r.t === t)) d.push(t); }); return d; }
+    function mvT0Fila(b, t0, sel, REs, LIs, meses, propio, e) {
+      const S = nmE.mv, nomC = cu => cu + ' — ' + ((S.ctas[cu] || {}).nombre || '');
+      const aqui = sel.filter(cu => mvT0Dest(REs, cu).includes(t0));
+      const mueve = cu => meses.some(m => Math.abs(propio(cu, m, 'fac')) >= 0.005 || Math.abs(propio(cu, m, 'aj')) >= 0.005);
+      const opciones = sel.filter(cu => !aqui.includes(cu) && (mueve(cu) || mvT0Dest(REs, cu).length)).map(cu => {
+        const d = mvT0Dest(REs, cu), parcial = LIs.some(r => r.c === cu && (r.t === 'fac0' || r.t === 'fac0s'));
+        const hoy = d.length ? 'ya incluida en «' + MV_T0[d[0]].nom + '»' : 'hoy en «Ingresos para declaración»';
+        return '<option value="' + e(cu) + '">' + e(nomC(cu)) + ' (' + hoy + (parcial ? '; tiene facturas movidas a mano' : '') + ')</option>';
+      }).join('');
+      const chips = aqui.map(cu => '<span style="display:inline-flex;align-items:center;gap:6px;border:1px solid #d8d8d0;background:#fff;border-radius:999px;padding:1px 8px;margin:2px 4px 2px 0">' + e(nomC(cu)) + '<a href="#" title="Quitar esta cuenta de la tarifa 0%" onclick="mvT0Quitar(\'' + t0 + '\',\'' + e(cu) + '\');return false" style="color:#b42318;text-decoration:none;font-weight:700">✕</a></span>').join('');
+      return '<tr class="sh2"><td class="l" colspan="' + (meses.length + 2) + '" style="font-weight:400;font-size:11.5px;color:#4a4a44;background:#fbfaf7;padding:4px 8px">'
+        + '<span style="color:#6b6b63">Cuentas completas en esta clasificación:</span> ' + (chips || '<span style="color:#9a9a92">ninguna</span>')
+        + (opciones ? ' <select id="mv-t0-' + t0 + '" style="font-size:11px;max-width:420px;border:1px solid #cfcfc8;border-radius:4px;background:#fff;margin-left:6px"><option value="">Elegir una cuenta de ingresos…</option>' + opciones + '</select> <button type="button" onclick="mvT0Incluir(\'' + t0 + '\')" style="font-size:11px;border:1px solid #cfcfc8;border-radius:6px;padding:1px 8px;background:#fff;cursor:pointer;font-weight:700">Incluir cuenta</button>' : '')
+        + '</td></tr>';
+    }
+    async function mvT0Incluir(t0) {
+      const S = nmE.mv, b = MV_BLQ.find(x => x.k === 'ing'), sel = document.getElementById('mv-t0-' + t0), cu = sel && sel.value; if (!S || !b || !cu) return;
+      const REs = mvRe(b), LIs = mvLi(b), d = mvT0Dest(REs, cu), parcial = LIs.filter(r => r.c === cu && (r.t === 'fac0' || r.t === 'fac0s')).length;
+      const donde = d.length ? '«' + MV_T0[d[0]].nom + '»' : '«Ingresos para declaración» (tarifa gravada)';
+      if (!await confirmarApp('La cuenta ' + cu + ' — ' + ((S.ctas[cu] || {}).nombre || '') + ' ya está incluida en ' + donde + '.\n\nSi la incluye en «' + MV_T0[t0].nom + '», se mueve toda la cuenta (todos los meses) y deja de contar en ' + donde + ', para que el movimiento no se duplique.' + (parcial ? '\n\nTiene ' + parcial + ' factura(s) movida(s) a mano que se mantienen como están.' : '') + '\n\n¿Incluirla?')) return;
+      const revDef = mvDefRe(b, cu, 'rev') === 'fac'; // en cuentas de ventas, los reversos se netean con la facturación: se mueven con la cuenta
+      const lista = mvRe(b).filter(r => !(r.c === cu && r.m === 0 && (r.f === 'fac' || r.f === 'aj' || (revDef && r.f === 'rev'))));
+      lista.push({ c: cu, m: 0, f: 'fac', t: t0 }); lista.push({ c: cu, m: 0, f: 'aj', t: MV_T0[t0].a }); if (revDef) lista.push({ c: cu, m: 0, f: 'rev', t: t0 });
+      mvGuardarRe(b, lista);
+    }
+    async function mvT0Quitar(t0, cu) {
+      const b = MV_BLQ.find(x => x.k === 'ing'); if (!b) return;
+      if (!await confirmarApp('¿Quitar la cuenta ' + cu + ' de «' + MV_T0[t0].nom + '»? Vuelve a contar en «Ingresos para declaración».')) return;
+      mvGuardarRe(b, mvRe(b).filter(r => !(r.c === cu && r.m === 0 && (r.f === 'fac' || r.f === 'aj' || r.f === 'rev') && (r.t === t0 || r.t === MV_T0[t0].a))));
+    }
     function mvQuitarRe(k, i) { const b = MV_BLQ.find(x => x.k === k), l = mvRe(b); l.splice(i, 1); mvGuardarRe(b, l); }
     // ===== Facturas una por una: se mueven por número de comprobante (todas las líneas de ese comprobante en la cuenta y el mes) =====
     function mvLiClave(b) { return 'mv_li_' + b.k + '_' + nmE.anio; }
@@ -22797,7 +22830,7 @@ ${cont.innerHTML}
         if (b.saldos) {
           cuerpo.push('<tr><td class="l">' + ojo('ini') + 'Saldo inicial</td>' + celdas(ini) + '<td class="n">' + mvFd(ini[0]) + '</td></tr>' + detalle('ini', (cu, m) => m === 1 ? si0(cu, nat) : saldoRun(cu, m - 1)));
         }
-        filas.forEach(f => { if (f.k === 'nie' || f.k === 'nd') return; (b.titulos || []).filter(q => q.antes === f.k).forEach(q => cuerpo.push('<tr class="sh"><td class="l" colspan="' + (meses.length + 2) + '">' + e(q.t) + '</td></tr>')); const sgn = (b.inv || []).includes(f.k) ? -1 : 1; cuerpo.push('<tr id="mv-r-' + b.k + '-' + f.k + '"><td class="l">' + ojo(f.k) + e(f.t) + '</td>' + celdas(f.v.map(x => mvR(sgn * x))) + '<td class="n">' + mvFd(sgn * sumF(f.v)) + '</td></tr>' + detalle(f.k, (cu, m) => sgn * fv(cu, m, f.k), f.k)); (b.subt || []).filter(q => q.tras === f.k).forEach(q => { const sq = q.ks.every(k2 => (b.inv || []).includes(k2)) ? -1 : 1, v = meses.map((m, i) => mvR(sq * filas.filter(x => q.ks.includes(x.k)).reduce((t, x) => t + x.v[i], 0))); cuerpo.push('<tr class="st" id="mv-s-' + b.k + '-' + q.tras + '"><td class="l">' + e(q.t) + '</td>' + celdas(v) + '<td class="n">' + mvFd(sumF(v)) + '</td></tr>'); }); });
+        filas.forEach(f => { if (f.k === 'nie' || f.k === 'nd') return; (b.titulos || []).filter(q => q.antes === f.k).forEach(q => { cuerpo.push('<tr class="sh"><td class="l" colspan="' + (meses.length + 2) + '">' + e(q.t) + '</td></tr>'); if (b.k === 'ing' && (q.antes === 'fac0' || q.antes === 'fac0s')) cuerpo.push(mvT0Fila(b, q.antes, sel, REs, LIs, meses, propio, e)); }); const sgn = (b.inv || []).includes(f.k) ? -1 : 1; cuerpo.push('<tr id="mv-r-' + b.k + '-' + f.k + '"><td class="l">' + ojo(f.k) + e(f.t) + '</td>' + celdas(f.v.map(x => mvR(sgn * x))) + '<td class="n">' + mvFd(sgn * sumF(f.v)) + '</td></tr>' + detalle(f.k, (cu, m) => sgn * fv(cu, m, f.k), f.k)); (b.subt || []).filter(q => q.tras === f.k).forEach(q => { const sq = q.ks.every(k2 => (b.inv || []).includes(k2)) ? -1 : 1, v = meses.map((m, i) => mvR(sq * filas.filter(x => q.ks.includes(x.k)).reduce((t, x) => t + x.v[i], 0))); cuerpo.push('<tr class="st" id="mv-s-' + b.k + '-' + q.tras + '"><td class="l">' + e(q.t) + '</td>' + celdas(v) + '<td class="n">' + mvFd(sumF(v)) + '</td></tr>'); }); });
         let chk = '';
         if (b.saldos) {
           const fND = filas.find(f => f.k === 'nd'), conND = !!fND;
