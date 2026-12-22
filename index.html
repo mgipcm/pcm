@@ -22150,6 +22150,33 @@ ${cont.innerHTML}
       });
     }
     // Lee un Excel: devuelve { ventas:[...], compras:[...], mes, anio, avisos:[] }
+    // Lee un CSV a una hoja compacta (solo las columnas útiles). El separador se detecta en la primera línea.
+    function atsCsvAHoja(tx, nombre) {
+      tx = tx.replace(/^\ufeff/, '');
+      const fin1 = tx.search(/\r?\n/), l1 = tx.slice(0, fin1 > 0 ? fin1 : 2000), cs = { ';': (l1.match(/;/g) || []).length, ',': (l1.match(/,/g) || []).length, '\t': (l1.match(/\t/g) || []).length };
+      const sep = Object.keys(cs).sort((a, b) => cs[b] - cs[a])[0], ws = {}; let keep = null, r = 0, maxC = 0, i = 0; const n = tx.length;
+      const colL = c => { let L = '', x = c; do { L = String.fromCharCode(65 + (x % 26)) + L; x = Math.floor(x / 26) - 1; } while (x >= 0); return L; };
+      while (i < n) {
+        const fila = []; let campo = '', enC = false, hayC = false;
+        for (; i < n; i++) {
+          const ch = tx.charAt(i);
+          if (enC) { if (ch === '"') { if (tx.charAt(i + 1) === '"') { campo += '"'; i++; } else enC = false; } else campo += ch; continue; }
+          if (ch === '"' && campo === '') { enC = true; hayC = true; continue; }
+          if (ch === sep) { fila.push(campo); campo = ''; hayC = false; continue; }
+          if (ch === '\n' || ch === '\r') { if (ch === '\r' && tx.charAt(i + 1) === '\n') i++; i++; break; }
+          campo += ch;
+        }
+        fila.push(campo);
+        if (fila.length === 1 && fila[0] === '' && !hayC) continue;
+        r++;
+        if (r === 1) { keep = new Set(); fila.forEach((v, c) => { if (ATS_COLS_UTILES.includes(ATS_SIN(v))) keep.add(c); }); if (!keep.size) keep = null; }
+        fila.forEach((v, c) => { if (v === '' || (keep && !keep.has(c))) return; ws[colL(c) + r] = { t: 's', v: v.trim() }; if (c > maxC) maxC = c; });
+        if (ATS_PROG && r % 20000 === 0) ATS_PROG(r.toLocaleString('en-US') + ' líneas leídas');
+      }
+      ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(r - 1, 0), c: maxC } });
+      const nom = String(nombre || 'Hoja').replace(/\.[^.]*$/, '').slice(0, 30) || 'Hoja';
+      return { SheetNames: [nom], Sheets: { [nom]: ws } };
+    }
     // Excel muy grande (cientos de miles de líneas): se lee por trozos, solo con las columnas que sirven, para que el navegador no se quede sin memoria
     let ATS_PROG = null;
     const ATS_COLS_UTILES = ['fecha', 'fechaemision', 'fechadeemision', 'factura', 'comprobante', 'numerofactura', 'nofactura', 'precio', 'subtotal', 'base', 'baseimponible', 'valorsinimpuestos', 'valorneto', 'iva', 'valoriva', 'impuesto', 'ruc', 'identificacion', 'cedulaoruc', 'nombre', 'cliente', 'razonsocial', 'tipoiva', 'tarifaiva', 'tarifa', 'motivo', 'nc', 'folio'];
@@ -22206,11 +22233,9 @@ ${cont.innerHTML}
       if (!window.XLSX) throw new Error('No se pudo cargar el lector de Excel. Revise su conexión a internet e inténtelo de nuevo.');
       let wb;
       if (/\.(csv|txt)$/i.test(f.name)) {
-        // CSV con punto y coma (o coma o tabulador): se lee como texto con el separador que traiga el encabezado
+        // CSV (punto y coma, coma o tabulador): se lee como texto, con comillas, y solo se guardan las columnas que sirven; así aguanta archivos muy grandes
         const bu = await f.arrayBuffer(); let tx = new TextDecoder('utf-8').decode(bu); if (tx.indexOf('\ufffd') >= 0) tx = new TextDecoder('windows-1252').decode(bu);
-        const l1 = tx.slice(0, tx.search(/\r?\n/) > 0 ? tx.search(/\r?\n/) : 2000), cs = { ';': (l1.match(/;/g) || []).length, ',': (l1.match(/,/g) || []).length, '\t': (l1.match(/\t/g) || []).length };
-        const fs = Object.keys(cs).sort((a, b) => cs[b] - cs[a])[0];
-        wb = XLSX.read(tx, { type: 'string', FS: fs, raw: true });
+        wb = atsCsvAHoja(tx, f.name);
       } else if (/\.xlsx$/i.test(f.name) && f.size > 12 * 1024 * 1024) wb = await atsXlsxGrande(f);
       else wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
       const out = { ventas: [], compras: [], avisos: [], archivo: f.name };
@@ -22282,7 +22307,11 @@ ${cont.innerHTML}
           for (const mm of lista) for (const tipo of ['V', 'C']) {
             const filas = meses[mm][tipo]; if (!filas.length) continue;
             S.log[ult()] = f.name + ' (' + F104_MESES[mm - 1] + '): guardando ' + (tipo === 'V' ? 'ventas' : 'compras') + '…'; atsPintar();
-            const del = await supabaseClient.from('ats_comprobantes').delete().eq('cliente_id', cli).eq('anio', anio).eq('visita', vis).eq('mes', mm).eq('tipo', tipo);
+            // si el archivo trae un solo tipo de comprobante (p. ej. solo notas de crédito o solo facturas), se reemplaza únicamente ese tipo: así se pueden subir las facturas y las notas de crédito por separado
+            const tcs = d.multi && tipo === 'V' ? [...new Set(filas.map(x => x.tipo_comp).filter(Boolean))] : [];
+            let dq = supabaseClient.from('ats_comprobantes').delete().eq('cliente_id', cli).eq('anio', anio).eq('visita', vis).eq('mes', mm).eq('tipo', tipo);
+            if (tcs.length === 1) dq = dq.in('tipo_comp', tcs);
+            const del = await dq;
             if (del.error) throw del.error;
             const base = { cliente_id: cli, anio, visita: vis, mes: mm };
             for (let i = 0; i < filas.length; i += 400) { const ins = await supabaseClient.from('ats_comprobantes').insert(filas.slice(i, i + 400).map(x => Object.assign({}, base, x))); if (ins.error) throw ins.error; }
