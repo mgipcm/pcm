@@ -22122,7 +22122,7 @@ ${cont.innerHTML}
         if (arr.length) { out.multi = true; arr.forEach(x => out.ventas.push(x)); const nNC = arr.filter(x => x.tipo_comp === '04').length, nFa = arr.length - nNC; out.avisos.push('Hoja «' + nom + '»: ' + nFa + ' facturas y ' + nNC + ' notas de crédito del sistema de facturación (' + nl + ' líneas), repartido por la fecha de emisión.'); }
       });
       if (!out.ventas.length && out.diag) out.avisos.push(out.diag);
-      if (out.ventas.length && !out.ventas.some(x => x.tipo_comp !== '04')) out.avisos.push('OJO: el archivo trae solo notas de crédito y ninguna factura; para comparar las ventas hace falta el reporte con las facturas.');
+      if (out.ventas.length && !out.ventas.some(x => x.tipo_comp !== '04')) out.avisos.push('Este archivo trae solo notas de crédito: se guardan aparte y se restan de las facturas que ya estén cargadas (o se carguen después).');
     }
     // Libro de compras del sistema contable (una hoja con todo el año): Fecha Conta., Cod. Prov., Proveedor, Base Exenta, Base Diferente 0%, Base IVA 0%, Base No Graba Iva, IVA, Impuesto Renta y Ret. Iva 10% a 100%.
     // Cada fila se guarda en su mes según la fecha de contabilización.
