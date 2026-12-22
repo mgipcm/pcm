@@ -22050,12 +22050,13 @@ ${cont.innerHTML}
       v = String(v).trim();
       const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v) || null; if (m) return m[1] + '-' + m[2] + '-' + m[3];
       const q = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/.exec(v); if (q) return q[3] + '-' + q[2].padStart(2, '0') + '-' + q[1].padStart(2, '0');
+      const q2 = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2})(?!\d)/.exec(v); if (q2) return (2000 + Number(q2[3])) + '-' + q2[2].padStart(2, '0') + '-' + q2[1].padStart(2, '0');
       // día, mes escrito en letras y año: 05-enero-2026, 5 ene 2026, 05/Sep/2026
-      const w = /^(\d{1,2})[\/\-\s.]+([A-Za-zÁÉÍÓÚáéíóúñÑ]{3,})\.?[\/\-\s.,]+(\d{4})/.exec(v);
-      if (w) { const pf = w[2].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().slice(0, 3), mm = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'].indexOf(pf === 'set' ? 'sep' : pf); if (mm >= 0) return w[3] + '-' + String(mm + 1).padStart(2, '0') + '-' + w[1].padStart(2, '0'); }
+      const w = /^(\d{1,2})[\/\-\s.]+([A-Za-zÁÉÍÓÚáéíóúñÑ]{3,})\.?[\/\-\s.,]+(\d{2,4})(?!\d)/.exec(v);
+      if (w) { if (w[3].length === 2) w[3] = String(2000 + Number(w[3])); const pf = w[2].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().slice(0, 3), mm = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'].indexOf(pf === 'set' ? 'sep' : pf); if (mm >= 0) return w[3] + '-' + String(mm + 1).padStart(2, '0') + '-' + w[1].padStart(2, '0'); }
       return null;
     }
-    function atsNum(v) { if (typeof v === 'number') return v; if (v === null || v === undefined || v === '') return 0; const x = Number(String(v).replace(/[^0-9.\-]/g, '')); return isNaN(x) ? 0 : x; }
+    function atsNum(v) { if (typeof v === 'number') return v; if (v === null || v === undefined || v === '') return 0; let t = String(v).trim(); if (/^-?[\d.\s$]*\d,\d{1,2}$/.test(t) && !/,\d{3}/.test(t)) t = t.replace(/[.\s$]/g, '').replace(',', '.'); const x = Number(t.replace(/[^0-9.\-]/g, '')); return isNaN(x) ? 0 : x; }
     function atsTxt(v) { return v === null || v === undefined ? null : (String(v).replace(/^'/, '').trim() || null); }
     // Encuentra la fila de encabezados (la primera con varias columnas conocidas) y devuelve índice por campo
     function atsEncabezado(m) {
@@ -22101,10 +22102,10 @@ ${cont.innerHTML}
           const cF = f('fecha', 'fechaemision', 'fechadeemision'), cFa = f('factura', 'comprobante', 'numerofactura', 'nofactura'), cP = f('precio', 'subtotal', 'base', 'baseimponible', 'valorsinimpuestos', 'valorneto'), cI = f('iva', 'valoriva', 'impuesto');
           if (cF >= 0 && cFa >= 0 && cP >= 0 && cI >= 0) { hi = i; ix = { fecha: cF, fac: cFa, precio: cP, iva: cI, ruc: f('ruc', 'identificacion', 'cedulaoruc'), cli: f('nombre', 'cliente', 'razonsocial'), tipoiva: f('tipoiva', 'tarifaiva', 'tarifa'), mot: f('motivo'), nc: f('nc'), folio: f('folio') }; }
         }
-        if (hi < 0) return;
-        const esNC = /^nc$|credito/.test(ATS_SIN(nom)), g = {}; let nl = 0;
+        if (hi < 0) { const p1 = m.slice(0, 25).find(r => r && r.filter(x => x !== null && x !== '').length >= 3); if (p1 && !out.diag) out.diag = 'Hoja «' + nom + '»: no se encontraron las columnas Fecha, Factura, Precio e IVA. Columnas que trae: ' + p1.filter(x => x !== null && x !== '').slice(0, 14).join(' | ') + '.'; return; }
+        const esNC = /^nc$|credito/.test(ATS_SIN(nom)), g = {}; let nl = 0, sinFecha = null;
         for (let i = hi + 1; i < m.length; i++) {
-          const r = m[i]; if (!r) continue; const fec = atsFecha(r[ix.fecha]); if (!fec) continue;
+          const r = m[i]; if (!r) continue; const fec = atsFecha(r[ix.fecha]); if (!fec) { if (sinFecha === null && r[ix.fecha] !== null && r[ix.fecha] !== '') sinFecha = String(r[ix.fecha]); continue; }
           const fac = atsTxt(r[ix.fac]); if (!fac) continue;
           // en un mismo reporte pueden ir facturas y notas de crédito: la columna «NC» o el folio que empieza con NC marcan la nota de crédito
           const esNCf = esNC || (ix.nc >= 0 && /^nc$/i.test(String(r[ix.nc] == null ? '' : r[ix.nc]).trim())) || (ix.folio >= 0 && /^nc/i.test(String(r[ix.folio] == null ? '' : r[ix.folio]).trim()));
@@ -22117,8 +22118,10 @@ ${cont.innerHTML}
           x.iva += Math.abs(iva); nl++;
         }
         const arr = Object.values(g).map(x => Object.assign(x, { base_no_obj: Math.round(x.base_no_obj * 100) / 100, base_exe: Math.round(x.base_exe * 100) / 100, base_0: Math.round(x.base_0 * 100) / 100, base_grav: Math.round(x.base_grav * 100) / 100, iva: Math.round(x.iva * 100) / 100 }));
+        if (!arr.length && sinFecha !== null) out.avisos.push('Hoja «' + nom + '»: se encontraron las columnas pero no se entendió la fecha «' + sinFecha + '».');
         if (arr.length) { out.multi = true; arr.forEach(x => out.ventas.push(x)); const nNC = arr.filter(x => x.tipo_comp === '04').length, nFa = arr.length - nNC; out.avisos.push('Hoja «' + nom + '»: ' + nFa + ' facturas y ' + nNC + ' notas de crédito del sistema de facturación (' + nl + ' líneas), repartido por la fecha de emisión.'); }
       });
+      if (!out.ventas.length && out.diag) out.avisos.push(out.diag);
       if (out.ventas.length && !out.ventas.some(x => x.tipo_comp !== '04')) out.avisos.push('OJO: el archivo trae solo notas de crédito y ninguna factura; para comparar las ventas hace falta el reporte con las facturas.');
     }
     // Libro de compras del sistema contable (una hoja con todo el año): Fecha Conta., Cod. Prov., Proveedor, Base Exenta, Base Diferente 0%, Base IVA 0%, Base No Graba Iva, IVA, Impuesto Renta y Ret. Iva 10% a 100%.
