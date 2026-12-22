@@ -21306,7 +21306,7 @@ ${cont.innerHTML}
         { k: 'v0t', t: 'Base de ventas con tarifa 0% (suma de con y sin derecho)', c: ['413', '414', '415', '416', '417', '418'], my: m => my(M0 => f104R(M0.cd[m - 1] + M0.sd[m - 1])), ir: ['s', 'aj0'], an: m => atsX(m, 'V', 'base_0') },
         { k: 'cmp', t: 'Compras con derecho a crédito tributario (base)', c: ['510', '511'], nota: 'La base del 104 es la suma de los casilleros 510 y 511 (valor neto), tal como se declaró, y la del mayor contable es el IVA en compras del mayor (cuadro «IVA en compras») dividido para 15%, porque las compras están repartidas en activos, gastos y costos. Si escribe otros casilleros aquí, se suman tal cual.', my: m => my(M0 => (M0.comp[m - 1] === null || M0.comp[m - 1] === undefined) ? null : f104R(M0.comp[m - 1] / 0.15)), ir: ['ivac', 'mov'], an: m => atsX(m, 'C', 'base_grav') },
         { k: 'ivv', t: 'IVA generado en ventas', c: ['429'], my: m => my(M0 => M0.ivv ? M0.ivv[m - 1] : null), ir: ['ivav', 'mov'], an: m => atsX(m, 'V', 'iva') },
-        { k: 'ivc', t: 'IVA en compras', c: ['520', '521'], my: m => my(M0 => M0.comp[m - 1]), ir: ['ivac', 'mov'], an: m => atsX(m, 'C', 'iva'), btn: 'compras' },
+        { k: 'ivc', t: 'IVA en compras', c: ['520', '521'], my: m => my(M0 => (M0.compn || M0.comp)[m - 1]), ir: ['ivac', 'cie'], an: m => atsX(m, 'C', 'iva'), btn: 'compras' },
         { k: 'ret', t: 'Retenciones de IVA recibidas', c: ['609'], my: m => my(M0 => M0.ret[m - 1]), ir: ['ret', 'mov'], an: m => atsX(m, 'V', 'ret_iva') }
       ];
       const d2 = (x, y) => (x === null || x === undefined || y === null || y === undefined) ? null : f104R(x - y);
