@@ -21904,9 +21904,9 @@ ${cont.innerHTML}
       const bi = MV_BLQ.find(x => x.k === 'ing'), bc = MV_BLQ.find(x => x.k === 'ivac'), br = MV_BLQ.find(x => x.k === 'ret');
       if ([].concat(mvSel(bi), mvSel(bc), mvSel(br)).some(cu => !(cu in S.cache))) return null;
       const vi = mvValores('ing'), vc = mvValores('ivac'), vr = mvValores('ret');
-      const bv = MV_BLQ.find(x => x.k === 'ivav'); let ivv = null; try { if (bv && mvSel(bv).every(cu => cu in S.cache)) ivv = mvValores('ivav').mov; } catch (x) { }
+      const bv = MV_BLQ.find(x => x.k === 'ivav'); let ivv = null, ivvn = null; try { if (bv && mvSel(bv).every(cu => cu in S.cache)) { const vv = mvValores('ivav'); ivv = vv.mov; ivvn = vv.cie ? vv.cie.map(x => mvR(-x)) : vv.mov; } } catch (x) { }
       let retp = null; try { const bp = MV_BLQ.find(x => x.k === 'retp'), sp = mvSel(bp); if (sp.length && sp.every(cu => cu in S.cache)) retp = mvValores('retp'); } catch (x) { }
-      return { retp, grav: vi.fac.map((x, i) => mvR(x + vi.aj[i])), cd: vi.fac0.map((x, i) => mvR(x + vi.aj0[i])), sd: vi.fac0s.map((x, i) => mvR(x + vi.aj0s[i])), comp: vc.mov, compn: vc.cie ? vc.cie.map(x => mvR(-x)) : vc.mov, ret: vr.mov, retn: vr.cie ? vr.cie.map(x => mvR(-x)) : vr.mov, ivv };
+      return { retp, grav: vi.fac.map((x, i) => mvR(x + vi.aj[i])), cd: vi.fac0.map((x, i) => mvR(x + vi.aj0[i])), sd: vi.fac0s.map((x, i) => mvR(x + vi.aj0s[i])), comp: vc.mov, compn: vc.cie ? vc.cie.map(x => mvR(-x)) : vc.mov, ret: vr.mov, retn: vr.cie ? vr.cie.map(x => mvR(-x)) : vr.mov, ivv, ivvn };
     }
     // ===== Retenciones en la fuente: formulario 103, ATS (compras) y mayor, mes por mes =====
     const F103_CASILLAS = ['352', '499', '890', '902', '999'];
@@ -23341,7 +23341,7 @@ ${cont.innerHTML}
       }
       const hay = cuerpo !== '';
       const tot = hay ? '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + (T.hl ? f2(T.l) : '—') + '</td><td class="n">' + (T.ht ? f2(T.t) : '—') + '</td><td class="n">' + (T.ha ? f2(T.a) : '—') + '</td><td class="n">' + (T.hd ? f2(T.d) : '—') + '</td>' + DT.map((x, i) => '<td class="n">' + (HD[i] ? dif(x, 0) : '—') + '</td>').join('') + '<td style="text-align:center;font-size:11px">' + (nDif ? '<b style="color:' + RCOL + '">' + nDif + ' mes(es)</b>' : '') + '</td></tr>' : '';
-      const H = '<tr><th rowspan="2" class="mes" style="text-align:left">Mes</th><th colspan="4" class="g">IVA en compras según…</th><th colspan="5" class="gd">Diferencias</th><th rowspan="2">Estado</th></tr><tr><th>Libros (cierre de impuestos)</th><th>Archivo TXT</th><th>Anexo compras</th><th>Formulario 104 (520 + 521)</th><th class="gs">TXT − libros</th><th class="gs">Anexo − libros</th><th class="gs">104 − libros</th><th class="gs">TXT − 104</th><th class="gs">Anexo − 104</th></tr>';
+      const H = '<tr><th rowspan="2" class="mes" style="text-align:left">Mes</th><th colspan="4" class="g">IVA en compras según…</th><th colspan="5" class="gd">Diferencias</th><th rowspan="2">Estado</th></tr><tr><th>Libros (mayor − cierre)</th><th>Archivo TXT</th><th>Anexo compras</th><th>Formulario 104 (520 + 521)</th><th class="gs">TXT − libros</th><th class="gs">Anexo − libros</th><th class="gs">104 − libros</th><th class="gs">TXT − 104</th><th class="gs">Anexo − 104</th></tr>';
       // análisis de Claude
       const R = ivE.res && ivE.res.key === ivRK() ? ivE.res : null, P = R && R.ped;
       const estP = P ? ({ solicitado: 'esperando autorización', autorizado: P.detenido_motivo ? 'procesado parcialmente: falta información del cliente' : 'autorizado, Claude lo está trabajando', hecho: 'hecho', cancelado: 'cancelado', rechazado: 'rechazado' }[P.estado] || P.estado) : '';
@@ -23372,7 +23372,7 @@ ${cont.innerHTML}
       const dif = (a, b) => (a === null || b === null) ? '<span style="color:#d4d4cd">—</span>' : (Math.abs(R2(a - b)) > TOL ? '<b style="color:' + RCOL + '">' + f2(a - b) + '</b>' : '<span style="color:#2f7a4d">' + f2(a - b) + '</span>');
       let cuerpo = '', nDif = 0; const DT = [0, 0, 0], HD = [false, false, false]; const T = { l: 0, a: 0, d: 0, hl: false, ha: false, hd: false };
       for (let m = 1; m <= 12; m++) {
-        let lib = MVD ? R2(MVD.ret[m - 1]) : null;
+        let lib = MVD ? R2((MVD.retn || MVD.ret)[m - 1]) : null;
         const ats = ivAtsRec(m);
         const dm = F4 && F4[m] && F4[m]['609'] !== undefined && F4[m]['609'] !== null ? F4[m] : null, d104 = dm ? R2(N(dm['609'])) : null;
         if (lib !== null && Math.abs(lib) < 0.005 && ats === null && d104 === null) continue;
@@ -23386,7 +23386,7 @@ ${cont.innerHTML}
       }
       const hay = cuerpo !== '';
       const tot = hay ? '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + (T.hl ? f2(T.l) : '—') + '</td><td class="n">' + (T.ha ? f2(T.a) : '—') + '</td><td class="n">' + (T.hd ? f2(T.d) : '—') + '</td>' + DT.map((x, i) => '<td class="n">' + (HD[i] ? dif(x, 0) : '—') + '</td>').join('') + '<td style="text-align:center;font-size:11px">' + (nDif ? '<b style="color:' + RCOL + '">' + nDif + ' mes(es)</b>' : '') + '</td></tr>' : '';
-      const H = '<tr><th rowspan="2" class="mes" style="text-align:left">Mes</th><th colspan="3" class="g">Retenciones de IVA recibidas según…</th><th colspan="3" class="gd">Diferencias</th><th rowspan="2">Estado</th></tr><tr><th>Libros (mayor, sin cierre)</th><th>Archivo ATS</th><th>Formulario 104 (609)</th><th class="gs">ATS − libros</th><th class="gs">104 − libros</th><th class="gs">ATS − 104</th></tr>';
+      const H = '<tr><th rowspan="2" class="mes" style="text-align:left">Mes</th><th colspan="3" class="g">Retenciones de IVA recibidas según…</th><th colspan="3" class="gd">Diferencias</th><th rowspan="2">Estado</th></tr><tr><th>Libros (mayor − cierre)</th><th>Archivo ATS</th><th>Formulario 104 (609)</th><th class="gs">ATS − libros</th><th class="gs">104 − libros</th><th class="gs">ATS − 104</th></tr>';
       const R = ivE.res && ivE.res.key === ivRK() ? ivE.res : null, P = R && R.ped;
       const estP = P ? ({ solicitado: 'esperando autorización', autorizado: P.detenido_motivo ? 'procesado parcialmente: falta información del cliente' : 'autorizado, Claude lo está trabajando', hecho: 'hecho', cancelado: 'cancelado', rechazado: 'rechazado' }[P.estado] || P.estado) : '';
       let analisis;
@@ -23423,7 +23423,7 @@ ${cont.innerHTML}
         { t: 'Total de ventas (tarifa 15% más tarifa 0%)', h104: 'Formulario 104 (411 a 418)', lib: m => MVD ? R2(MVD.grav[m - 1] + MVD.cd[m - 1] + MVD.sd[m - 1]) : null, ats: m => { const r = row(m); return r ? R2(N(r.base_grav) + N(r.base_0)) : null; }, d: m => c104(m, ['411', '412', '435', '413', '414', '415', '416', '417', '418']) },
         { t: 'IVA generado en ventas', h104: 'Formulario 104 (429)', lib: () => null, ats: m => { const r = row(m); return r ? R2(r.iva) : null; }, d: m => c104(m, ['429']) }
       ] : [
-        { t: 'IVA generado en ventas', h104: 'Formulario 104 (429)', lib: m => MVD && MVD.ivv ? R2(MVD.ivv[m - 1]) : null, ats: m => { const r = row(m); return r ? R2(r.iva) : null; }, d: m => c104(m, ['429']) },
+        { t: 'IVA generado en ventas', h104: 'Formulario 104 (429)', lib: m => MVD && MVD.ivv ? R2((MVD.ivvn || MVD.ivv)[m - 1]) : null, ats: m => { const r = row(m); return r ? R2(r.iva) : null; }, d: m => c104(m, ['429']) },
         { t: 'Base de ventas con tarifa 15%', h104: 'Formulario 104 (411 + 412 + 435)', lib: m => MVD ? R2(MVD.grav[m - 1]) : null, ats: m => { const r = row(m); return r ? R2(r.base_grav) : null; }, d: m => c104(m, ['411', '412', '435']) },
         { t: 'Base de ventas con tarifa 0%', h104: 'Formulario 104 (413 a 418)', lib: m => MVD ? R2(MVD.cd[m - 1] + MVD.sd[m - 1]) : null, ats: m => { const r = row(m); return r ? R2(r.base_0) : null; }, d: m => c104(m, ['413', '414', '415', '416', '417', '418']) }
       ];
@@ -25204,7 +25204,7 @@ ${cont.innerHTML}
         }
       }
       const totFila = hay ? '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + T.n + '</td><td class="n">' + f2(T.base) + '</td><td class="n">' + f2(T.iva) + '</td><td class="n">' + f2(T.total) + '</td><td></td><td></td><td></td><td></td>' + (T.hay104 ? '<td class="n">' + f2(T.d104) + '</td><td class="n">' + dif(T.iva104, T.d104) + '</td><td></td>' : '<td></td><td></td><td></td>') + '<td></td></tr>' : '';
-      const H = '<tr><th class="mes" style="text-align:left">Mes</th><th>Comprobantes</th><th>Valor sin impuestos</th><th>IVA</th><th>Importe total</th><th>IVA según reporte de compras</th><th>TXT menos reporte</th><th>IVA compras en libros (cierre de impuestos)</th><th>TXT menos libros</th><th>IVA compras según 104 (520 + 521)</th><th>TXT menos 104</th><th>Libros menos 104</th><th></th></tr>';
+      const H = '<tr><th class="mes" style="text-align:left">Mes</th><th>Comprobantes</th><th>Valor sin impuestos</th><th>IVA</th><th>Importe total</th><th>IVA según reporte de compras</th><th>TXT menos reporte</th><th>IVA compras en libros (mayor − cierre)</th><th>TXT menos libros</th><th>IVA compras según 104 (520 + 521)</th><th>TXT menos 104</th><th>Libros menos 104</th><th></th></tr>';
       c.innerHTML = '<style>.ct{border-collapse:collapse;font-size:12px;color:#2b2b27}.ct th{background:#f4f4f1;border:1px solid #dfdfdb;padding:3px 6px;font-weight:700;font-size:10.5px;text-align:center;line-height:1.25}.ct td{border:1px solid #ececE8;padding:2px 6px;white-space:nowrap}.ct td.n{text-align:right;font-variant-numeric:tabular-nums}.ct td.mes,.ct th.mes{text-align:left;font-weight:600;min-width:100px}.ct tr.tot td{font-weight:700;background:#f4f4f1}</style>'
         + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Compras del archivo TXT del SRI (comprobantes recibidos)</div><div style="font-size:12px;color:#6b6b63;margin-top:2px;line-height:1.5">Suba el archivo TXT de comprobantes recibidos que se descarga del portal del SRI (puede elegir varios). La aplicación detecta el mes de cada comprobante por su fecha de emisión y arma el total por mes; al hacer clic en un mes se despliega el detalle. Las notas de crédito restan y las retenciones no suman. Si vuelve a subir un mes, reemplaza el anterior. Se compara el IVA contra el reporte de compras (Excel) y contra el IVA en compras de los libros.</div></div>'
         + (NM_CTX.v3 ? '' : '<div style="padding:8px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label style="font-size:12px;font-weight:600;color:#4a4a44;border:1px solid #dcdcd6;border-radius:8px;padding:5px 12px;background:#fff;cursor:' + (S.busy ? 'wait' : 'pointer') + '">' + (S.busy ? 'Procesando…' : 'Subir archivo TXT de compras') + '<input type="file" accept=".txt,.csv" multiple style="display:none" ' + (S.busy ? 'disabled ' : '') + 'onchange="ctSubir(this)"></label></div>')
