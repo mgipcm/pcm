@@ -22117,7 +22117,7 @@ ${cont.innerHTML}
           x.iva += Math.abs(iva); nl++;
         }
         const arr = Object.values(g).map(x => Object.assign(x, { base_no_obj: Math.round(x.base_no_obj * 100) / 100, base_exe: Math.round(x.base_exe * 100) / 100, base_0: Math.round(x.base_0 * 100) / 100, base_grav: Math.round(x.base_grav * 100) / 100, iva: Math.round(x.iva * 100) / 100 }));
-        if (arr.length) { out.multi = true; arr.forEach(x => out.ventas.push(x)); out.avisos.push('Hoja «' + nom + '»: ' + (esNC ? 'notas de crédito' : 'ventas') + ' del sistema de facturación (' + nl + ' líneas, ' + arr.length + ' comprobantes), repartido por la fecha de emisión.'); }
+        if (arr.length) { out.multi = true; arr.forEach(x => out.ventas.push(x)); const nNC = arr.filter(x => x.tipo_comp === '04').length, nFa = arr.length - nNC; out.avisos.push('Hoja «' + nom + '»: ' + nFa + ' facturas y ' + nNC + ' notas de crédito del sistema de facturación (' + nl + ' líneas), repartido por la fecha de emisión.' + (nFa === 0 ? ' OJO: este archivo trae solo notas de crédito; para comparar las ventas hace falta el reporte con las facturas.' : '')); }
       });
     }
     // Libro de compras del sistema contable (una hoja con todo el año): Fecha Conta., Cod. Prov., Proveedor, Base Exenta, Base Diferente 0%, Base IVA 0%, Base No Graba Iva, IVA, Impuesto Renta y Ret. Iva 10% a 100%.
