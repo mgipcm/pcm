@@ -25201,6 +25201,21 @@ ${cont.innerHTML}
         + (S.error ? '<div style="padding:4px 14px;font-size:12px;color:#b42318">' + e(S.error) + '</div>' : '')
         + (S.log.length ? '<div style="padding:2px 14px 6px;font-size:12px;color:#4a4a44;line-height:1.6">' + S.log.map(l => '<div>' + e(l) + '</div>').join('') + '</div>' : '')
         + (hay ? '<div style="padding:4px 14px 14px;overflow-x:auto">' + (NM_CTX.v3 ? '<style>.ctw>thead>tr>th:nth-child(n+6):nth-child(-n+13),.ctw>tbody>tr>td:nth-child(n+6):nth-child(-n+13){display:none}</style>' : '') + '<table class="ct ctw" style="' + (NM_CTX.v3 ? 'min-width:600px' : 'min-width:1250px') + ';width:100%"><thead>' + H + '</thead><tbody>' + cuerpo + totFila + '</tbody></table></div>' : '<p class="text-xs text-slate-500 p-4">Aún no hay compras cargadas desde un archivo TXT para este cliente, año y visita.</p>');
+      try { ctBarra(c, S); } catch (x) { }
+    }
+    // Barra al pie de «Archivo TXT»: cuántos meses hay cargados y botón para borrar todo (los valores se pueden volver a subir)
+    function ctBarra(c, S) {
+      const old = c.querySelector('.dbb-barra'); if (old) old.remove();
+      const filas = (S && S.filas) || []; if (!filas.length) return;
+      const ms = new Set(filas.map(x => Number(x.mes))).size;
+      c.insertAdjacentHTML('beforeend', '<div class="dbb-barra" style="margin:6px 14px 14px;padding:8px 12px;border:1px solid #e4e4de;border-radius:10px;background:#faf9f6;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:12px;color:#6b6b63"><style>.dbb-b{border:1px solid #c9c9c1;background:#fff;color:#b42318;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer}.dbb-b:hover{background:#f4f4f1}</style><span>' + ms + ' mes(es) de compras del archivo TXT cargados (' + filas.length + ' comprobantes). Si subió archivos repetidos o por error, bórrelos y vuelva a subir los correctos.</span><button type="button" class="dbb-b" onclick="ctBorrarTodo()">Borrar todas las compras del TXT</button></div>');
+    }
+    async function ctBorrarTodo() {
+      if (!nmE.cliente) return;
+      if (!await confirmarApp('¿Borrar TODAS las compras del archivo TXT de este cliente, año ' + nmE.anio + ' y visita?\n\nNo se puede deshacer; después podrá subir el TXT otra vez.')) return;
+      const r = await supabaseClient.from('compras_txt').delete().eq('cliente_id', nmE.cliente).eq('anio', Number(nmE.anio)).eq('visita', nmE.visita);
+      if (r.error) { alert('No se pudo borrar: ' + r.error.message); return; }
+      ctCargar();
     }
     function nmPintar() {
       flechasLados('sec-nomina', 'nm-panel');
