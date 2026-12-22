@@ -23372,7 +23372,7 @@ ${cont.innerHTML}
       const dif = (a, b) => (a === null || b === null) ? '<span style="color:#d4d4cd">—</span>' : (Math.abs(R2(a - b)) > TOL ? '<b style="color:' + RCOL + '">' + f2(a - b) + '</b>' : '<span style="color:#2f7a4d">' + f2(a - b) + '</span>');
       let cuerpo = '', nDif = 0; const DT = [0, 0, 0], HD = [false, false, false]; const T = { l: 0, a: 0, d: 0, hl: false, ha: false, hd: false };
       for (let m = 1; m <= 12; m++) {
-        let lib = MVD ? R2((MVD.retn || MVD.ret)[m - 1]) : null;
+        let lib = MVD ? R2(MVD.ret[m - 1]) : null;
         const ats = ivAtsRec(m);
         const dm = F4 && F4[m] && F4[m]['609'] !== undefined && F4[m]['609'] !== null ? F4[m] : null, d104 = dm ? R2(N(dm['609'])) : null;
         if (lib !== null && Math.abs(lib) < 0.005 && ats === null && d104 === null) continue;
@@ -23386,7 +23386,7 @@ ${cont.innerHTML}
       }
       const hay = cuerpo !== '';
       const tot = hay ? '<tr class="tot"><td class="mes">TOTAL</td><td class="n">' + (T.hl ? f2(T.l) : '—') + '</td><td class="n">' + (T.ha ? f2(T.a) : '—') + '</td><td class="n">' + (T.hd ? f2(T.d) : '—') + '</td>' + DT.map((x, i) => '<td class="n">' + (HD[i] ? dif(x, 0) : '—') + '</td>').join('') + '<td style="text-align:center;font-size:11px">' + (nDif ? '<b style="color:' + RCOL + '">' + nDif + ' mes(es)</b>' : '') + '</td></tr>' : '';
-      const H = '<tr><th rowspan="2" class="mes" style="text-align:left">Mes</th><th colspan="3" class="g">Retenciones de IVA recibidas según…</th><th colspan="3" class="gd">Diferencias</th><th rowspan="2">Estado</th></tr><tr><th>Libros (cierre de impuestos)</th><th>Archivo ATS</th><th>Formulario 104 (609)</th><th class="gs">ATS − libros</th><th class="gs">104 − libros</th><th class="gs">ATS − 104</th></tr>';
+      const H = '<tr><th rowspan="2" class="mes" style="text-align:left">Mes</th><th colspan="3" class="g">Retenciones de IVA recibidas según…</th><th colspan="3" class="gd">Diferencias</th><th rowspan="2">Estado</th></tr><tr><th>Libros (mayor, sin cierre)</th><th>Archivo ATS</th><th>Formulario 104 (609)</th><th class="gs">ATS − libros</th><th class="gs">104 − libros</th><th class="gs">ATS − 104</th></tr>';
       const R = ivE.res && ivE.res.key === ivRK() ? ivE.res : null, P = R && R.ped;
       const estP = P ? ({ solicitado: 'esperando autorización', autorizado: P.detenido_motivo ? 'procesado parcialmente: falta información del cliente' : 'autorizado, Claude lo está trabajando', hecho: 'hecho', cancelado: 'cancelado', rechazado: 'rechazado' }[P.estado] || P.estado) : '';
       let analisis;
