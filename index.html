@@ -21887,7 +21887,8 @@ ${cont.innerHTML}
         const cero = new Map(); let mixtas = 0;
         rep.forEach(x => { const k = nk(x.c); if (!k) return; const g = N(x.g), z = N(x.z); if (Math.abs(g) < 0.005) { const o = cero.get(k) || { c: x.c, m: x.m, id: nk(x.id), z: 0 }; o.z += z; cero.set(k, o); } else mixtas++; });
         // La cédula o RUC del cliente sale en el mayor como un número grande con ".00": sirve para ubicar la factura cuando el mayor no trae el número de comprobante del SRI
-        const idDe = t => { const ms = String(t || '').match(/\d{1,3}(?:,\d{3})+\.00(?![\d,])/g) || []; for (const q of ms) { const d = q.replace(/[^\d]/g, '').slice(0, -2); if (d.length >= 9) return nk(d); } return ''; };
+        const idDe = t => { const ms = String(t || '').match(/\d{1,3}(?:,\d{3})+\.00(?![\d,])/g) || []; for (const q of ms) { const d = q.replace(/[^\d]/g, '').slice(0, -2); if (d.length >= 9) return nk(d); } const pl = String(t || '').match(/(?:^|[^\d.,])(\d{10}(?:001)?)(?![\d,.])/); return pl ? nk(pl[1]) : ''; }; // RUC o cédula tal como la trae el mayor (sin formato)
+        const docTok = t => { const m = String(t || '').match(/·\s*([A-Za-z]{1,4}\s?\d{3,})\s*·/); return m ? m[1].replace(/\s+/g, ' ') : ''; }; // número interno del documento cuando el mayor no trae el del SRI
         const sel = mvSel(b).filter(cu => S.ctas[cu]); if (!S.lin) S.lin = {};
         const falta = sel.filter(cu => !(cu in S.lin) || (S.linM && S.linM[cu]));
         for (let i = 0; i < falta.length; i += 1) await Promise.all(falta.slice(i, i + 1).map(async cu => { S.lin[cu] = await mvLinAnio(S, cu); if (S.linM) delete S.linM[cu]; }));
@@ -21895,10 +21896,10 @@ ${cont.innerHTML}
         const grupos = [];
         sel.forEach(cu => {
           const g = {};
-          (S.lin[cu] || []).filter(x => String(x.m).slice(0, 4) === String(anio) && fila[2].includes(x.cat) && x.comp).forEach(x => { const mm = Number(String(x.m).slice(5, 7)), key = mm + '|' + x.comp, q = g[key] || (g[key] = { cu, m: mm, comp: x.comp, v: 0, id: idDe(x.t) }); q.v += Number(x.cr) - Number(x.db); if (!q.id) q.id = idDe(x.t); });
+          (S.lin[cu] || []).filter(x => String(x.m).slice(0, 4) === String(anio) && fila[2].includes(x.cat) && (x.comp || docTok(x.t))).forEach(x => { const cp = x.comp || docTok(x.t), mm = Number(String(x.m).slice(5, 7)), key = mm + '|' + cp, q = g[key] || (g[key] = { cu, m: mm, comp: cp, v: 0, id: idDe(x.t) }); q.v += Number(x.cr) - Number(x.db); if (!q.id) q.id = idDe(x.t); });
           Object.values(g).forEach(q => grupos.push(q));
         });
-        const mover = (q, k) => { hallados.add(k); LIs = LIs.filter(r => !(r.c === q.cu && r.m === q.m && r.comp === q.comp && r.f === 'fac')); LIs.push({ c: q.cu, m: q.m, comp: q.comp, f: 'fac', t: 'fac0s', v: q.v }); n++; tot += q.v; };
+        const mover = (q, k) => { q._ok = true; hallados.add(k); LIs = LIs.filter(r => !(r.c === q.cu && r.m === q.m && r.comp === q.comp && r.f === 'fac')); LIs.push({ c: q.cu, m: q.m, comp: q.comp, f: 'fac', t: 'fac0s', v: q.v }); n++; tot += q.v; };
         const sinMatch = [];
         grupos.forEach(q => { const k = nk(q.comp); if (cero.has(k) && !hallados.has(k)) mover(q, k); else sinMatch.push(q); });
         // segunda pasada: por cliente y valor (mismo mes primero, luego cualquier mes)
@@ -21909,6 +21910,9 @@ ${cont.innerHTML}
           const hit = cand.find(([, x]) => Number(x.m) === q.m) || cand[0];
           if (hit) { mover(q, hit[0]); nPorId++; }
         });
+        // tercera pasada: mismo valor y mismo mes, solo si es el único candidato de ambos lados (el mayor no trae ni el número del SRI ni la cédula)
+        { const libres = sinMatch.filter(q => !q._ok && Math.abs(q.v) >= 0.005);
+          libres.forEach(q => { const cand = [...cero.entries()].filter(([k, x]) => !hallados.has(k) && Number(x.m) === q.m && Math.abs(x.z - q.v) < 0.015), mismos = libres.filter(o => o.m === q.m && Math.abs(o.v - q.v) < 0.015); if (cand.length === 1 && mismos.length === 1) { mover(q, cand[0][0]); nPorId++; } }); }
         const noHall = [...cero.entries()].filter(([k]) => !hallados.has(k)), zNo = noHall.reduce((t, [, x]) => t + x.z, 0), zTot = [...cero.values()].reduce((t, x) => t + x.z, 0);
         const f2 = x => mvR(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         A.msg = 'El reporte de ventas tiene ' + cero.size + ' factura(s) de tarifa 0% por ' + f2(zTot) + '. Se movieron ' + n + ' comprobante(s) del mayor por ' + f2(tot) + ' a tarifa 0% sin derecho a crédito tributario' + (nPorId ? ' (' + nPorId + ' ubicados por cliente y valor o por el número final del documento, porque el mayor no trae el número completo del SRI)' : '') + '.'
