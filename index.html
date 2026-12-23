@@ -23618,8 +23618,7 @@ ${cont.innerHTML}
       const CUADROS = ING ? [
         { t: 'Base de ventas con tarifa 15%', h104: 'Formulario 104 (411 + 412 + 435)', lib: m => MVD ? R2(MVD.grav[m - 1]) : null, ats: m => { const r = row(m); return r ? R2(r.base_grav) : null; }, d: m => c104(m, ['411', '412', '435']) },
         { t: 'Base de ventas con tarifa 0%', h104: 'Formulario 104 (413 a 418)', lib: m => MVD ? R2(MVD.cd[m - 1] + MVD.sd[m - 1]) : null, ats: m => { const r = row(m); return r ? R2(r.base_0) : null; }, d: m => c104(m, ['413', '414', '415', '416', '417', '418']) },
-        { t: 'Total de ventas (tarifa 15% más tarifa 0%)', h104: 'Formulario 104 (411 a 418)', lib: m => MVD ? R2(MVD.grav[m - 1] + MVD.cd[m - 1] + MVD.sd[m - 1]) : null, ats: m => { const r = row(m); return r ? R2(N(r.base_grav) + N(r.base_0)) : null; }, d: m => c104(m, ['411', '412', '435', '413', '414', '415', '416', '417', '418']) },
-        { t: 'IVA generado en ventas', h104: 'Formulario 104 (429)', lib: () => null, ats: m => { const r = row(m); return r ? R2(r.iva) : null; }, d: m => c104(m, ['429']) }
+        { t: 'Total de ventas (tarifa 15% más tarifa 0%)', h104: 'Formulario 104 (411 a 418)', lib: m => MVD ? R2(MVD.grav[m - 1] + MVD.cd[m - 1] + MVD.sd[m - 1]) : null, ats: m => { const r = row(m); return r ? R2(N(r.base_grav) + N(r.base_0)) : null; }, d: m => c104(m, ['411', '412', '435', '413', '414', '415', '416', '417', '418']) }
       ] : [
         { t: 'IVA generado en ventas', h104: 'Formulario 104 (429)', lib: m => MVD && MVD.ivv ? R2((MVD.ivvn || MVD.ivv)[m - 1]) : null, ats: m => { const r = row(m); return r ? R2(r.iva) : null; }, d: m => c104(m, ['429']) },
       ];
@@ -23758,8 +23757,7 @@ ${cont.innerHTML}
       const BL = [
         ['Base de ventas con tarifa 15%', m => 'Libros!D' + (4 + m), m => "'Reporte de ventas'!C" + (4 + m), m => "'Formulario 104'!E" + (4 + m), 'Formulario 104 (411 + 412 + 435)'],
         ['Base de ventas con tarifa 0%', m => 'Libros!G' + (4 + m) + '+Libros!J' + (4 + m), m => "'Reporte de ventas'!D" + (4 + m), m => "'Formulario 104'!L" + (4 + m), 'Formulario 104 (413 a 418)'],
-        ['Total de ventas (tarifa 15% más tarifa 0%)', m => 'Libros!D' + (4 + m) + '+Libros!G' + (4 + m) + '+Libros!J' + (4 + m), m => "'Reporte de ventas'!F" + (4 + m), m => "'Formulario 104'!N" + (4 + m), 'Formulario 104 (411 a 418)'],
-        ['IVA generado en ventas', null, m => "'Reporte de ventas'!E" + (4 + m), m => "'Formulario 104'!O" + (4 + m), 'Formulario 104 (429)']
+        ['Total de ventas (tarifa 15% más tarifa 0%)', m => 'Libros!D' + (4 + m) + '+Libros!G' + (4 + m) + '+Libros!J' + (4 + m), m => "'Reporte de ventas'!F" + (4 + m), m => "'Formulario 104'!N" + (4 + m), 'Formulario 104 (411 a 418)']
       ];
       let rc = 4;
       BL.forEach((q, qi) => {
