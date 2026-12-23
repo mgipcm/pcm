@@ -22057,10 +22057,10 @@ ${cont.innerHTML}
       c.innerHTML = html; c.scrollTop = sc;
       const t1 = c.querySelector('table.t1');
       if (t1) { // marca los grupos de columnas (mayor | ATS | formulario 103 | diferencias) con una línea vertical y un tono propio
-        t1.querySelectorAll('tbody tr').forEach(tr => Array.prototype.forEach.call(tr.children, (td, i) => { if (i === 1 || i === 3 || i === 4 || i === 9) td.classList.add('s'); if (i >= 4 && i <= 8) td.classList.add('c3'); if (i >= 9) td.classList.add('c4'); }));
-        const DC = { 9: ['m:2|f:4', 'mayor (créditos)|formulario 103 (499)', 'Diferencia (mayor − 103)'], 10: ['a:3|f:4', 'ATS + relación de dependencia (352)|formulario 103 (499)', 'Diferencia (ATS + 352 − 103)'], 11: ['a:3|m:2', 'ATS + relación de dependencia (352)|mayor (créditos)', 'Diferencia (ATS + 352 − mayor)'], 12: ['m:1|f:7', 'mayor (débitos)|formulario 103 (total pagado)', 'Diferencia (mayor − 103)'] };
+        t1.querySelectorAll('tbody tr').forEach(tr => Array.prototype.forEach.call(tr.children, (td, i) => { if (i === 1 || i === 3 || i === 6 || i === 10) td.classList.add('s'); if (i >= 6 && i <= 9) td.classList.add('c3'); if (i >= 10) td.classList.add('c4'); }));
+        const DC = { 10: ['m:1|f:6', 'mayor (débitos, pagado)|formulario 103 (total retenciones, 499)', 'Diferencia (pagado mayor − 103)'], 11: ['a:5|f:6', 'ATS + relación de dependencia (352)|formulario 103 (total retenciones, 499)', 'Diferencia (ATS + 352 − 103)'], 12: ['m:1|a:5', 'mayor (débitos, pagado)|ATS + relación de dependencia (352)', 'Diferencia (pagado mayor − ATS + 352)'], 13: ['m:1|f:9', 'mayor (débitos, pagado)|formulario 103 (total pagado, 890 + 902)', 'Diferencia (pagado mayor − total pagado)'] };
         t1.querySelectorAll('tbody tr:not(.tot)').forEach(tr => Object.keys(DC).forEach(i => { const td = tr.children[i]; if (!td) return; td.setAttribute('data-cmp', DC[i][0]); td.setAttribute('data-et', DC[i][1]); td.setAttribute('data-dif', DC[i][2]); td.addEventListener('mouseenter', () => f104Lineas(td, true)); td.addEventListener('mouseleave', () => f104Lineas(td, false)); }));
-        const h2 = t1.querySelectorAll('thead tr')[1]; if (h2) Array.prototype.forEach.call(h2.children, (th, j) => { if (j === 0 || j === 2 || j === 3 || j === 8) th.classList.add('s'); });
+        const h2 = t1.querySelectorAll('thead tr')[1]; if (h2) Array.prototype.forEach.call(h2.children, (th, j) => { if (j === 0 || j === 2 || j === 5 || j === 9) th.classList.add('s'); });
       }
     }
     // ===== Reportes de ventas y compras (ATS) por mes: se leen del Excel del cliente, se guardan factura por factura y se cuadran contra los libros =====
