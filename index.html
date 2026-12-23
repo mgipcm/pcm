@@ -23185,11 +23185,11 @@ ${cont.innerHTML}
       const T = ({ retiva: TR, ivven: TV, retef: TE, retir: TI, ingv: TG }[ivGrp()] || T0)[act];
       const pend = ivE.pend[act] || [], pb = pend.length ? '<div style="margin-top:6px">' + pend.map((f, i) => '<span class="ivch">' + e(f.name) + ' <small style="color:#8a8a82">' + tamanoLegible(f.size) + '</small><a title="Quitar" onclick="ivQuitar(\'' + act + '\',' + i + ')">✕</a></span>').join('') + '</div>' : '';
       let botones = '';
-      if (act === 'movs') botones = '<button type="button" class="ivb" onclick="navegarMenu(\'mayor-contable\')">⬆ Subir información (Mayor contable)</button><button type="button" class="ivb pri" onclick="ivProcesar()">▶ Procesar</button>';
+      if (act === 'movs') botones = '<button type="button" class="ivb" onclick="navegarMenu(\'mayor-contable\')">⬆ Subir información (Mayor contable)</button><button type="button" class="ivb" onclick="ivExcelAct(\'movs\')">⬇ Descargar Excel</button><button type="button" class="ivb pri" onclick="ivProcesar()">▶ Procesar</button>';
       else if (act === 'ivcomp') botones = '<button type="button" class="ivb" onclick="ivExcelComp()">⬇ Descargar Excel</button><button type="button" class="ivb pri" onclick="ivProcesar()">▶ Procesar comparativo</button>';
       else {
         const acc = act === 'comptxt' ? '.txt,.csv' : (act === 'ats' ? (ivGrp() === 'retiva' ? '.pdf' : '.xlsx,.xls') : '.pdf,.png,.jpg,.jpeg,.txt');
-        botones = '<label class="ivb">⬆ Subir información<input type="file" multiple accept="' + acc + '" style="display:none" onchange="ivElegir(\'' + act + '\',this)"></label><button type="button" class="ivb pri" ' + (ivE.busy ? 'disabled ' : '') + 'onclick="ivProcesar()">▶ ' + (ivE.busy ? 'Procesando…' : 'Procesar') + '</button>';
+        botones = '<label class="ivb">⬆ Subir información<input type="file" multiple accept="' + acc + '" style="display:none" onchange="ivElegir(\'' + act + '\',this)"></label>' + (act === 'ats' || act === 'f104' || act === 'f103' ? '<button type="button" class="ivb" onclick="ivExcelAct(\'' + act + '\')">⬇ Descargar Excel</button>' : '') + '<button type="button" class="ivb pri" ' + (ivE.busy ? 'disabled ' : '') + 'onclick="ivProcesar()">▶ ' + (ivE.busy ? 'Procesando…' : 'Procesar') + '</button>';
       }
       let l104 = '';
       if (act === 'f104') {
@@ -23785,6 +23785,42 @@ ${cont.innerHTML}
     }
     function ivRecargarRes() { ivE.res = null; ivCompPintar(); }
     // Excel de los comparativos (libros, anexo/TXT/ATS y formulario 104, con sus diferencias), de la hoja que se está viendo
+    // Papeles de trabajo que la aplicación arma sola (Excel) para cada paso de IVA y retenciones: se bajan desde el propio paso o desde el programa
+    const IV_PT_GRP = { ivac: 'IVA en compras', retiva: 'Retenciones de IVA recibidas', ivven: 'IVA en ventas', retef: 'Retenciones de IVA efectuadas', retir: 'Retenciones de IR efectuadas' };
+    const IV_PT_ACT = { movs: ['Movimiento (libros)', 'table.mvt', 'Movimiento'], ats: ['ATS y anexos', 'table.f104', 'ATS'], f104: ['Formulario 104', 'table.f104', 'F104'], f103: ['Formulario 103', 'table.f103t', 'F103'], ivcomp: ['Comparativos', '', 'Comparativo'] };
+    function ivExcelAct(act) {
+      if (act === 'ivcomp') { ivExcelComp(); return; }
+      const A = IV_PT_ACT[act]; if (!A) return;
+      const g = ivGrp(), nom = IV_PT_GRP[g] || 'Impuestos';
+      if (!$im('nm-panel').querySelector(A[1])) { alert('Todavía no hay datos en esta pantalla para bajar (' + A[0] + '). Cargue la información o espere a que termine de cargar.'); return; }
+      nmF104Excel({ sel: A[1], nombre: nom + ' · ' + A[0], arch: A[2] + '_' + g });
+    }
+    // Desde el programa: abre el paso, espera a que cargue y baja el Excel
+    async function ivPapelAuto(grp, act) {
+      nmE.ivGrp = grp; nmE.ivUlt = nmE.ivUlt || {}; nmE.ivUlt[grp] = act; nmE.tab = act; nmPintar();
+      const sel = act === 'ivcomp' ? 'table.ctd3, table.ctd5, table.f103t' : IV_PT_ACT[act][1];
+      for (let i = 0; i < 40; i++) {
+        await new Promise(r => setTimeout(r, 750));
+        if (nmE.tab !== act || ivGrp() !== grp) return;
+        if (i >= 3 && $im('nm-panel').querySelector(sel)) break;
+      }
+      if (!$im('nm-panel').querySelector(sel)) { alert('Todavía no hay datos de «' + IV_PT_GRP[grp] + ' · ' + IV_PT_ACT[act][0] + '». Cargue la información en ese paso y vuelva a intentar.'); return; }
+      ivExcelAct(act);
+    }
+    const IV_PT_PROG = {
+      'AH-02': [['ivac', 'movs'], ['retiva', 'movs']],
+      'AH-03': [['ivac', 'ivcomp'], ['retiva', 'ivcomp'], ['ivac', 'f104']],
+      'AH-06': [['ivac', 'f104'], ['ivac', 'ats']],
+      'PH-02': [['ivven', 'movs'], ['retef', 'movs'], ['retir', 'movs']],
+      'PH-03': [['ivven', 'ivcomp'], ['retef', 'ivcomp'], ['retir', 'ivcomp'], ['retir', 'f103']]
+    };
+    function nmPtAutoHtml(cod) {
+      if (!NM_CTX.v3) return '';
+      const T = (NM_CTX.tabs || []).map(t => t[0]);
+      const L = (IV_PT_PROG[cod] || []).filter(x => T.includes(x[0]));
+      if (!L.length) return '';
+      return L.map(x => '<div class="py-0.5"><button type="button" onclick="ivPapelAuto(\'' + x[0] + '\',\'' + x[1] + '\')" class="text-emerald-700 hover:underline text-left" title="La aplicación arma este Excel con la información cargada del cliente">⬇ ' + escapeHtml(IV_PT_GRP[x[0]] + ' · ' + IV_PT_ACT[x[1]][0]) + ' (Excel)</button></div>').join('');
+    }
     function ivExcelComp() {
       if (ivGrp() === 'ingv') { ingExcel(); return; }
       if (ivGrp() === 'retir') { nmF104Excel({ sel: 'table.f103t', nombre: 'Comparativo: Retenciones de IR efectuadas', arch: 'Comparativo_Ret_IR_efectuadas' }); return; }
@@ -25412,7 +25448,7 @@ ${cont.innerHTML}
           <td class="p-3 border-r border-slate-200 text-[12px]" >${nmNorma(p)}</td>
           <td class="p-3 border-r border-slate-200 whitespace-nowrap text-[12px]">${elab}${estH}</td>
           <td class="p-3 border-r border-slate-200 whitespace-nowrap text-[12px]">${rev}</td>
-          <td class="p-3 text-[12px]">${pts || '<div class="text-slate-400">Sin papeles de trabajo</div>'}<label class="inline-block mt-1.5 text-[11px] text-slate-500 hover:underline cursor-pointer">＋ Adjuntar<input type="file" class="hidden" onchange="nmPtSubir('${k}',this)"></label></td>
+          <td class="p-3 text-[12px]">${nmPtAutoHtml(p.codigo) + (pts || (nmPtAutoHtml(p.codigo) ? '' : '<div class="text-slate-400">Sin papeles de trabajo</div>'))}<label class="inline-block mt-1.5 text-[11px] text-slate-500 hover:underline cursor-pointer">＋ Adjuntar<input type="file" class="hidden" onchange="nmPtSubir('${k}',this)"></label></td>
           <td class="p-3 border-l border-slate-200"><input type="text" value="${h(f.comentario || '')}" placeholder="Ej. Inmaterial, no se ajustó" onchange="nmGuardar('${k}',{comentario:this.value})" class="w-full p-2 border border-slate-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-500"></td>
           <td class="p-3 border-l border-slate-200" style="min-width:150px">${estCel}</td>
         </tr>`;
