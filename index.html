@@ -21707,8 +21707,8 @@ ${cont.innerHTML}
       rep();
       try {
         const sel = mvSel(b).filter(cu => S.ctas[cu]); if (!S.lin) S.lin = {}; B.n = sel.length;
-        const falta = sel.filter(cu => !(cu in S.lin));
-        for (let i = 0; i < falta.length; i += 4) await Promise.all(falta.slice(i, i + 4).map(async cu => { const r = await supabaseClient.rpc('mayor_clasif_lineas_app', { p_archivo: S.ctas[cu].arch, p_cuenta: cu, p_mes: null }); if (r.error) throw r.error; S.lin[cu] = r.data || []; }));
+        const falta = sel.filter(cu => !(cu in S.lin) || (S.linM && S.linM[cu]));
+        for (let i = 0; i < falta.length; i += 4) await Promise.all(falta.slice(i, i + 4).map(async cu => { const r = await supabaseClient.rpc('mayor_clasif_lineas_app', { p_archivo: S.ctas[cu].arch, p_cuenta: cu, p_mes: null }); if (r.error) throw r.error; S.lin[cu] = r.data || []; if (S.linM) delete S.linM[cu]; }));
         const num = Number(q.replace(/[$\s]/g, '').replace(/,/g, '')), esNum = /^-?\$?\s?[\d,]*\.?\d+$/.test(q.replace(/\s/g, '')) && isFinite(num);
         const pal = q.toLowerCase().split(/\s+/).filter(Boolean), out = [];
         sel.forEach(cu => (S.lin[cu] || []).forEach(x => {
@@ -21725,13 +21725,23 @@ ${cont.innerHTML}
       B.cargando = false;
       if (S.bus && S.bus[k] === B) { if (document.getElementById('mv-bus-' + k)) { try { mvPintar(true); } catch (x) { rep(); } } else rep(); }
     }
+    // Cuentas muy grandes (decenas de miles de líneas, p. ej. IVA en ventas) no se pueden leer completas de una vez: el servidor corta la consulta a los 8 segundos.
+    // Por eso el detalle se lee mes por mes (S.linM guarda qué meses de cada cuenta ya están leídos); si la cuenta ya se leyó completa para otro cuadro, se usa tal cual.
+    async function mvLinMes(cu, ym) {
+      const S = nmE.mv; if (!S.lin) S.lin = {}; if (!S.linM) S.linM = {};
+      if ((cu in S.lin) && !S.linM[cu]) return; // ya está completa
+      if (S.linM[cu] && S.linM[cu].has(ym)) return;
+      const r = await supabaseClient.rpc('mayor_clasif_lineas_app', { p_archivo: S.ctas[cu].arch, p_cuenta: cu, p_mes: ym }); if (r.error) throw r.error;
+      S.lin[cu] = (S.lin[cu] || []).concat(r.data || []); (S.linM[cu] = S.linM[cu] || new Set()).add(ym);
+    }
     async function mvLiAbrir(k, f, cu, m) {
       const S = nmE.mv, b = MV_BLQ.find(x => x.k === k); if (!S || !b) return;
-      if (!S.lin) S.lin = {};
-      S.menu = null; S.li = { k, f, cu, m, mes: m, q: '', sel: new Set(), cargando: !(cu in S.lin), error: '', aviso: '' };
+      if (!S.lin) S.lin = {}; if (!S.linM) S.linM = {};
+      const ym = String(nmE.anio) + '-' + String(m).padStart(2, '0'), listo = ((cu in S.lin) && !S.linM[cu]) || !!(S.linM[cu] && S.linM[cu].has(ym));
+      S.menu = null; S.li = { k, f, cu, m, mes: m, q: '', sel: new Set(), cargando: !listo, error: '', aviso: '' };
       mvPintar(true); mvLiPintar();
-      if (!(cu in S.lin)) {
-        try { const r = await supabaseClient.rpc('mayor_clasif_lineas_app', { p_archivo: S.ctas[cu].arch, p_cuenta: cu, p_mes: null }); if (r.error) throw r.error; S.lin[cu] = r.data || []; }
+      if (!listo) {
+        try { await mvLinMes(cu, ym); }
         catch (er) { if (S.li) S.li.error = (er && er.message) || String(er); }
         if (S.li) { S.li.cargando = false; mvLiPintar(); }
       }
@@ -21777,7 +21787,7 @@ ${cont.innerHTML}
         const { lista, sin, sinV, sinL } = mvLiGrupos(), lis = mvLi(b), q = (L.q || '').toLowerCase(), sg = (b.nat === 'cr' && !b.inv) ? -1 : 1; // signo de la app: débitos positivos y créditos negativos
         const vis = lista.filter(x => (!L.mes || x.m === L.mes) && (!q || (x.comp + ' ' + x.t + ' ' + mvR(x.cr).toFixed(2) + ' ' + mvR(x.db).toFixed(2) + ' ' + mvR(x.v).toFixed(2)).toLowerCase().includes(q)));
         const movida = x => b.modo ? (x.ls.length && x.ls.every(z => lis.find(r => r.comp === z.k && r.f === L.f)) ? lis.find(r => r.comp === x.ls[0].k && r.f === L.f) : null) : lis.find(r => r.c === L.cu && r.m === x.m && r.comp === x.comp && r.f === L.f);
-        const mesesCon = [...new Set(lista.map(x => x.m).concat(sinL.map(x => x.m)))].sort((p, r) => p - r);
+        const mesesCon = (S.linM && S.linM[L.cu]) ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [...new Set(lista.map(x => x.m).concat(sinL.map(x => x.m)))].sort((p, r) => p - r);
         const dest = b.filas.filter(f2 => f2[0] !== L.f).map(f2 => '<option value="' + f2[0] + '">' + e(f2[3] || f2[1]) + '</option>').join('');
         const filas = vis.slice(0, 400).map(x => { const mv = movida(x); return '<tr style="border-bottom:1px solid #ecece8"><td style="padding:2px 6px">' + ('<input type="checkbox" ' + (L.sel.has(x.key) ? 'checked ' : '') + 'onchange="mvLiMarcar(\'' + e(x.key) + '\',this.checked)"' + (mv ? ' title="Ya está movida; márquela para pasarla a otro renglón"' : '') + '>') + '</td><td style="padding:2px 6px">' + F104_MESES[x.m - 1] + ' ' + e(x.d || '') + '</td><td style="padding:2px 6px;white-space:nowrap">' + e(x.comp) + '</td><td style="padding:2px 6px;color:#55554f" title="' + e(x.t || '') + '">' + e(String(x.t || '').slice(0, 70)) + ' <a href="#" onclick="mvLiVer(\'' + e(x.key) + '\');return false" style="color:#55554f;font-weight:700;text-decoration:underline;white-space:nowrap">' + ((L.ab && L.ab.has(x.key)) ? '▾ ocultar ' : '▸ ver ') + x.n + ' línea' + (x.n === 1 ? '' : 's') + '</a>' + (x.cat && x.cat !== 'normal' ? ' <b style="color:#8a5a00;font-weight:600">[' + e(x.cat) + ']</b>' : '') + (mv ? ' <i style="color:#8a8a82">(ya movida a «' + e((b.filas.find(f2 => f2[0] === mv.t) || [])[3] || mv.t) + '»)</i>' : '') + '</td><td style="padding:2px 6px;text-align:right;white-space:nowrap;color:#6b6b63">' + (x.cr ? fmt(x.cr) : '') + '</td><td style="padding:2px 6px;text-align:right;white-space:nowrap;color:#6b6b63">' + (x.db ? fmt(x.db) : '') + '</td><td style="padding:2px 6px;text-align:right;white-space:nowrap">' + fmt(sg * x.v) + '</td></tr>' + ((L.ab && L.ab.has(x.key)) ? x.ls.map(z => { const lk = x.m + '|' + z.k, mvz = lis.find(r => r.comp === z.k && r.f === L.f); return '<tr style="background:#faf9f6;border-bottom:1px dotted #e3e3de"><td style="padding:1px 6px"><input type="checkbox" ' + (L.sel.has(lk) ? 'checked ' : '') + 'onchange="mvLiMarcar(\'' + e(lk) + '\',this.checked)" title="Marcar solo esta línea"></td><td style="padding:1px 6px 1px 18px;color:#6b6b63;white-space:nowrap">' + e(z.d || '') + '</td><td></td><td style="padding:1px 6px;color:#2b2b27;font-size:11px">' + e(z.t || '') + (z.cat && z.cat !== 'normal' ? ' <b style="color:#8a5a00;font-weight:600">[' + e(z.cat) + ']</b>' : '') + (mvz ? ' <i style="color:#8a8a82">(ya movida a «' + e((b.filas.find(f2 => f2[0] === mvz.t) || [])[3] || mvz.t) + '»)</i>' : '') + '</td><td style="padding:1px 6px;text-align:right;white-space:nowrap;color:#6b6b63">' + (z.cr ? fmt(z.cr) : '') + '</td><td style="padding:1px 6px;text-align:right;white-space:nowrap;color:#6b6b63">' + (z.db ? fmt(z.db) : '') + '</td><td style="padding:1px 6px;text-align:right;white-space:nowrap">' + fmt(sg * (b.nat === 'cr' ? z.cr - z.db : z.db - z.cr)) + '</td></tr>'; }).join('') : ''); }).join('');
         // las líneas sin número de comprobante (por ejemplo, asientos de cierre) se muestran una por una, solo para ver el detalle; no se pueden mover
@@ -21803,7 +21813,20 @@ ${cont.innerHTML}
     }
     function mvLiMarcar(key, on) { const S = nmE.mv; if (!S || !S.li) return; if (on) S.li.sel.add(key); else S.li.sel.delete(key); mvLiTotal(); }
     function mvLiVer(key) { const S = nmE.mv; if (!S || !S.li) return; const L = S.li; if (!L.ab) L.ab = new Set(); if (L.ab.has(key)) L.ab.delete(key); else L.ab.add(key); mvLiPintar(); }
-    function mvLiMes(v) { const S = nmE.mv; if (!S || !S.li) return; S.li.mes = Number(v) || 0; mvLiPintar(); }
+    async function mvLiMes(v) {
+      const S = nmE.mv; if (!S || !S.li) return; const L = S.li; L.mes = Number(v) || 0; L.error = '';
+      const parcial = !!(S.linM && S.linM[L.cu]), meses = L.mes ? [L.mes] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+      if (parcial) {
+        const falta = meses.map(mm => String(nmE.anio) + '-' + String(mm).padStart(2, '0')).filter(ym => !S.linM[L.cu].has(ym));
+        if (falta.length) {
+          L.cargando = true; mvLiPintar();
+          try { for (const ym of falta) { if (S.li !== L) return; L.aviso = 'Leyendo el mayor de ' + F104_MESES[Number(ym.slice(5)) - 1] + '…'; mvLiPintar(); await mvLinMes(L.cu, ym); } L.aviso = ''; }
+          catch (er) { L.error = (er && er.message) || String(er); }
+          L.cargando = false;
+        }
+      }
+      if (S.li === L) mvLiPintar();
+    }
     function mvLiBuscar(v) { const S = nmE.mv; if (!S || !S.li) return; S.li.q = String(v || '').trim(); mvLiPintar(); }
     function mvLiPegar() {
       const S = nmE.mv; if (!S || !S.li) return; const ta = document.getElementById('mv-li-pega'); if (!ta) return;
@@ -21854,8 +21877,8 @@ ${cont.innerHTML}
         // La cédula o RUC del cliente sale en el mayor como un número grande con ".00": sirve para ubicar la factura cuando el mayor no trae el número de comprobante del SRI
         const idDe = t => { const ms = String(t || '').match(/\d{1,3}(?:,\d{3})+\.00(?![\d,])/g) || []; for (const q of ms) { const d = q.replace(/[^\d]/g, '').slice(0, -2); if (d.length >= 9) return nk(d); } return ''; };
         const sel = mvSel(b).filter(cu => S.ctas[cu]); if (!S.lin) S.lin = {};
-        const falta = sel.filter(cu => !(cu in S.lin));
-        for (let i = 0; i < falta.length; i += 4) await Promise.all(falta.slice(i, i + 4).map(async cu => { const r = await supabaseClient.rpc('mayor_clasif_lineas_app', { p_archivo: S.ctas[cu].arch, p_cuenta: cu, p_mes: null }); if (r.error) throw r.error; S.lin[cu] = r.data || []; }));
+        const falta = sel.filter(cu => !(cu in S.lin) || (S.linM && S.linM[cu]));
+        for (let i = 0; i < falta.length; i += 4) await Promise.all(falta.slice(i, i + 4).map(async cu => { const r = await supabaseClient.rpc('mayor_clasif_lineas_app', { p_archivo: S.ctas[cu].arch, p_cuenta: cu, p_mes: null }); if (r.error) throw r.error; S.lin[cu] = r.data || []; if (S.linM) delete S.linM[cu]; }));
         let LIs = mvLi(b), n = 0, tot = 0, nPorId = 0; const hallados = new Set();
         const grupos = [];
         sel.forEach(cu => {
@@ -22645,8 +22668,8 @@ ${cont.innerHTML}
       if (!S || S.error) throw new Error((S && S.error) || 'No se pudo leer el mayor.');
       if (!S.ids.length) throw new Error('No hay un mayor contable completo ya resumido para este cliente, año y visita.');
       if (!S.lin) S.lin = {};
-      const sel = mvSel(b), falta = sel.filter(cu => !(cu in S.lin) && S.ctas[cu]);
-      for (let i = 0; i < falta.length; i += 4) await Promise.all(falta.slice(i, i + 4).map(async cu => { const r = await supabaseClient.rpc('mayor_clasif_lineas_app', { p_archivo: S.ctas[cu].arch, p_cuenta: cu, p_mes: null }); if (r.error) throw r.error; S.lin[cu] = r.data || []; }));
+      const sel = mvSel(b), falta = sel.filter(cu => (!(cu in S.lin) || (S.linM && S.linM[cu])) && S.ctas[cu]);
+      for (let i = 0; i < falta.length; i += 4) await Promise.all(falta.slice(i, i + 4).map(async cu => { const r = await supabaseClient.rpc('mayor_clasif_lineas_app', { p_archivo: S.ctas[cu].arch, p_cuenta: cu, p_mes: null }); if (r.error) throw r.error; S.lin[cu] = r.data || []; if (S.linM) delete S.linM[cu]; }));
       const rp = await supabaseClient.rpc('ats_facturas_app', { p_cliente: nmE.cliente, p_anio: anio, p_visita: nmE.visita, p_tipo: cfg.tipo });
       if (rp.error) throw rp.error;
       const rep = rp.data || [];
@@ -22873,7 +22896,7 @@ ${cont.innerHTML}
       const sel = [...new Set(mvSel(MV_BLQ.find(b => b.k === 'ing')))], porArch = {};
       sel.filter(c => S.ctas[c]).forEach(c => { (porArch[S.ctas[c].arch] = porArch[S.ctas[c].arch] || []).push(c); });
       for (const arch of Object.keys(porArch)) { const r = await supabaseClient.rpc('mayor_inv_reiniciar_app', { p_archivo: arch, p_cuentas: porArch[arch] }); if (r.error) { alert('No se pudo reiniciar: ' + r.error.message); return; } }
-      sel.forEach(c => { delete S.cache[c]; }); S.lin = {}; mvPintar();
+      sel.forEach(c => { delete S.cache[c]; }); S.lin = {}; S.linM = {}; mvPintar();
       try { await mvCalcular(nmE.mvTok); } catch (er) { S.error = (er && er.message) || String(er); }
       if (nmE.mv === S && mvEsTab()) mvPintar();
     }
