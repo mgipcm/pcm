@@ -21710,7 +21710,7 @@ ${cont.innerHTML}
       try {
         const sel = mvSel(b).filter(cu => S.ctas[cu]); if (!S.lin) S.lin = {}; B.n = sel.length;
         const falta = sel.filter(cu => !(cu in S.lin) || (S.linM && S.linM[cu]));
-        for (let i = 0; i < falta.length; i += 4) await Promise.all(falta.slice(i, i + 4).map(async cu => { const r = await supabaseClient.rpc('mayor_clasif_lineas_app', { p_archivo: S.ctas[cu].arch, p_cuenta: cu, p_mes: null }); if (r.error) throw r.error; S.lin[cu] = r.data || []; if (S.linM) delete S.linM[cu]; }));
+        for (let i = 0; i < falta.length; i += 4) await Promise.all(falta.slice(i, i + 4).map(async cu => { S.lin[cu] = await mvLinAnio(S, cu); if (S.linM) delete S.linM[cu]; }));
         const num = Number(q.replace(/[$\s]/g, '').replace(/,/g, '')), esNum = /^-?\$?\s?[\d,]*\.?\d+$/.test(q.replace(/\s/g, '')) && isFinite(num);
         const pal = q.toLowerCase().split(/\s+/).filter(Boolean), out = [];
         sel.forEach(cu => (S.lin[cu] || []).forEach(x => {
@@ -21734,7 +21734,7 @@ ${cont.innerHTML}
       if ((cu in S.lin) && !S.linM[cu]) return; // ya está completa
       if (S.linM[cu] && S.linM[cu].has(ym)) return;
       const r = await supabaseClient.rpc('mayor_clasif_lineas_app', { p_archivo: S.ctas[cu].arch, p_cuenta: cu, p_mes: ym }); if (r.error) throw r.error;
-      S.lin[cu] = (S.lin[cu] || []).concat(r.data || []); (S.linM[cu] = S.linM[cu] || new Set()).add(ym);
+      S.lin[cu] = (S.lin[cu] || []).concat(mvLinCat(cu, r.data || [])); (S.linM[cu] = S.linM[cu] || new Set()).add(ym);
     }
     async function mvLiAbrir(k, f, cu, m) {
       const S = nmE.mv, b = MV_BLQ.find(x => x.k === k); if (!S || !b) return;
@@ -21855,6 +21855,16 @@ ${cont.innerHTML}
       L.sel = new Set(); L.aviso = ''; mvLiGuardar(b, nueva);
     }
     // ===== Tarifa 0% sin derecho a crédito tributario: se toma del reporte de ventas (ATS) y se busca por número de factura en el mayor =====
+    // Líneas del mayor de una cuenta: se piden mes por mes (todo el año de una vez agota el tiempo en cuentas grandes) y con la misma clasificación del cuadro
+    function mvLinCat(cu, arr) {
+      const ing = new Set(mvSel(MV_BLQ.find(x => x.k === 'ing')));
+      return arr.map(x => { const c = x.cat; if (c !== 'anulacion' && c !== 'revprov' && !(c === 'reverso' && ing.has(cu))) return x; const n = ing.has(cu) ? (c === 'revprov' ? 'revprov' : 'normal') : 'reverso'; return n === c ? x : Object.assign({}, x, { cat: n }); });
+    }
+    async function mvLinAnio(S, cu) {
+      let ms = [...new Set(((S.cache || {})[cu] || []).map(r => r.anio_mes))].sort(); if (!ms.length) ms = Array.from({ length: 12 }, (_, i) => nmE.anio + '-' + String(i + 1).padStart(2, '0')); const out = ms.map(() => []);
+      for (let i = 0; i < ms.length; i += 3) await Promise.all(ms.slice(i, i + 3).map(async (ym, j) => { const r = await supabaseClient.rpc('mayor_clasif_lineas_app', { p_archivo: S.ctas[cu].arch, p_cuenta: cu, p_mes: ym }); if (r.error) throw r.error; out[i + j] = mvLinCat(cu, r.data || []); }));
+      return [].concat(...out);
+    }
     function mvAutoCaja() {
       const S = nmE.mv, A = S.auto || {}, e = escapeHtml;
       return '<div style="margin:6px 14px;padding:8px 10px;border:1px solid #dcdcd6;background:#faf9f6;border-radius:8px;font-size:12px;color:#4a4a44;line-height:1.5">' + (NM_CTX.v3 ? '<b>Tarifa 0% sin derecho a crédito tributario.</b> Esta pestaña es solo de libros (mayor contable). Aquí se separan del mayor las facturas sin IVA, usando el reporte de ventas subido solo para ubicarlas; la comparación contra el reporte y el formulario 104 está en «Comparativos». Se aplica sola la primera vez; puede repetirlo cuando cambie el reporte o las cuentas.' : '<b>Tarifa 0% sin derecho a crédito tributario.</b> La aplicación toma del reporte de ventas (ATS) subido las facturas que no generan IVA, las busca en las cuentas marcadas del mayor (por número de factura o, si el mayor no lo trae, por el número final del documento o por cédula o RUC del cliente, siempre con el mismo valor) y las pasa al renglón de tarifa 0% sin derecho a crédito: dejan de contar en la tarifa 15%. Se aplica sola la primera vez; puede repetirlo cuando cambie el reporte o las cuentas.') + ''
@@ -21880,7 +21890,7 @@ ${cont.innerHTML}
         const idDe = t => { const ms = String(t || '').match(/\d{1,3}(?:,\d{3})+\.00(?![\d,])/g) || []; for (const q of ms) { const d = q.replace(/[^\d]/g, '').slice(0, -2); if (d.length >= 9) return nk(d); } return ''; };
         const sel = mvSel(b).filter(cu => S.ctas[cu]); if (!S.lin) S.lin = {};
         const falta = sel.filter(cu => !(cu in S.lin) || (S.linM && S.linM[cu]));
-        for (let i = 0; i < falta.length; i += 4) await Promise.all(falta.slice(i, i + 4).map(async cu => { const r = await supabaseClient.rpc('mayor_clasif_lineas_app', { p_archivo: S.ctas[cu].arch, p_cuenta: cu, p_mes: null }); if (r.error) throw r.error; S.lin[cu] = r.data || []; if (S.linM) delete S.linM[cu]; }));
+        for (let i = 0; i < falta.length; i += 4) await Promise.all(falta.slice(i, i + 4).map(async cu => { S.lin[cu] = await mvLinAnio(S, cu); if (S.linM) delete S.linM[cu]; }));
         let LIs = mvLi(b), n = 0, tot = 0, nPorId = 0; const hallados = new Set();
         const grupos = [];
         sel.forEach(cu => {
@@ -22682,7 +22692,7 @@ ${cont.innerHTML}
       if (!S.ids.length) throw new Error('No hay un mayor contable completo ya resumido para este cliente, año y visita.');
       if (!S.lin) S.lin = {};
       const sel = mvSel(b), falta = sel.filter(cu => (!(cu in S.lin) || (S.linM && S.linM[cu])) && S.ctas[cu]);
-      for (let i = 0; i < falta.length; i += 4) await Promise.all(falta.slice(i, i + 4).map(async cu => { const r = await supabaseClient.rpc('mayor_clasif_lineas_app', { p_archivo: S.ctas[cu].arch, p_cuenta: cu, p_mes: null }); if (r.error) throw r.error; S.lin[cu] = r.data || []; if (S.linM) delete S.linM[cu]; }));
+      for (let i = 0; i < falta.length; i += 4) await Promise.all(falta.slice(i, i + 4).map(async cu => { S.lin[cu] = await mvLinAnio(S, cu); if (S.linM) delete S.linM[cu]; }));
       const rp = await supabaseClient.rpc('ats_facturas_app', { p_cliente: nmE.cliente, p_anio: anio, p_visita: nmE.visita, p_tipo: cfg.tipo });
       if (rp.error) throw rp.error;
       const rep = rp.data || [];
