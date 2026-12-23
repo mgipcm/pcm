@@ -3846,13 +3846,15 @@ body.menu-fijo #tablero-inicio { left:0 !important; }
         { sumaria: 'AA', id: 'concil', nombre: 'AA Efectivo y equivalentes de efectivo' },
         { sumaria: 'AF', id: 'import2', nombre: 'AF Inventarios' },
         { sumaria: 'AH', id: 'impuestos2', nombre: 'AH Activos por impuestos corrientes' },
+        { sumaria: 'AH', id: 'impuestos', nombre: 'AH Activos por impuestos corrientes (versión anterior)' },
         { sumaria: 'AO', id: 'ppe', nombre: 'AO Propiedad, planta y equipo' },
         { sumaria: 'AOO', id: 'arrend', nombre: 'AOO Activos por derecho de uso y pasivos por arrendamiento' }
       ]
     };
     EXTRAS_ANALISIS['pasivos'] = [
       { sumaria: 'PB', id: 'obligaciones', nombre: 'PB Obligaciones financieras' },
-      { sumaria: 'PH', id: 'pasivosimp2', nombre: 'PH Pasivos por impuestos corrientes' }
+      { sumaria: 'PH', id: 'pasivosimp2', nombre: 'PH Pasivos por impuestos corrientes' },
+      { sumaria: 'PH', id: 'pasivosimp', nombre: 'PH Pasivos por impuestos corrientes (versión anterior)' }
     ];
     EXTRAS_ANALISIS['ingresos'] = [
       { sumaria: 'RA', id: 'ingresos', nombre: 'RA Ingresos ordinarios' },
@@ -17016,11 +17018,11 @@ ${cont.innerHTML}
       { clave: 'import2', nombre: '     ↳ 2. Análisis Claves › Activos › AF Inventarios', btn: 'nav-cuenta-extra-activos-import2', defecto: false },
       { clave: 'nomina', nombre: '     ↳ 2. Análisis Claves › Costos y gastos › RC01 Nómina (prueba)', btn: 'nav-cuenta-extra-costos-gastos-nomina', defecto: false },
       { clave: 'nomina2', nombre: '     ↳ 2. Análisis Claves › Costos y gastos › RC01 Nómina – versión nueva (prueba)', btn: 'nav-cuenta-extra-costos-gastos-nomina2', defecto: false },
-      { clave: 'impuestos', nombre: '     ↳ 2. Análisis Claves › Activos › AH Activos por impuestos corrientes (versión anterior, desactivada)', btn: 'nav-cuenta-extra-activos-impuestos', defecto: false },
+      { clave: 'impuestos', nombre: '     ↳ 2. Análisis Claves › Activos › AH Activos por impuestos corrientes (versión anterior)', btn: 'nav-cuenta-extra-activos-impuestos', defecto: false },
       { clave: 'impuestos2', nombre: '     ↳ 2. Análisis Claves › Activos › AH Activos por impuestos corrientes', btn: 'nav-cuenta-extra-activos-impuestos2', defecto: false },
       { clave: 'ppe', nombre: '     ↳ 2. Análisis Claves › Activos › AO Propiedad, planta y equipo', btn: 'nav-cuenta-extra-activos-ppe', defecto: false },
       { clave: 'obligaciones', nombre: '     ↳ 2. Análisis Claves › Pasivos › PB Obligaciones financieras', btn: 'nav-cuenta-extra-pasivos-obligaciones', defecto: false },
-      { clave: 'pasivosimp', nombre: '     ↳ 2. Análisis Claves › Pasivos › PH Pasivos por impuestos corrientes (versión anterior, desactivada)', btn: 'nav-cuenta-extra-pasivos-pasivosimp', defecto: false },
+      { clave: 'pasivosimp', nombre: '     ↳ 2. Análisis Claves › Pasivos › PH Pasivos por impuestos corrientes (versión anterior)', btn: 'nav-cuenta-extra-pasivos-pasivosimp', defecto: false },
       { clave: 'pasivosimp2', nombre: '     ↳ 2. Análisis Claves › Pasivos › PH Pasivos por impuestos corrientes', btn: 'nav-cuenta-extra-pasivos-pasivosimp2', defecto: false },
       { clave: 'ingresos', nombre: '     ↳ 2. Análisis Claves › Ingresos › RA Ingresos ordinarios', btn: 'nav-cuenta-extra-ingresos-ingresos', defecto: false },
       { clave: 'ingresos2', nombre: '     ↳ 2. Análisis Claves › Ingresos › RA Ingresos ordinarios – versión nueva (prueba)', btn: 'nav-cuenta-extra-ingresos-ingresos2', defecto: false },
@@ -20817,7 +20819,7 @@ ${cont.innerHTML}
         { n: 'Documentos del ISD', req: false, et: ['Documentos del ISD (pago y partida arancelaria)'] }
       ], tabs: [['programa', 'Programa'], ['subir', 'Subir información'], ['resultado', 'Resultado del análisis – Claude'], ['movs', 'Movimientos mensuales'], ['comptxt', 'Compras archivo TXT'], ['f104', 'Anexo IVA (formulario 104)'], ['cuadres', 'Resumen de cuadres y cruces'], ['conclusiones', 'Conclusiones de la cuenta']], sum: 'AH', hoja: 'impuestos', titulo: '2. AH Activos por impuestos corrientes', subtit: 'Análisis guiado por el programa de auditoría: Claude arma el movimiento de las cuentas de impuestos y los cruces con los formularios 104, el ATS y las retenciones; el auditor revisa.', nombre: 'AH - Activos por impuestos corrientes', ref: 'AH · Impuestos corrientes', corto: 'Impuestos corrientes', txtSubir: 'Aquí se sube todo en un solo pedido: los mayores contables de IVA en compras, retenciones de IVA y retenciones de renta recibidas (y de ISD si hay), los formularios 104 de cada mes, el ATS de cada mes (PDF, XML, Excel o TXT; si son los 12 meses, súbalos todos juntos o en un solo zip), los comprobantes de retención del SRI o el formulario 103, y la declaración de renta del año anterior. Claude lo lee junto y las demás pestañas leen de aquí. Cuando el pedido pase a "hecho", presiona «Actualizar».' }
     };
-    NM_CFGS.impuestos2 = Object.assign({}, NM_CFGS.impuestos, { v3: true, tab0: 'programa', tabs: [['programa', 'Programa'], ['ivac', 'IVA en compras'], ['retiva', 'Retenciones de IVA recibidas'], ['resultado', 'Análisis anterior']], titulo: '2. AH Activos por impuestos corrientes', subtit: 'Versión nueva en prueba: el programa sigue igual; la información se sube y se procesa dentro de cada rubro. Primer rubro: IVA en compras, en cinco pasos.', nombre: 'AH - Activos por impuestos corrientes (versión nueva)', ref: 'AH · Impuestos corrientes (nueva)' });
+    NM_CFGS.impuestos2 = Object.assign({}, NM_CFGS.impuestos, { v3: true, tab0: 'programa', tabs: [['programa', 'Programa'], ['ivac', 'IVA en compras'], ['retiva', 'Retenciones de IVA recibidas']], titulo: '2. AH Activos por impuestos corrientes', subtit: 'Versión nueva en prueba: el programa sigue igual; la información se sube y se procesa dentro de cada rubro. Primer rubro: IVA en compras, en cinco pasos.', nombre: 'AH - Activos por impuestos corrientes (versión nueva)', ref: 'AH · Impuestos corrientes (nueva)' });
     NM_CFGS.pasivosimp = { cob: [
         { n: 'Mayor contable (completo o por cuenta)', req: true, et: ['Mayor contable completo', 'Mayor de IVA en ventas por pagar', 'Mayor de retenciones de IVA por pagar', 'Mayor de retenciones en la fuente por pagar'] },
         { n: 'Declaraciones de retenciones en la fuente (formulario 103)', req: true, et: ['Formulario 103 (retenciones en la fuente)'] },
@@ -20829,7 +20831,7 @@ ${cont.innerHTML}
         { n: 'Comprobantes de pago al SRI', req: false, et: ['Comprobantes de pago al SRI'] },
         { n: 'Impuesto a la renta (formulario 101)', req: false, et: ['Declaración de impuesto a la renta (Formulario 101)'] }
       ], tabs: [['programa', 'Programa'], ['subir', 'Subir información'], ['resultado', 'Resultado del análisis – Claude'], ['movs', 'Movimientos mensuales'], ['f103', 'Anexo retenciones (formulario 103) – Impuesto a la renta'], ['f104', 'Anexo IVA (formulario 104) – Retenciones de IVA'], ['conclusiones', 'Conclusiones de la cuenta']], sum: 'PH', hoja: 'pasivosimp', titulo: '2. PH Pasivos por impuestos corrientes', subtit: 'Análisis guiado por el programa de auditoría: Claude arma el movimiento de las cuentas de pasivo por impuestos (IVA en ventas, retenciones de IVA y retenciones en la fuente por pagar) y los cruces con los formularios 103, el ATS y los mayores; el auditor revisa.', nombre: 'PH - Pasivos por impuestos corrientes', ref: 'PH · Pasivos por impuestos', corto: 'Pasivos por impuestos', txtSubir: 'Aquí se sube todo en un solo pedido: los mayores contables de las cuentas de pasivo por impuestos (IVA en ventas, retenciones de IVA y retenciones en la fuente por pagar), los formularios 103 y 104 de cada mes, el ATS de cada mes (PDF, XML, Excel o TXT; si son los 12 meses, súbalos todos juntos o en un solo zip), los comprobantes de retención emitidos y los pagos al SRI. Claude lo lee junto y las demás pestañas leen de aquí. Cuando el pedido pase a "hecho", presiona «Actualizar».' };
-    NM_CFGS.pasivosimp2 = Object.assign({}, NM_CFGS.pasivosimp, { v3: true, tab0: 'programa', tabs: [['programa', 'Programa'], ['ivven', 'IVA en ventas'], ['retef', 'Retenciones de IVA efectuadas'], ['retir', 'Retenciones de IR efectuadas'], ['resultado', 'Análisis anterior']], titulo: '2. PH Pasivos por impuestos corrientes', subtit: 'El programa de auditoría guía el análisis; la información se sube y se procesa dentro de cada rubro: IVA en ventas, retenciones de IVA efectuadas y retenciones de IR efectuadas.', nombre: 'PH - Pasivos por impuestos corrientes', ref: 'PH · Pasivos por impuestos' });
+    NM_CFGS.pasivosimp2 = Object.assign({}, NM_CFGS.pasivosimp, { v3: true, tab0: 'programa', tabs: [['programa', 'Programa'], ['ivven', 'IVA en ventas'], ['retef', 'Retenciones de IVA efectuadas'], ['retir', 'Retenciones de IR efectuadas']], titulo: '2. PH Pasivos por impuestos corrientes', subtit: 'El programa de auditoría guía el análisis; la información se sube y se procesa dentro de cada rubro: IVA en ventas, retenciones de IVA efectuadas y retenciones de IR efectuadas.', nombre: 'PH - Pasivos por impuestos corrientes', ref: 'PH · Pasivos por impuestos' });
     NM_CFGS.ingresos = { cob: [
         { n: 'Mayor contable (completo o por cuenta)', req: true, et: ['Mayor contable completo', 'Mayor de ingresos'] },
         { n: 'Reporte de ventas (facturas y notas de crédito)', req: true, et: ['Reporte de ventas'] },
