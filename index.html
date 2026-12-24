@@ -3866,8 +3866,8 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       { sumaria: 'PH', id: 'pasivosimp', nombre: 'PH Pasivos por impuestos corrientes (versión anterior)' }
     ];
     EXTRAS_ANALISIS['ingresos'] = [
-      { sumaria: 'RA', id: 'ingresos', nombre: 'RA Ingresos ordinarios' },
-      { sumaria: 'RA', id: 'ingresos2', nombre: 'RA Ingresos ordinarios – versión nueva (prueba)' }
+      { sumaria: 'RA', id: 'ingresos2', nombre: 'RA Ingresos ordinarios' },
+      { sumaria: 'RA', id: 'ingresos', nombre: 'RA Ingresos ordinarios (versión anterior)' }
     ];
     EXTRAS_ANALISIS['costos-gastos'] = [
       { sumaria: 'RB', id: 'costoventas', nombre: 'RB Costo de ventas', abrir: 'abrirCostoVentas()' },
@@ -14597,8 +14597,8 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       if (clave === 'pasivosimp') return 'PH Pasivos por impuestos corrientes (versión anterior) › Conclusiones de la cuenta';
       if (clave === 'pasivosimp2') return 'PH Pasivos por impuestos corrientes › Conclusiones de la cuenta';
       if (clave === 'ppe') return 'AO Propiedad, planta y equipo › Conclusiones de la cuenta';
-      if (clave === 'ingresos') return 'RA Ingresos ordinarios › Conclusiones de la cuenta';
-      if (clave === 'ingresos2') return 'RA Ingresos ordinarios – versión nueva (prueba) › Conclusiones de la cuenta';
+      if (clave === 'ingresos') return 'RA Ingresos ordinarios (versión anterior) › Conclusiones de la cuenta';
+      if (clave === 'ingresos2') return 'RA Ingresos ordinarios › Conclusiones de la cuenta';
       for (const r of Object.values(RUBROS_ANALISIS)) {
         const c = r.cuentas.find(x => x.clave === clave);
         if (c) return c.nombre;
@@ -17031,8 +17031,8 @@ ${cont.innerHTML}
       { clave: 'obligaciones', nombre: '     ↳ 2. Análisis Claves › Pasivos › PB Obligaciones financieras', btn: 'nav-cuenta-extra-pasivos-obligaciones', defecto: false },
       { clave: 'pasivosimp', nombre: '     ↳ 2. Análisis Claves › Pasivos › PH Pasivos por impuestos corrientes (versión anterior)', btn: 'nav-cuenta-extra-pasivos-pasivosimp', defecto: false },
       { clave: 'pasivosimp2', nombre: '     ↳ 2. Análisis Claves › Pasivos › PH Pasivos por impuestos corrientes', btn: 'nav-cuenta-extra-pasivos-pasivosimp2', defecto: false },
-      { clave: 'ingresos', nombre: '     ↳ 2. Análisis Claves › Ingresos › RA Ingresos ordinarios', btn: 'nav-cuenta-extra-ingresos-ingresos', defecto: false },
-      { clave: 'ingresos2', nombre: '     ↳ 2. Análisis Claves › Ingresos › RA Ingresos ordinarios – versión nueva (prueba)', btn: 'nav-cuenta-extra-ingresos-ingresos2', defecto: false },
+      { clave: 'ingresos', nombre: '     ↳ 2. Análisis Claves › Ingresos › RA Ingresos ordinarios (versión anterior)', btn: 'nav-cuenta-extra-ingresos-ingresos', defecto: false },
+      { clave: 'ingresos2', nombre: '     ↳ 2. Análisis Claves › Ingresos › RA Ingresos ordinarios', btn: 'nav-cuenta-extra-ingresos-ingresos2', defecto: false },
       { clave: 'gastos', nombre: '     ↳ 2. Análisis Claves › Costos y gastos › RC02 Gastos (prueba)', btn: 'nav-cuenta-extra-costos-gastos-gastos', defecto: false },
       { clave: 'concil', nombre: '     ↳ 2. Análisis Claves › Activos › AA Efectivo y equivalentes de efectivo (hojas Bancos y Equivalentes)', btn: 'nav-cuenta-extra-activos-concil', defecto: false },
       { clave: 'visitas', nombre: '1b) Auditoría/Planificación › Visitas (Calendario)', btn: 'nav-visitas' },
@@ -20846,8 +20846,8 @@ ${cont.innerHTML}
         { n: 'ATS (anexo transaccional)', req: false, et: ['ATS (anexo transaccional)'] },
         { n: 'Facturas y notas de crédito de ventas (muestra)', req: false, et: ['Facturas y notas de crédito de ventas'] },
         { n: 'Contratos con clientes', req: false, et: ['Contratos con clientes'] }
-      ], tabs: [['programa', 'Programa'], ['subir', 'Subir información'], ['resultado', 'Resultado del análisis – Claude'], ['movs', 'Movimientos mensuales'], ['repventas', 'Reporte de ventas'], ['conclusiones', 'Conclusiones de la cuenta']], tab0: 'movs', sum: 'RA', hoja: 'ingresos', titulo: '2. RA Ingresos ordinarios', subtit: 'Análisis guiado por el programa de auditoría: la aplicación arma el movimiento mensual de los ingresos desde el mayor y el balance, y Claude hace la revisión de fondo; el auditor revisa.', nombre: 'RA - Ingresos ordinarios', ref: 'RA · Ingresos ordinarios', corto: 'Ingresos ordinarios', txtSubir: 'Aquí se sube todo en un solo pedido: el mayor contable de las cuentas de ingresos, el reporte de ventas de todos los meses, los formularios 104 y, si hay, el ATS, facturas y notas de crédito de muestra y contratos con clientes. Claude lo lee junto y las demás pestañas leen de aquí. Cuando el pedido pase a "hecho", presiona «Actualizar».' };
-    NM_CFGS.ingresos2 = Object.assign({}, NM_CFGS.ingresos, { v3: true, tab0: 'programa', tabs: [['programa', 'Programa'], ['ingv', 'Ingresos ordinarios']], titulo: '2. RA Ingresos ordinarios – versión nueva (prueba)', subtit: 'Versión nueva en prueba: el programa sigue igual; la información se sube y se procesa dentro de cada paso: movimiento de los libros, reporte de ventas, formulario 104 y comparativos con el análisis de Claude.', nombre: 'RA - Ingresos ordinarios (versión nueva)', ref: 'RA · Ingresos ordinarios (nueva)' });
+      ], tabs: [['programa', 'Programa'], ['subir', 'Subir información'], ['resultado', 'Resultado del análisis – Claude'], ['movs', 'Movimientos mensuales'], ['repventas', 'Reporte de ventas'], ['conclusiones', 'Conclusiones de la cuenta']], tab0: 'movs', sum: 'RA', hoja: 'ingresos', titulo: '2. RA Ingresos ordinarios (versión anterior)', subtit: 'Análisis guiado por el programa de auditoría: la aplicación arma el movimiento mensual de los ingresos desde el mayor y el balance, y Claude hace la revisión de fondo; el auditor revisa.', nombre: 'RA - Ingresos ordinarios', ref: 'RA · Ingresos ordinarios', corto: 'Ingresos ordinarios', txtSubir: 'Aquí se sube todo en un solo pedido: el mayor contable de las cuentas de ingresos, el reporte de ventas de todos los meses, los formularios 104 y, si hay, el ATS, facturas y notas de crédito de muestra y contratos con clientes. Claude lo lee junto y las demás pestañas leen de aquí. Cuando el pedido pase a "hecho", presiona «Actualizar».' };
+    NM_CFGS.ingresos2 = Object.assign({}, NM_CFGS.ingresos, { v3: true, tab0: 'programa', tabs: [['programa', 'Programa'], ['ingv', 'Ingresos ordinarios']], titulo: '2. RA Ingresos ordinarios', subtit: 'El programa de auditoría guía el análisis; la información se sube y se procesa dentro de cada paso: movimiento de los libros, reporte de ventas, formulario 104 y comparativos con el análisis de Claude.', nombre: 'RA - Ingresos ordinarios', ref: 'RA · Ingresos ordinarios' });
     NM_CFGS.obligaciones = { cob: [
         { n: 'Mayor contable completo (se carga en la pantalla Mayor contable)', req: true, et: ['Mayor contable completo'] },
         { n: 'Tablas de amortización de cada crédito', req: true, et: ['Tabla de amortización'] },
@@ -23237,7 +23237,7 @@ ${cont.innerHTML}
         ivcomp: ['Comparativos de las retenciones de IR efectuadas', 'Libros, ATS y formulario 103, mes por mes. Abajo, Claude explica de qué son las diferencias.'] };
       const TG = { movs: ['Movimiento de los ingresos ordinarios según los libros', 'El mayor contable se carga en la pantalla «Mayor contable». Aquí se arma, mes a mes, el movimiento de las cuentas de ingresos (facturación, ajustes, provisiones y tarifa 0%), con su detalle y reclasificaciones.'],
         ats: ['Reporte de ventas del cliente', 'Elija los Excel de ventas que entrega el cliente (facturas y notas de crédito; puede ser varios) y presione «Procesar»: se resumen por mes las ventas con tarifa 15%, tarifa 0% y el IVA.'],
-        f104: ['Declaraciones de IVA (formulario 104)', 'Elija los formularios 104 (PDF) y presione «Procesar»: la aplicación lee las casillas de ventas 411, 412 y 435 (tarifa 15%), 413 a 418 (tarifa 0%), la 419 (total de ventas) y la 429 (IVA generado).'],
+        f104: ['Declaraciones de IVA (formulario 104)', 'Elija los formularios 104 (PDF) y presione «Procesar»: la aplicación lee las casillas de ventas 411, 412 y 435 (tarifa 15%), 413 a 418 (tarifa 0%), la 444 (reembolsos como intermediario), la 419 (total de ventas) y la 429 (IVA generado).'],
         ivcomp: ['Comparativos de los ingresos ordinarios', 'Libros, reporte de ventas y formulario 104, mes a mes. Abajo, Claude explica de qué son las diferencias; también puede bajar todo a Excel.'] };
       const T = ({ retiva: TR, ivven: TV, retef: TE, retir: TI, ingv: TG }[ivGrp()] || T0)[act];
       const pend = ivE.pend[act] || [], pb = pend.length ? '<div style="margin-top:6px">' + pend.map((f, i) => '<span class="ivch">' + e(f.name) + ' <small style="color:#8a8a82">' + tamanoLegible(f.size) + '</small><a title="Quitar" onclick="ivQuitar(\'' + act + '\',' + i + ')">✕</a></span>').join('') + '</div>' : '';
@@ -23684,7 +23684,7 @@ ${cont.innerHTML}
         + '<div style="margin:6px 14px 16px;border-top:1px solid #e4e4de;padding-top:12px"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:8px"><div><div style="font-size:15px;font-weight:800;color:#2b2b27">Análisis de Claude: de qué son las diferencias</div><div style="font-size:12px;color:#6b6b63;margin-top:2px;line-height:1.5">Claude cruza las tres fuentes mes por mes, explica cada diferencia (comprobante por comprobante cuando es posible) y deja lo que falta del cliente.' + (estP ? ' <b>Pedido: ' + e(estP) + '.</b>' : '') + '</div></div><div style="display:flex;gap:8px;flex-wrap:wrap">' + '<button type="button" class="ivb" onclick="ivRecargarRes()">↻ Actualizar</button><button type="button" class="ivb pri" onclick="ivPedirAnalisis()">Pedir análisis a Claude</button></div></div>' + analisis + '</div>';
     }
 
-    // ===== RA Ingresos ordinarios – VERSIÓN NUEVA (PRUEBA): libros, reporte de ventas, formulario 104 y comparativos =====
+    // ===== RA Ingresos ordinarios – libros, reporte de ventas, formulario 104 y comparativos =====
     function ingDeMov() {
       const S = nmE.mv; if (!S || !S.cargado || S.error || S.busy || !S.ids.length) return null;
       if (S.key !== ivKey()) return null;
@@ -23773,24 +23773,24 @@ ${cont.innerHTML}
       }
       totalFila(wr, 17, 5, 16, [2, 3, 4, 5, 6]); wr.getCell(17, 2).numFmt = '0';
       // 4. Formulario 104
-      const w4 = hoja('Formulario 104', 'Ventas declaradas en el formulario 104, por mes', ['Mes', '411', '412', '435', 'Base 15% (B + C + D)', '413', '414', '415', '416', '417', '418', 'Base 0% (F a K)', '419 (total declarado)', 'Suma 411 a 418 (E + L)', '429 (IVA generado)'], [12]);
+      const w4 = hoja('Formulario 104', 'Ventas declaradas en el formulario 104, por mes', ['Mes', '411', '412', '435', 'Base 15% (B + C + D)', '413', '414', '415', '416', '417', '418', 'Base 0% (F a K + 444)', '419 (total declarado)', 'Suma 411 a 418 y 444 (E + L)', '429 (IVA generado)', '444 (reembolsos como intermediario, valor neto)'], [12]);
       for (let m = 1; m <= 12; m++) {
         const d = F4 && F4[m] || {}, rr = 4 + m, hay = Object.keys(d).some(k => has(d[k])); poner(w4, rr, 1, MES[m - 1], false);
-        const col = { '411': 2, '412': 3, '435': 4, '413': 6, '414': 7, '415': 8, '416': 9, '417': 10, '418': 11, '419': 13, '429': 15 };
+        const col = { '411': 2, '412': 3, '435': 4, '413': 6, '414': 7, '415': 8, '416': 9, '417': 10, '418': 11, '419': 13, '429': 15, '444': 16 };
         Object.keys(col).forEach(q => poner(w4, rr, col[q], hay && has(d[q]) ? R2(d[q]) : null));
-        if (hay) { poner(w4, rr, 5, { formula: 'SUM(B' + rr + ':D' + rr + ')' }); poner(w4, rr, 12, { formula: 'SUM(F' + rr + ':K' + rr + ')' }); poner(w4, rr, 14, { formula: 'E' + rr + '+L' + rr }); }
+        if (hay) { poner(w4, rr, 5, { formula: 'SUM(B' + rr + ':D' + rr + ')' }); poner(w4, rr, 12, { formula: 'SUM(F' + rr + ':K' + rr + ')+P' + rr }); poner(w4, rr, 14, { formula: 'E' + rr + '+L' + rr }); }
         else [5, 12, 14].forEach(c => poner(w4, rr, c, null));
       }
-      totalFila(w4, 17, 5, 16, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+      totalFila(w4, 17, 5, 16, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
       // 5. Comparativos
       const wc = wb.addWorksheet('Comparativos', { views: [{ state: 'frozen', xSplit: 1, ySplit: 3 }] });
       wc.getCell('A1').value = 'Comparativos de los ingresos ordinarios: libros, reporte de ventas y formulario 104'; wc.getCell('A1').font = { bold: true, size: 13 };
       wc.getCell('A2').value = cli + ' · Año ' + nmE.anio + ' · Visita ' + nmE.visita + ' · diferencias mayores a 0.50 se marcan «con diferencias»'; wc.getCell('A2').font = { size: 9, color: { argb: 'FF6B7280' } };
       wc.getColumn(1).width = 14; for (let c = 2; c <= 8; c++) wc.getColumn(c).width = 18; wc.getColumn(8).width = 18;
       const BL = [
+        ['Total de ventas (tarifa 15% más tarifa 0%)', m => 'Libros!D' + (4 + m) + '+Libros!G' + (4 + m) + '+Libros!J' + (4 + m), m => "'Reporte de ventas'!F" + (4 + m), m => "'Formulario 104'!N" + (4 + m), 'Formulario 104 (411 a 418 + 444)'],
         ['Base de ventas con tarifa 15%', m => 'Libros!D' + (4 + m), m => "'Reporte de ventas'!C" + (4 + m), m => "'Formulario 104'!E" + (4 + m), 'Formulario 104 (411 + 412 + 435)'],
-        ['Base de ventas con tarifa 0%', m => 'Libros!G' + (4 + m) + '+Libros!J' + (4 + m), m => "'Reporte de ventas'!D" + (4 + m), m => "'Formulario 104'!L" + (4 + m), 'Formulario 104 (413 a 418)'],
-        ['Total de ventas (tarifa 15% más tarifa 0%)', m => 'Libros!D' + (4 + m) + '+Libros!G' + (4 + m) + '+Libros!J' + (4 + m), m => "'Reporte de ventas'!F" + (4 + m), m => "'Formulario 104'!N" + (4 + m), 'Formulario 104 (411 a 418)']
+        ['Base de ventas con tarifa 0%', m => 'Libros!G' + (4 + m) + '+Libros!J' + (4 + m), m => "'Reporte de ventas'!D" + (4 + m), m => "'Formulario 104'!L" + (4 + m), 'Formulario 104 (413 a 418 + 444)']
       ];
       let rc = 4;
       BL.forEach((q, qi) => {
@@ -23880,6 +23880,7 @@ ${cont.innerHTML}
     const IV_PT_ACT = { movs: ['Movimiento (libros)', 'table.mvt', 'Movimiento'], ats: ['ATS y anexos', 'table.f104', 'ATS'], f104: ['Formulario 104', 'table.f104', 'F104'], f103: ['Formulario 103', 'table.f103t', 'F103'], ivcomp: ['Comparativos', '', 'Comparativo'] };
     function ivExcelAct(act) {
       if (act === 'ivcomp') { ivExcelComp(); return; }
+      if (ivGrp() === 'ingv') { ingExcel(); return; }
       const A = IV_PT_ACT[act]; if (!A) return;
       const g = ivGrp(), nom = IV_PT_GRP[g] || 'Impuestos';
       if (!$im('nm-panel').querySelector(A[1])) { alert('Todavía no hay datos en esta pantalla para bajar (' + A[0] + '). Cargue la información o espere a que termine de cargar.'); return; }
