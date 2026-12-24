@@ -21580,6 +21580,7 @@ ${cont.innerHTML}
         } while (S.otra && tok === nmE.mvTok);
       } catch (er) { S.errores = (S.errores || []).concat([(er && er.message) || String(er)]); }
       S.busy = false; S.total = 0;
+      try { if (tok === nmE.mvTok && mvBlqVis().some(x => x.k === 'ing')) mvBuscarFacturas(); } catch (x) { }
       if (tok === nmE.mvTok && mvEsTab()) mvPintar(true);
       if (tok === nmE.mvTok && nmE.tab === 'f104') f104Pintar(true);
       if (tok === nmE.mvTok && (nmE.tab === 'f103' || nmE.tab === 'ivcomp')) f103Repintar(true);
@@ -21871,6 +21872,31 @@ ${cont.innerHTML}
       let ms = [...new Set(((S.cache || {})[cu] || []).map(r => r.anio_mes))].sort(); if (!ms.length) ms = Array.from({ length: 12 }, (_, i) => nmE.anio + '-' + String(i + 1).padStart(2, '0')); const out = ms.map(() => []);
       for (let i = 0; i < ms.length; i += 2) await Promise.all(ms.slice(i, i + 2).map(async (ym, j) => { const r = await supabaseClient.rpc('mayor_clasif_lineas_app', { p_archivo: S.ctas[cu].arch, p_cuenta: cu, p_mes: ym }); if (r.error) throw r.error; out[i + j] = mvLinCat(cu, r.data || []); }));
       return [].concat(...out);
+    }
+    // Busca en todo el mayor cuentas que NO son de ingresos pero reciben facturas de venta (reembolsos, valores por cuenta de terceros, etc.) para avisarlo en el cuadro de ingresos
+    async function mvBuscarFacturas() {
+      const S = nmE.mv; if (!S || S.fact || S.factBusy || !S.ids.length) return;
+      const tok = nmE.mvTok; S.factBusy = true; const acc = {};
+      try {
+        for (const arch of S.ids) {
+          let d = 0, mx = null;
+          while (mx === null || d <= mx) {
+            if (tok !== nmE.mvTok) { S.factBusy = false; return; }
+            const r = await supabaseClient.rpc('mayor_cuentas_facturas_app', { p_archivo: arch, p_desde: d, p_hasta: d + 11 }); if (r.error) throw r.error;
+            if (!r.data) break; mx = Number(r.data.max); (r.data.filas || []).forEach(x => { acc[x.c] = (acc[x.c] || 0) + Number(x.n); }); d += 12;
+          }
+        }
+        S.fact = Object.keys(acc).map(c => ({ c, n: acc[c] }));
+      } catch (er) { S.fact = []; }
+      S.factBusy = false; if (tok === nmE.mvTok && mvEsTab()) mvPintar(true);
+    }
+    function mvAvisoFact(b) {
+      const S = nmE.mv; if (!S || !S.fact) return '';
+      const sel = new Set(mvSel(b)), e = escapeHtml;
+      const l = S.fact.filter(x => x.n >= 5 && !sel.has(x.c) && /^[23]/.test(x.c) && S.ctas[x.c] && !/iva|i\.\s*v\.\s*a|impuesto|retenc|anticip/i.test(S.ctas[x.c].nombre || '')).sort((p, q) => q.n - p.n);
+      if (!l.length) return '';
+      return '<div style="margin:6px 14px;padding:8px 12px;border:1px solid #d6d6d0;border-radius:8px;background:#f1f1ec;font-size:12px;color:#3f3f3a;line-height:1.5"><b>Cuentas del mayor con facturas de venta que no están en este cuadro.</b> Si el reporte de ventas las incluye (por ejemplo, reembolsos o valores por cuenta de terceros), agréguelas para que los libros cuadren con el reporte; si no corresponden, ignore este aviso.'
+        + l.map(x => '<div style="display:flex;align-items:center;gap:10px;margin-top:4px"><span style="flex:1">' + e(x.c) + ' ' + e(S.ctas[x.c].nombre || '') + ' <span style="color:#7a7a72">(' + x.n + ' líneas de facturas)</span></span><button type="button" onclick="mvToggle(\'ing\',\'' + e(x.c) + '\',true)" style="background:#d3d3ce;border-radius:6px;padding:2px 10px;font-size:11px;font-weight:600">Agregar</button></div>').join('') + '</div>';
     }
     function mvAutoCaja() {
       const S = nmE.mv, A = S.auto || {}, e = escapeHtml;
@@ -23080,7 +23106,7 @@ ${cont.innerHTML}
         const lis = cands.map(x => '<label title="' + e(x.c + ' — ' + x.nombre) + '"><input type="checkbox"' + (sel.includes(x.c) ? ' checked' : '') + ' onchange="mvToggle(\'' + b.k + '\',\'' + e(x.c) + '\',this.checked)"><span><span style="color:#6b6b63">' + e(x.c) + '</span> ' + e(x.nombre) + (x.saldo !== null ? ' <span style="color:#8a8a82">(' + mvFd(x.saldo).replace(/<[^>]+>/g, '') + ')</span>' : (x.man ? ' <span style="color:#8a8a82">(agregada)</span>' : '')) + '</span></label>').join('');
         const guardada = !!S.mapeo[mvK(b)];
         html += '<div class="mv-h">' + e(mvTit(b, bIdx)) + '</div><div style="font-size:11px;color:#6b6b63;padding:0 14px">' + e(b.sub) + ' · ' + sel.length + ' cuenta(s) marcada(s)' + (guardada ? '' : ' · selección sugerida: ajústela con los checks') + '</div>'
-          + (b.k === 'ing' ? mvAutoCaja() : '') + '<details class="mv-det mv-sel" data-k="' + b.k + '"' + (abiertos.has(b.k) ? ' open' : '') + '><summary>Cuentas que entran en este cuadro</summary><div style="padding:0 12px 4px;font-size:11px"><a href="#" onclick="mvTodas(\'' + b.k + '\',true);return false" style="text-decoration:underline">Marcar todas</a> · <a href="#" onclick="mvTodas(\'' + b.k + '\',false);return false" style="text-decoration:underline">Quitar todas</a></div>'
+          + (b.k === 'ing' ? mvAvisoFact(b) + mvAutoCaja() : '') + '<details class="mv-det mv-sel" data-k="' + b.k + '"' + (abiertos.has(b.k) ? ' open' : '') + '><summary>Cuentas que entran en este cuadro</summary><div style="padding:0 12px 4px;font-size:11px"><a href="#" onclick="mvTodas(\'' + b.k + '\',true);return false" style="text-decoration:underline">Marcar todas</a> · <a href="#" onclick="mvTodas(\'' + b.k + '\',false);return false" style="text-decoration:underline">Quitar todas</a></div>'
           + (cands.length ? '<div class="mv-lis">' + lis + '</div>' : '<div style="padding:4px 12px;font-size:12px;color:#6b6b63">No hay cuentas de ' + e(mvS(b).join(' / ')) + ' en el balance de este cliente, año y visita; agréguelas con el buscador.</div>')
           + '<div style="padding:0 12px 8px"><input list="mv-cuentas" type="text" placeholder="+ Agregar otra cuenta del mayor (código o nombre)" onchange="mvAgregar(\'' + b.k + '\',this)" style="width:100%;max-width:520px;border:1px solid #dcdcd6;border-radius:6px;padding:3px 6px;font-size:12px;background:#fff"></div></details>'
           + mvBusHtml(b, abiertos)
