@@ -281,7 +281,7 @@ main hr, main .divide-y > * { border-color:#cdcdc9; }
 #sidebar nav button .text-xs, #sidebar nav button.text-xs, #sidebar nav a.text-xs, #sidebar nav button span { font-size:12px !important; line-height:1.35 !important; }
 .rp-btn { transition: background-color .15s ease, border-color .15s ease !important; }
 .rp-btn:hover { background:#e4e4de !important; border-color:#8a8a82 !important; }
-#sidebar nav #nav-tablero > span:first-child, #sidebar nav #nav-planificacion > div > span, #sidebar nav #nav-analisis > div > span, #sidebar nav #nav-herramientas > div > span, #sidebar nav #nav-config > div > span { font-size:14px !important; }
+#sidebar nav #nav-tablero > span:first-child, #sidebar nav #nav-planificacion > div > span, #sidebar nav #nav-analisis > div > span, #sidebar nav #nav-herramientas > div > span, #sidebar nav #nav-aprobaciones-claude > span:first-of-type, #sidebar nav #nav-config > div > span { font-size:14px !important; }
 #sidebar nav > button, #sidebar nav > div > button { padding-left:12px !important; padding-right:10px !important; }
 #sidebar nav button > span:last-child:not(:first-child), #sidebar nav button > [id^="icon-"] { flex-shrink:0; margin-left:6px; }
 #sidebar nav button > div, #sidebar nav button > span:first-child { min-width:0; text-align:left; }
@@ -542,6 +542,12 @@ body.menu-fijo #tablero-inicio { left:0 !important; }
           </button>
 
           <div id="submenu-analisis" class="hidden pl-0 space-y-1"></div>
+        </div>
+
+        <div class="space-y-1">
+          <button onclick="navegarMenu('aprobaciones-claude')" id="nav-aprobaciones-claude" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2"/><path d="m9 14 2 2 4-4"/></svg><span class="ic-claude ic-der">Pedidos y aprobaciones</span><span id="badge-pedidos-claude" class="hidden ml-auto text-[10px] font-bold bg-slate-200 text-slate-900 rounded-full px-2 py-0.5"></span>
+          </button>
         </div>
 
         <div class="space-y-1">
@@ -3730,7 +3736,7 @@ body.menu-fijo #tablero-inicio { left:0 !important; }
       const secciones = ['desarrollo', 'clientes', 'usuarios', 'cuentas', 'habilitar', 'historial', 'medidor', 'programas', 'sumarias', 'mayor-contable', 'pendientes', 'claude-revisar', 'pedidos-claude', 'aprobaciones-claude', 'flujo', 'auditoria', 'analisis', 'visitas', 'asignacion', 'indices', 'mayor', 'contratos', 'arrend', 'import2', 'nomina', 'nomina2', 'impuestos2', 'pasivosimp2', 'ingresos2', 'impuestos', 'obligaciones', 'pasivosimp', 'ppe', 'gastos', 'ingresos', 'concil', 'pce', 'reuniones', 'elabinforme', 'revinforme', 'mas-herramientas'];
       const grupoSubmenu = sec => ['auditoria', 'visitas', 'asignacion'].includes(sec) ? 'planificacion' : ['indices', 'mayor', 'contratos', 'flujo', 'pce', 'reuniones', 'elabinforme', 'revinforme', 'mas-herramientas'].includes(sec)
         ? 'herramientas'
-        : (['clientes', 'usuarios', 'cuentas', 'habilitar', 'historial', 'medidor', 'programas'].includes(sec) ? 'config' : (['sumarias', 'mayor-contable', 'pendientes', 'claude-revisar', 'pedidos-claude', 'aprobaciones-claude'].includes(sec) ? 'analisis' : null));
+        : (['clientes', 'usuarios', 'cuentas', 'habilitar', 'historial', 'medidor', 'programas'].includes(sec) ? 'config' : (['sumarias', 'mayor-contable', 'pendientes', 'claude-revisar', 'pedidos-claude'].includes(sec) ? 'analisis' : null));
       const esSubmenu = sec => grupoSubmenu(sec) !== null;
       
       secciones.forEach(sec => {
@@ -3936,9 +3942,6 @@ body.menu-fijo #tablero-inicio { left:0 !important; }
         </button>
         <button type="button" onclick="navegarMenu('pedidos-claude')" id="nav-pedidos-claude" style="display:none" class="w-full text-left px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition flex items-center gap-2">
           <span>Pedidos a Claude</span>
-        </button>
-        <button type="button" onclick="navegarMenu('aprobaciones-claude')" id="nav-aprobaciones-claude" class="w-full text-left px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition flex items-center gap-2">
-          <span class="ic-claude ic-der">Pedidos y aprobaciones</span><span id="badge-pedidos-claude" class="hidden ml-auto text-[10px] font-bold bg-slate-200 text-slate-900 rounded-full px-2 py-0.5"></span>
         </button>
         <button type="button" onclick="navegarMenu('claude-revisar')" id="nav-claude-revisar" style="display:none" class="w-full text-left px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-white transition flex items-center gap-2">
           <span>Trabajo procesado por Claude</span>
