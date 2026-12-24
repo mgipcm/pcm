@@ -23876,7 +23876,7 @@ ${cont.innerHTML}
     function ivRecargarRes() { ivE.res = null; ivCompPintar(); }
     // Excel de los comparativos (libros, anexo/TXT/ATS y formulario 104, con sus diferencias), de la hoja que se está viendo
     // Papeles de trabajo que la aplicación arma sola (Excel) para cada paso de IVA y retenciones: se bajan desde el propio paso o desde el programa
-    const IV_PT_GRP = { ivac: 'IVA en compras', retiva: 'Retenciones de IVA recibidas', ivven: 'IVA en ventas', retef: 'Retenciones de IVA efectuadas', retir: 'Retenciones de IR efectuadas', ingv: 'Ingresos ordinarios' };
+    const IV_PT_GRP = { ivac: 'IVA en compras', retiva: 'Retenciones de IVA recibidas', ivven: 'IVA en ventas', retef: 'Retenciones de IVA efectuadas', retir: 'Retenciones de IR efectuadas' };
     const IV_PT_ACT = { movs: ['Movimiento (libros)', 'table.mvt', 'Movimiento'], ats: ['ATS y anexos', 'table.f104', 'ATS'], f104: ['Formulario 104', 'table.f104', 'F104'], f103: ['Formulario 103', 'table.f103t', 'F103'], ivcomp: ['Comparativos', '', 'Comparativo'] };
     function ivExcelAct(act) {
       if (act === 'ivcomp') { ivExcelComp(); return; }
@@ -23902,9 +23902,7 @@ ${cont.innerHTML}
       'AH-03': [['ivac', 'ivcomp'], ['retiva', 'ivcomp'], ['ivac', 'f104']],
       'AH-06': [['ivac', 'f104'], ['ivac', 'ats']],
       'PH-02': [['ivven', 'movs'], ['retef', 'movs'], ['retir', 'movs']],
-      'PH-03': [['ivven', 'ivcomp'], ['retef', 'ivcomp'], ['retir', 'ivcomp'], ['retir', 'f103']],
-      'RA-01': [['ingv', 'ivcomp']],
-      'RA-02': [['ingv', 'movs'], ['ingv', 'f104'], ['ingv', 'ivcomp']]
+      'PH-03': [['ivven', 'ivcomp'], ['retef', 'ivcomp'], ['retir', 'ivcomp'], ['retir', 'f103']]
     };
     function nmPtAutoHtml(cod) {
       if (!NM_CTX.v3) return '';
