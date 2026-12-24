@@ -444,6 +444,8 @@ body.menu-fijo #tablero-inicio { left:0 !important; }
 #tablero-inicio { top:42px !important; left:0 !important; }
 #menu-lista-arriba { display:none; position:fixed; z-index:80; min-width:260px; max-width:360px; max-height:calc(100vh - 60px); overflow-y:auto; padding:6px; background:#f5f5f4; border:1px solid #d9d9d5; border-radius:10px; box-shadow:0 8px 24px rgba(15,23,42,.14); }
 #menu-lista-arriba .md-fila { display:block; width:100%; text-align:left; padding:6px 10px; border-radius:7px; font-size:13px; color:#383836; background:transparent; border:0; cursor:pointer; }
+body.md-top #sidebar .bg-indigo-600:not(.md-sel), body.md-top #sidebar .bg-indigo-600:not(.md-sel):hover { background-color:transparent !important; border-color:transparent !important; color:#4a4a46 !important; box-shadow:none !important; }
+body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:#1f1f1e !important; }
 #menu-lista-arriba .md-fila:hover { background:#dcdcd8; }
 #menu-lista-arriba .md-fila.md-pronto { opacity:.6; }
 #menu-lista-arriba .md-fila small { color:#6b6b68; margin-right:6px; }
@@ -4068,7 +4070,8 @@ body.menu-fijo #tablero-inicio { left:0 !important; }
 
     // Menú de arriba: al elegir una opción se despliega directo su lista (Planificación, Análisis Claves, Herramientas)
     const MENU_IDS = { plan: 'nav-planificacion', claves: 'nav-analisis', herr: 'nav-herramientas' };
-    function menuDesplegarCerrar() { const d = document.getElementById('menu-lista-arriba'); if (d) { d.style.display = 'none'; d.dataset.clave = ''; } const c = document.getElementById('submenu-config'); if (c) c.classList.remove('md-abierto'); }
+    function menuMarcaQuitar() { document.body.classList.remove('md-top'); document.querySelectorAll('#sidebar .md-sel').forEach(x => x.classList.remove('md-sel')); }
+    function menuDesplegarCerrar() { menuMarcaQuitar(); const d = document.getElementById('menu-lista-arriba'); if (d) { d.style.display = 'none'; d.dataset.clave = ''; } const c = document.getElementById('submenu-config'); if (c) c.classList.remove('md-abierto'); }
     function menuDesplegar(clave, forzar) {
       const btn = document.getElementById(MENU_IDS[clave]); if (!btn) return;
       let dd = document.getElementById('menu-lista-arriba');
@@ -4099,14 +4102,14 @@ body.menu-fijo #tablero-inicio { left:0 !important; }
       });
       if (!html) html = '<div style="padding:8px 10px;font-size:12px;color:#9a9a94">Aún sin opciones.</div>';
       if (!dd) { dd = document.createElement('div'); dd.id = 'menu-lista-arriba'; document.body.appendChild(dd); }
-      dd.innerHTML = html; dd.dataset.clave = clave; dd.style.display = 'block';
+      dd.innerHTML = html; dd.dataset.clave = clave; dd.style.display = 'block'; menuMarcaQuitar(); document.body.classList.add('md-top'); btn.classList.add('md-sel');
       const rb = btn.getBoundingClientRect();
       dd.style.left = Math.max(4, Math.min(rb.left, window.innerWidth - dd.offsetWidth - 8)) + 'px'; dd.style.top = (rb.bottom + 4) + 'px';
     }
     function menuEstadosAbrir() { menuDesplegarCerrar(); estadoPanelAbrir('todos'); }
     function menuDesplegarIr(i) { const b = rpBotones[i]; menuDesplegarCerrar(); if (b) { rpVieneDe = rpActual; b.click(); } }
     document.addEventListener('click', e => {
-      if (!e.target.closest('#menu-lista-arriba, #nav-planificacion, #nav-analisis, #nav-herramientas')) { const d = document.getElementById('menu-lista-arriba'); if (d) { d.style.display = 'none'; d.dataset.clave = ''; } }
+      if (!e.target.closest('#menu-lista-arriba, #nav-planificacion, #nav-analisis, #nav-herramientas')) { menuMarcaQuitar(); const d = document.getElementById('menu-lista-arriba'); if (d) { d.style.display = 'none'; d.dataset.clave = ''; } }
       const c = document.getElementById('submenu-config');
       if (c && c.classList.contains('md-abierto') && !e.target.closest('#nav-config')) { if (!e.target.closest('#submenu-config') || e.target.closest('#submenu-config button')) { c.classList.remove('md-abierto'); const f = document.getElementById('icon-config'); if (f) f.classList.remove('rotate-180'); } }
     });
