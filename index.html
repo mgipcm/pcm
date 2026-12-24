@@ -23675,19 +23675,19 @@ ${cont.innerHTML}
       if (F.error) { c.innerHTML = '<p class="text-xs text-red-600 font-bold p-4">No se pudo cargar: ' + e(F.error) + '</p>'; return; }
       const N = x => Number(x) || 0, R2 = x => Math.round(N(x) * 100) / 100, has = x => x !== undefined && x !== null;
       const f2 = x => { x = R2(x); return x === 0 ? '<span style="color:#c4c4bd">0.00</span>' : x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
-      const COLS = ING_C15.concat(['t15'], ING_C0, ['t0', '444', '419', 'tt', '429']);
-      const NOM = { '411': '411', '412': '412', '435': '435', t15: 'Base 15% (411 + 412 + 435)', '413': '413', '414': '414', '415': '415', '416': '416', '417': '417 (exportaciones)', '418': '418 (exportaciones)', t0: 'Base 0% (413 a 418)', '444': '444 (reembolsos como intermediario, valor neto)', '419': '419 (total declarado)', tt: 'Suma 411 a 418', '429': '429 (IVA generado)' };
+      const COLS = ING_C15.concat(['t15'], ING_C0, ['t0', '444', '419', 'tt', 'tv', '429']);
+      const NOM = { '411': '411', '412': '412', '435': '435', t15: 'Base 15% (411 + 412 + 435)', '413': '413', '414': '414', '415': '415', '416': '416', '417': '417 (exportaciones)', '418': '418 (exportaciones)', t0: 'Base 0% (413 a 418)', '444': '444 (reembolsos como intermediario, valor neto)', '419': '419 (total declarado)', tt: 'Suma 411 a 418', tv: 'Total de ventas (411 a 418 + 444)', '429': '429 (IVA generado)' };
       let cuerpo = '', tot = {}, hay = false; COLS.forEach(k => { tot[k] = 0; });
       for (let m = 1; m <= 12; m++) {
         const d = F.dec[m] || {}; if (!Object.keys(d).some(k => has(d[k]))) continue; hay = true;
         const v = {}; ING_C15.concat(ING_C0, ['419', '429', '444']).forEach(k => { v[k] = has(d[k]) ? R2(d[k]) : null; });
-        v.t15 = R2(ING_C15.reduce((t, k) => t + N(v[k]), 0)); v.t0 = R2(ING_C0.reduce((t, k) => t + N(v[k]), 0)); v.tt = R2(v.t15 + v.t0);
+        v.t15 = R2(ING_C15.reduce((t, k) => t + N(v[k]), 0)); v.t0 = R2(ING_C0.reduce((t, k) => t + N(v[k]), 0)); v.tt = R2(v.t15 + v.t0); v.tv = R2(v.tt + N(v['444']));
         COLS.forEach(k => { tot[k] += N(v[k]); });
         cuerpo += '<tr><td class="mes">' + F104_MESES[m - 1] + '</td>' + COLS.map(k => '<td class="n"' + (/^t/.test(k) ? ' style="font-weight:700"' : '') + '>' + (v[k] === null ? '<span style="color:#d4d4cd">—</span>' : f2(v[k])) + '</td>').join('') + '</tr>';
       }
       const tt = hay ? '<tr class="tot"><td class="mes">TOTAL</td>' + COLS.map(k => '<td class="n">' + f2(tot[k]) + '</td>').join('') + '</tr>' : '';
       c.innerHTML = '<style>.f104{border-collapse:collapse;font-size:12px;color:#2b2b27;width:100%}.f104 th{background:#f4f4f1;border:1px solid #dfdfdb;padding:4px 6px;font-weight:700;font-size:10.5px;text-align:center;line-height:1.25}.f104 td{border:1px solid #ececE8;padding:2px 6px;white-space:nowrap}.f104 td.n{text-align:right;font-variant-numeric:tabular-nums}.f104 td.mes,.f104 th.mes{text-align:left;font-weight:600;min-width:100px}.f104 tr.tot td{font-weight:700;background:#faf9f6}</style>'
-        + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Ventas declaradas en el formulario 104, por mes</div><div style="font-size:12px;color:#6b6b63;margin-top:2px;line-height:1.5">Casillas de ventas de cada declaración leída: tarifa 15% (411, 412 y 435), tarifa 0% (413 a 418), total declarado (419) e IVA generado (429). Si falta un mes, súbalo arriba con «Subir información» y «Procesar».</div></div>'
+        + '<div style="padding:12px 14px 2px"><div style="font-size:15px;font-weight:800;color:#2b2b27">Ventas declaradas en el formulario 104, por mes</div><div style="font-size:12px;color:#6b6b63;margin-top:2px;line-height:1.5">Casillas de ventas de cada declaración leída: tarifa 15% (411, 412 y 435), tarifa 0% (413 a 418), reembolsos como intermediario (444), total declarado (419), total de ventas con los reembolsos e IVA generado (429). Si falta un mes, súbalo arriba con «Subir información» y «Procesar».</div></div>'
         + (hay ? '<div style="padding:8px 14px 14px;overflow-x:auto"><table class="f104" style="min-width:1100px"><thead><tr><th class="mes" style="text-align:left">Mes</th>' + COLS.map(k => '<th>' + e(NOM[k]) + '</th>').join('') + '</tr></thead><tbody>' + cuerpo + tt + '</tbody></table></div>' : '<p style="padding:6px 14px 14px;font-size:12px;color:#6b6b63">Todavía no hay formularios 104 leídos para este cliente, año y visita. Súbalos arriba con «Subir información» y presione «Procesar».</p>');
     }
     function ivNotaIng() {
