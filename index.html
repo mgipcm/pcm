@@ -23623,9 +23623,9 @@ ${cont.innerHTML}
       const row = m => AT ? (AT.res || []).find(x => x.mes === m && x.tipo === 'V') || null : null;
       const c104 = (m, lista) => { const d = F4 && F4[m]; if (!d) return null; let h = false, t = 0; lista.forEach(q => { if (d[q] !== undefined && d[q] !== null) { h = true; t += N(d[q]); } }); return h ? R2(t) : null; };
       const CUADROS = ING ? [
+        { t: 'Total de ventas (tarifa 15% más tarifa 0%)', h104: 'Formulario 104 (411 a 418 + 444 reembolsos como intermediario)', lib: m => MVD ? R2(MVD.grav[m - 1] + MVD.cd[m - 1] + MVD.sd[m - 1]) : null, ats: m => { const r = row(m); return r ? R2(N(r.base_grav) + N(r.base_0)) : null; }, d: m => c104(m, ['411', '412', '435', '413', '414', '415', '416', '417', '418', '444']) },
         { t: 'Base de ventas con tarifa 15%', h104: 'Formulario 104 (411 + 412 + 435)', lib: m => MVD ? R2(MVD.grav[m - 1]) : null, ats: m => { const r = row(m); return r ? R2(r.base_grav) : null; }, d: m => c104(m, ['411', '412', '435']) },
-        { t: 'Base de ventas con tarifa 0%', h104: 'Formulario 104 (413 a 418 + 444 reembolsos como intermediario)', lib: m => MVD ? R2(MVD.cd[m - 1] + MVD.sd[m - 1]) : null, ats: m => { const r = row(m); return r ? R2(r.base_0) : null; }, d: m => c104(m, ['413', '414', '415', '416', '417', '418', '444']) },
-        { t: 'Total de ventas (tarifa 15% más tarifa 0%)', h104: 'Formulario 104 (411 a 418 + 444 reembolsos como intermediario)', lib: m => MVD ? R2(MVD.grav[m - 1] + MVD.cd[m - 1] + MVD.sd[m - 1]) : null, ats: m => { const r = row(m); return r ? R2(N(r.base_grav) + N(r.base_0)) : null; }, d: m => c104(m, ['411', '412', '435', '413', '414', '415', '416', '417', '418', '444']) }
+        { t: 'Base de ventas con tarifa 0%', h104: 'Formulario 104 (413 a 418 + 444 reembolsos como intermediario)', lib: m => MVD ? R2(MVD.cd[m - 1] + MVD.sd[m - 1]) : null, ats: m => { const r = row(m); return r ? R2(r.base_0) : null; }, d: m => c104(m, ['413', '414', '415', '416', '417', '418', '444']) }
       ] : [
         { t: 'IVA generado en ventas', h104: 'Formulario 104 (429)', lib: m => MVD && MVD.ivv ? R2((MVD.ivvn || MVD.ivv)[m - 1]) : null, ats: m => { const r = row(m); return r ? R2(r.iva) : null; }, d: m => c104(m, ['429']) },
       ];
