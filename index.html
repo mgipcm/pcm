@@ -23895,6 +23895,10 @@ ${cont.innerHTML}
         let nF = 0, nV = 0;
         mg.forEach(g => { g.ok = false; if (!g.fo) return; const k = g.m + '|' + (/^NC/.test(g.fo) ? 'N' : 'F') + '|' + mvNumFolio(g.fo), c = (porNum[k] || []).find(x => !x.ok); if (c) { c.ok = true; g.ok = true; g.r = c; nF++; } });
         mg.filter(g => !g.ok).forEach(g => { const c = rp.find(x => !x.ok && x.m === g.m && Math.abs(Math.abs(x.v) - Math.abs(g.v)) < 0.015 && (x.v < 0) === (g.v < 0)); if (c) { c.ok = true; g.ok = true; g.r = c; nV++; } });
+        // Tercera pasada: por tarifa. Una factura con 15% y 0% a la vez puede estar en el mayor en cuentas distintas y no sumar igual: se cruza cada parte por separado
+        mg.filter(g => !g.ok).forEach(g => { [['v15', 'k15', 'vg', 'gok'], ['v0', 'k0', 'vz', 'zok']].forEach(([a, k, vk, okk]) => { if (Math.abs(g[a]) < 0.005) return; const c = rp.find(x => !x.ok && !x[okk] && x.m === g.m && Math.abs(x[vk]) >= 0.005 && Math.abs(x[vk] - g[a]) < 0.015); if (c) { c[okk] = true; g[k] = true; } }); });
+        mg.filter(g => !g.ok).forEach(g => { if ((Math.abs(g.v15) < 0.005 || g.k15) && (Math.abs(g.v0) < 0.005 || g.k0)) g.ok = true; });
+        rp.filter(x => !x.ok).forEach(x => { if ((Math.abs(x.vg) < 0.005 || x.gok) && (Math.abs(x.vz) < 0.005 || x.zok)) x.ok = true; });
         // Lo que queda sin cruzar se busca en las cuentas con facturas de venta que no están marcadas como ingresos (reembolsos, cuentas por cobrar, etc.)
         const fo = mk(), det3 = []; let nFo = 0;
         try {
@@ -23908,7 +23912,7 @@ ${cont.innerHTML}
               });
             }
             const lg = Object.values(ge).filter(g => Math.abs(g.v) >= 0.005);
-            rp.filter(x => !x.ok).forEach(x => {
+            rp.filter(x => !x.ok && !x.gok && !x.zok).forEach(x => {
               let g = lg.find(q => !q.u && q.fo && q.m === x.m && (/^NC/.test(q.fo) === x.nc) && mvNumFolio(q.fo) === x.num);
               if (!g) g = lg.find(q => !q.u && q.m === x.m && Math.abs(Math.abs(q.v) - Math.abs(x.v)) < 0.015 && (q.v < 0) === (x.v < 0));
               if (g) { g.u = true; x.ok = true; fo[x.m - 1] += x.v; nFo++; [['15%', x.vg], ['0%', x.vz]].forEach(([bb, vv]) => { if (Math.abs(vv) >= 0.005) out.part.push({ b: bb, m: x.m, cat: 'Reporte en cuentas fuera de ingresos', cu: g.cu + ' ' + ((S.ctas[g.cu] || {}).nombre || ''), comp: x.c, fol: g.fo, txt: x.nc ? 'Nota de crédito del reporte' : 'Factura del reporte', e: R2(-vv) }); }); det3.push(['Reporte en cuenta fuera de ingresos', x.m, x.c, g.fo, g.cu + ' ' + ((S.ctas[g.cu] || {}).nombre || ''), x.nc ? 'Nota de crédito' : 'Factura', R2(x.v)]); }
@@ -23916,8 +23920,8 @@ ${cont.innerHTML}
           }
         } catch (x2) { }
         const rn = mk(), mn = mk(), det2 = det3.slice();
-        rp.filter(x => !x.ok).forEach(x => { [['15%', x.vg], ['0%', x.vz]].forEach(([bb, vv]) => { if (Math.abs(vv) >= 0.005) out.part.push({ b: bb, m: x.m, cat: 'Reporte sin mayor', cu: '', comp: x.c, fol: '', txt: x.nc ? 'Nota de crédito del reporte que no se halló en el mayor' : 'Factura del reporte que no se halló en el mayor', e: R2(-vv) }); }); });
-        mg.filter(g => !g.ok).forEach(g => { [['15%', g.v15], ['0%', g.v0]].forEach(([bb, vv]) => { if (Math.abs(vv) >= 0.005) out.part.push({ b: bb, m: g.m, cat: 'Mayor sin reporte', cu: g.cu, comp: g.cp || '', fol: g.fo, txt: vv < 0 ? 'Nota de crédito o reverso del mayor que no está en el reporte' : 'Factura del mayor que no está en el reporte', e: R2(vv) }); }); });
+        rp.filter(x => !x.ok).forEach(x => { [['15%', x.gok ? 0 : x.vg], ['0%', x.zok ? 0 : x.vz]].forEach(([bb, vv]) => { if (Math.abs(vv) >= 0.005) out.part.push({ b: bb, m: x.m, cat: 'Reporte sin mayor', cu: '', comp: x.c, fol: '', txt: x.nc ? 'Nota de crédito del reporte que no se halló en el mayor' : 'Factura del reporte que no se halló en el mayor', e: R2(-vv) }); }); });
+        mg.filter(g => !g.ok).forEach(g => { [['15%', g.k15 ? 0 : g.v15], ['0%', g.k0 ? 0 : g.v0]].forEach(([bb, vv]) => { if (Math.abs(vv) >= 0.005) out.part.push({ b: bb, m: g.m, cat: 'Mayor sin reporte', cu: g.cu, comp: g.cp || '', fol: g.fo, txt: vv < 0 ? 'Nota de crédito o reverso del mayor que no está en el reporte' : 'Factura del mayor que no está en el reporte', e: R2(vv) }); }); });
         rp.filter(x => !x.ok).forEach(x => { rn[x.m - 1] += x.v; det2.push(['Reporte sin mayor', x.m, x.c, '', '', x.nc ? 'Nota de crédito' : 'Factura', R2(x.v)]); });
         mg.filter(g => !g.ok).forEach(g => { mn[g.m - 1] += g.v; det2.push(['Mayor sin reporte', g.m, g.cp || '', g.fo, g.cu, g.v < 0 ? 'Nota de crédito / reverso' : 'Factura', R2(g.v)]); });
         out.cruce = { fo: fo.map(R2), nFo, rn: rn.map(R2), mn: mn.map(R2), det: det2, nRep: rp.length, nMay: mg.length, nF, nV, conFol, sinMay: rp.filter(x => !x.ok).length, sinRep: mg.filter(g => !g.ok).length };
