@@ -14824,14 +14824,57 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       caja.innerHTML = html;
       if (espera) mcTimer = setTimeout(mcCargar, 5000);
     }
+    // ===== Mayor depurado (con serie y folio): se convierte al formato estándar del mayor, dejando el folio de la factura junto al texto de cada línea =====
+    // Devuelve null si el archivo no es de ese formato; si lo es, un File listo para subir (CSV o ZIP con el CSV convertido)
+    async function mcConvertirDepurado(f, dec) {
+      const esZip = /\.zip$/i.test(f.name), esCsv = /\.(csv|txt)$/i.test(f.name); if (!esZip && !esCsv) return null;
+      let flujo, nombreCsv = f.name.replace(/\.zip$/i, '.csv');
+      if (esZip) { if (typeof JSZip === 'undefined') return null; const z = await JSZip.loadAsync(f), en = Object.values(z.files).find(x => !x.dir && /\.(csv|txt)$/i.test(x.name)); if (!en) return null; nombreCsv = en.name.split('/').pop(); flujo = (await en.async('blob')).stream(); }
+      else flujo = f.stream();
+      const rd = flujo.getReader(), td = new TextDecoder('utf-8'); let resto = '', cab = null, ix = null, out = [], n = 0, conFolio = 0;
+      const num = t => { t = String(t || '').replace(/[,\s]/g, ''); return t === '' || t === '-' ? '' : t; };
+      const proc = linea => {
+        if (!linea) return;
+        const a = linea.split(';');
+        if (!cab) {
+          cab = a.map(x => x.replace(/^\ufeff/, '').trim());
+          const q = n2 => cab.findIndex(x => x === n2);
+          ix = { doc: q('Nº documento'), fol: q('Nº folio'), cod: q('CÓD CTA'), fec: q('Fecha de contabilización'), mes: q('MES'), com: q('Comentarios'), car: q('Cargo (ML)'), abo: q('Abono (ML)'), sal: q('Saldo acumulado (ML)'), aud: q('Saldo auditoría'), tip: q('Tipo auditoría') };
+          if (cab[0] !== 'Serie' || ix.doc < 0 || ix.fol < 0 || ix.cod < 0 || ix.fec < 0 || ix.car < 0 || ix.abo < 0) { cab = 'no'; return; }
+          return;
+        }
+        if (cab === 'no') return;
+        const cc = String(a[ix.cod] || '').trim(), k = cc.indexOf(' - '), cod = k > 0 ? cc.slice(0, k) : cc, nom = k > 0 ? cc.slice(k + 3) : '';
+        const fol = String(a[ix.fol] || '').trim(); if (fol) conFolio++;
+        const ter = String(a[ix.com] || '').trim() + (fol ? ' · ' + fol : '');
+        const fe = String(a[ix.fec] || '').trim(), mt = fe.match(/^(\d{2})\/(\d{2})\/(\d{4})/), db = Number(num(a[ix.car])) || 0, cr = Number(num(a[ix.abo])) || 0;
+        out.push({ cod, k: cod + '|' + (mt ? mt[3] + mt[2] + mt[1] : fe), q: n, db, cr, p: [cod, nom, '', fe, String(a[ix.mes] || '').trim(), String(a[ix.doc] || '').trim(), ter.replace(/;/g, ','), num(a[ix.car]), num(a[ix.abo])], tip: String(ix.tip >= 0 ? a[ix.tip] : 'Movimiento').trim() || 'Movimiento' }); n++;
+      };
+      for (;;) {
+        const r = await rd.read(); if (r.done) break;
+        const t = resto + td.decode(r.value, { stream: true }), ls = t.split('\n'); resto = ls.pop();
+        for (const l of ls) { proc(l.replace(/\r$/, '')); if (cab === 'no') { try { rd.cancel(); } catch (x) { } return null; } }
+        if (dec && n % 50000 < 5000) dec('Convirtiendo el mayor al formato de la aplicación… ' + n.toLocaleString('en-US') + ' líneas');
+      }
+      if (resto) proc(resto.replace(/\r$/, ''));
+      if (!cab || cab === 'no' || !n) return null;
+      out.sort((x, y) => x.k < y.k ? -1 : x.k > y.k ? 1 : x.q - y.q); // por cuenta y fecha, como el mayor estándar
+      const filas = ['Código;Cuenta;COD-CTA;|FECHA;Mes;__DOCUMENTO__;TERCERO;DEBITOS;CREDITOS;SALDO;Saldo aud;Tipo\n']; let ca = '', sa = 0;
+      out.forEach(r => { if (r.cod !== ca) { ca = r.cod; sa = 0; } sa += r.db - r.cr; filas.push(r.p.join(';') + ';' + (Math.round(sa * 100) / 100) + ';' + (Math.round((r.db - r.cr) * 100) / 100) + ';' + r.tip + '\n'); });
+      const csv = new Blob(filas, { type: 'text/csv' }), base = nombreCsv.replace(/\.(csv|txt)$/i, '') + ' (convertido).csv';
+      if (typeof JSZip !== 'undefined') { const z = new JSZip(); z.file(base, csv); const zb = await z.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 3 } }); return { archivo: new File([zb], base.replace(/\.csv$/, '.zip'), { type: 'application/zip' }), lineas: n, conFolio }; }
+      return { archivo: new File([csv], base, { type: 'text/csv' }), lineas: n, conFolio };
+    }
     async function mcSubir() {
       const cli = document.getElementById('mc-cliente').value, anio = document.getElementById('mc-anio').value, vis = document.getElementById('mc-visita').value;
-      const inp = document.getElementById('mc-archivo'), msg = document.getElementById('mc-msg'), btn = document.getElementById('mc-btn-subir'), f = inp.files && inp.files[0];
+      const inp = document.getElementById('mc-archivo'), msg = document.getElementById('mc-msg'), btn = document.getElementById('mc-btn-subir'); let f = inp.files && inp.files[0];
       const dec = (t, mal) => { msg.textContent = t || ''; msg.className = 'text-[11px] min-h-[1rem] ' + (mal ? 'text-red-600 font-bold' : 'text-slate-500'); };
       if (!cli) { dec('Elige primero el cliente.', true); return; }
       if (!f) { dec('Elige el archivo del mayor contable.', true); return; }
       const fcorte = (document.getElementById('mc-fecha') || {}).value || '';
       if (!fcorte) { dec('Indica la fecha de corte del mayor (hasta qué fecha llega el mayor).', true); return; }
+      btn.disabled = true;
+      try { const cv = await mcConvertirDepurado(f, dec); if (cv) { f = cv.archivo; dec('Mayor depurado reconocido: ' + cv.lineas.toLocaleString('en-US') + ' líneas, ' + cv.conFolio.toLocaleString('en-US') + ' con folio de factura.'); } } catch (er) { dec('No se pudo convertir el mayor depurado: ' + ((er && er.message) || er), true); btn.disabled = false; return; }
       const seguro = f.name.replace(/[^A-Za-z0-9._-]+/g, '_'), ruta = 'mayores/' + cli + '/' + anio + '-' + vis + '/' + Date.now() + '-' + seguro;
       btn.disabled = true; dec('Subiendo ' + f.name + ' (' + tamanoLegible(f.size) + '). No cierres esta pantalla…');
       try {
@@ -21891,6 +21934,10 @@ ${cont.innerHTML}
     }
     // ===== Tarifa 0% sin derecho a crédito tributario: se toma del reporte de ventas (ATS) y se busca por número de factura en el mayor =====
     // Líneas del mayor de una cuenta: se piden mes por mes (todo el año de una vez agota el tiempo en cuentas grandes) y con la misma clasificación del cuadro
+    // Folio de la factura (FV-123, NC-123) que trae el mayor depurado junto al texto de cada línea, y número secuencial de un comprobante del SRI (últimos 9 dígitos)
+    const mvFolio = t => { const m = String(t || '').match(/(?:^|[\s·])((?:FV|FC|NC|ND)-\d+)(?![\d])/i); return m ? m[1].toUpperCase() : ''; };
+    const mvNumSec = c => String(c || '').replace(/\D/g, '').slice(-9).replace(/^0+/, '');
+    const mvNumFolio = f => String(f || '').replace(/\D/g, '').replace(/^0+/, '');
     function mvLinCat(cu, arr) {
       const ing = new Set(mvSel(MV_BLQ.find(x => x.k === 'ing')));
       return arr.map(x => { const c = x.cat; if (c !== 'anulacion' && c !== 'revprov' && !(c === 'reverso' && ing.has(cu))) return x; const n = ing.has(cu) ? (c === 'revprov' ? 'revprov' : 'normal') : 'reverso'; return n === c ? x : Object.assign({}, x, { cat: n }); });
@@ -21944,6 +21991,8 @@ ${cont.innerHTML}
         if (rv.error) throw rv.error;
         if (!(rv.data || []).some(x => x.tipo === 'V')) { A.msg = 'No hay reporte de ventas (ATS) subido para este cliente, año y visita: súbalo en «Subir información».'; return; }
         const nk = c => String(c || '').replace(/\D/g, '').replace(/^0+/, '');
+        let todasRep = []; try { const rt0 = await supabaseClient.rpc('ats_ventas_valores_app', { p_cliente: nmE.cliente, p_anio: anio, p_visita: nmE.visita }); if (!rt0.error) todasRep = rt0.data || []; } catch (x0) { }
+        const numF = new Set(), numN = new Set(); todasRep.forEach(x => { (x.nc ? numN : numF).add(mvNumSec(x.c)); });
         const cero = new Map(); let mixtas = 0;
         rep.forEach(x => { const k = nk(x.c); if (!k) return; const g = N(x.g), z = N(x.z), mx = Math.abs(g) >= 0.005; /* factura con 15% y 0% a la vez: en el mayor la parte 0% queda en su propia cuenta, así que solo se mueve la línea cuyo valor es igual a la base 0% */ const o = cero.get(k) || { c: x.c, m: x.m, id: nk(x.id), z: 0, mix: mx }; o.z += z; if (mx) { o.mix = true; mixtas++; } cero.set(k, o); });
         // La cédula o RUC del cliente sale en el mayor como un número grande con ".00": sirve para ubicar la factura cuando el mayor no trae el número de comprobante del SRI
@@ -21956,15 +22005,26 @@ ${cont.innerHTML}
         const grupos = [];
         sel.forEach(cu => {
           const g = {};
-          (S.lin[cu] || []).filter(x => String(x.m).slice(0, 4) === String(anio) && fila[2].includes(x.cat) && (x.comp || docTok(x.t))).forEach(x => { const cp = x.comp || docTok(x.t), mm = Number(String(x.m).slice(5, 7)), key = mm + '|' + cp, q = g[key] || (g[key] = { cu, m: mm, comp: cp, v: 0, id: idDe(x.t) }); q.v += Number(x.cr) - Number(x.db); if (!q.id) q.id = idDe(x.t); });
+          (S.lin[cu] || []).filter(x => String(x.m).slice(0, 4) === String(anio) && fila[2].includes(x.cat) && (x.comp || docTok(x.t))).forEach(x => { const cp = x.comp || docTok(x.t), mm = Number(String(x.m).slice(5, 7)), key = mm + '|' + cp, q = g[key] || (g[key] = { cu, m: mm, comp: cp, v: 0, id: idDe(x.t), fol: mvFolio(x.t) }); q.v += Number(x.cr) - Number(x.db); if (!q.id) q.id = idDe(x.t); if (!q.fol) q.fol = mvFolio(x.t); });
           Object.values(g).forEach(q => grupos.push(q));
         });
         const mover = (q, k) => { q._ok = true; hallados.add(k); LIs = LIs.filter(r => !(r.c === q.cu && r.m === q.m && r.comp === q.comp && r.f === 'fac')); LIs.push({ c: q.cu, m: q.m, comp: q.comp, f: 'fac', t: 'fac0s', v: q.v }); n++; tot += q.v; };
         const sinMatch = [];
-        grupos.forEach(q => { const k = nk(q.comp), o = cero.get(k); if (o && !hallados.has(k) && (!o.mix || Math.abs(o.z - q.v) < 0.015)) mover(q, k); else sinMatch.push(q); });
+        // Con folio (mayor depurado): el número de la factura ubica la factura del reporte sin adivinar; si el reporte la trae solo con 15%, se deja en 15%
+        const porNum = new Map(); cero.forEach((o, k) => { const nn = mvNumSec(o.c); if (!porNum.has(nn)) porNum.set(nn, []); porNum.get(nn).push(k); });
+        let nFol = 0;
+        grupos.forEach(q => {
+          if (q.fol) {
+            const fn = mvNumFolio(q.fol), esNC = /^NC/.test(q.fol);
+            const cand = (porNum.get(fn) || []).filter(k => !hallados.has(k) && Number(cero.get(k).m) === q.m && (!cero.get(k).mix || Math.abs(cero.get(k).z - q.v) < 0.015) && (esNC ? cero.get(k).z < 0 : cero.get(k).z > 0));
+            if (cand.length === 1) { mover(q, cand[0]); nFol++; return; }
+            if (todasRep.length && (esNC ? numN : numF).has(fn)) { q._ok = true; return; }
+          }
+          const k = nk(q.comp), o = cero.get(k); if (o && !hallados.has(k) && (!o.mix || Math.abs(o.z - q.v) < 0.015)) mover(q, k); else sinMatch.push(q);
+        });
         // segunda pasada: por cliente y valor (mismo mes primero, luego cualquier mes)
         sinMatch.forEach(q => {
-          if (Math.abs(q.v) < 0.005) return;
+          if (q._ok || Math.abs(q.v) < 0.005) return;
           const sq = String(q.comp).match(/(\d+)\s*$/), sqk = sq ? sq[1].replace(/^0+/, '') : '';
           const cand = [...cero.entries()].filter(([k, x]) => !hallados.has(k) && Math.abs(x.z - q.v) < 0.015 && ((q.id && x.id === q.id) || (sqk && String(x.c).match(/(\d+)\s*$/) && String(x.c).match(/(\d+)\s*$/)[1].replace(/^0+/, '') === sqk && Number(x.m) === q.m)));
           const hit = cand.find(([, x]) => Number(x.m) === q.m) || cand[0];
@@ -21975,7 +22035,7 @@ ${cont.innerHTML}
           libres.forEach(q => { const cand = [...cero.entries()].filter(([k, x]) => !hallados.has(k) && Number(x.m) === q.m && Math.abs(x.z - q.v) < 0.015), mismos = libres.filter(o => o.m === q.m && Math.abs(o.v - q.v) < 0.015); if (cand.length === 1 && mismos.length === 1) { mover(q, cand[0][0]); nPorId++; } }); }
         const noHall = [...cero.entries()].filter(([k]) => !hallados.has(k)), zNo = noHall.reduce((t, [, x]) => t + x.z, 0), zTot = [...cero.values()].reduce((t, x) => t + x.z, 0);
         const f2 = x => mvR(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        A.msg = 'El reporte de ventas tiene ' + cero.size + ' factura(s) de tarifa 0% por ' + f2(zTot) + '. Se movieron ' + n + ' comprobante(s) del mayor por ' + f2(tot) + ' a tarifa 0% sin derecho a crédito tributario' + (nPorId ? ' (' + nPorId + ' ubicados por cliente y valor o por el número final del documento, porque el mayor no trae el número completo del SRI)' : '') + '.'
+        A.msg = 'El reporte de ventas tiene ' + cero.size + ' factura(s) de tarifa 0% por ' + f2(zTot) + '. Se movieron ' + n + ' comprobante(s) del mayor por ' + f2(tot) + ' a tarifa 0% sin derecho a crédito tributario' + (nFol ? ' (' + nFol + ' ubicados por el folio de la factura)' : '') + (nPorId ? ' (' + nPorId + ' ubicados por cliente y valor o por el número final del documento, porque el mayor no trae el número completo del SRI)' : '') + '.'
           + (noHall.length ? ' No se hallaron en las cuentas marcadas ' + noHall.length + ' factura(s) por ' + f2(zNo) + ' (por ejemplo: ' + noHall.slice(0, 5).map(([, x]) => x.c).join(', ') + '): pueden estar sin número en el mayor o en otra cuenta.' : ' Todas se hallaron en el mayor.')
           + (mixtas ? ' De ellas, ' + mixtas + ' factura(s) tienen 15% y 0% a la vez: se movió solo la línea de la cuenta cuyo valor es la base 0%.' : '');
         // Segunda revisión con el reporte de ventas: lo que el mayor registra como ingreso pero NO existe en el reporte de ventas
