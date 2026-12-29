@@ -23295,7 +23295,7 @@ ${cont.innerHTML}
       const pend = ivE.pend[act] || [], pb = pend.length ? '<div style="margin-top:6px">' + pend.map((f, i) => '<span class="ivch">' + e(f.name) + ' <small style="color:#8a8a82">' + tamanoLegible(f.size) + '</small><a title="Quitar" onclick="ivQuitar(\'' + act + '\',' + i + ')">✕</a></span>').join('') + '</div>' : '';
       let botones = '';
       if (act === 'movs') botones = '<button type="button" class="ivb" onclick="navegarMenu(\'mayor-contable\')">⬆ Subir información (Mayor contable)</button><button type="button" class="ivb" onclick="ivExcelAct(\'movs\')">⬇ Descargar Excel</button><button type="button" class="ivb pri" onclick="ivProcesar()">▶ Procesar</button>';
-      else if (act === 'ivcomp') botones = '<button type="button" class="ivb" onclick="ivExcelComp()">⬇ Descargar Excel</button><button type="button" class="ivb pri" onclick="ivProcesar()">▶ Procesar comparativo</button>';
+      else if (act === 'ivcomp') botones = (ivGrp() === 'ingv' ? '<button type="button" class="ivb" onclick="ingConciliar()">⚖ Conciliar</button>' : '') + '<button type="button" class="ivb" onclick="ivExcelComp()">⬇ Descargar Excel</button><button type="button" class="ivb pri" onclick="ivProcesar()">▶ Procesar comparativo</button>';
       else {
         const acc = act === 'comptxt' ? '.txt,.csv' : (act === 'ats' ? (ivGrp() === 'retiva' ? '.pdf' : '.xlsx,.xls') : '.pdf,.png,.jpg,.jpeg,.txt');
         botones = '<label class="ivb">⬆ Subir información<input type="file" multiple accept="' + acc + '" style="display:none" onchange="ivElegir(\'' + act + '\',this)"></label>' + (act === 'ats' || act === 'f104' || act === 'f103' ? '<button type="button" class="ivb" onclick="ivExcelAct(\'' + act + '\')">⬇ Descargar Excel</button>' : '') + '<button type="button" class="ivb pri" ' + (ivE.busy ? 'disabled ' : '') + 'onclick="ivProcesar()">▶ ' + (ivE.busy ? 'Procesando…' : 'Procesar') + '</button>';
@@ -23772,6 +23772,63 @@ ${cont.innerHTML}
       return 'RA INGRESOS ORDINARIOS (VERSIÓN NUEVA, PRUEBA) – PESTAÑA INGRESOS ORDINARIOS · COMPARATIVOS. Las fuentes ya están leídas en la aplicación: (1) libros: mayor contable (Mayor contable, cuentas de ingresos de la sumaria RA; usa mayor_clasif_lineas_app o las líneas del mayor para ver los asientos; en la pantalla «Movimiento (libros)» los ingresos aparecen en positivo y están separados en facturación, ajustes y otros, tarifa 0% con y sin derecho a crédito, provisiones, reversiones y registros que no son ingresos); (2) reporte de ventas del cliente en ats_comprobantes (tipo V; columnas n, base_grav, base_0, iva; función ats_resumen_app y ats_facturas_app para el detalle por comprobante, con las notas de crédito restando); (3) formulario 104 en f104_declarado: casillas 411, 412 y 435 (base tarifa 15%), 413 a 418 (base tarifa 0%, incluye 417 y 418 de exportaciones), 444 (ingresos por reembolso como intermediario, valor neto: se suma a la base 0% porque el reporte de ventas y el mayor sí los incluyen), 419 (total de ventas) y 429 (IVA generado). Antes de explicar nada, verifica que los libros tengan TODAS las cuentas donde se registran facturas de venta: además de las cuentas de ingresos (4…), busca en todo el mayor (con las líneas, por concepto «A/R Invoices», «Facturas clientes», notas de crédito y anulaciones) cuentas que no son de ingresos pero reciben facturas de venta, por ejemplo reembolsos o valores por cuenta de terceros (cuentas de pasivo o de cuentas por cobrar); si el reporte de ventas las incluye, esas cuentas deben estar marcadas en «Cuentas que entran en este cuadro» (se agregan con el buscador) y debes decirlo en el informe. Cruza también por cliente (RUC) en el año para ubicar la cuenta que falta: una diferencia que se repite todos los meses con el mismo signo en los mismos clientes indica una cuenta no incluida, no un problema de corte. En el formulario 104 revisa además la casilla 444 (ingresos por reembolso como intermediario, valor neto; 434 es el bruto y 454 el impuesto), que se suma a la base con tarifa 0% y al total de ventas. Descuenta las anulaciones («A/R Invoice - Cancellation») de las facturas y no sumes las cuentas de paso cuyos créditos se compensan con pagos. Cruza mes por mes las tres fuentes (base con tarifa 15%, base con tarifa 0%, total de ventas e IVA generado), explica cada diferencia (comprobante por comprobante cuando sea posible: factura en una fuente y no en otra, distinto valor, distinto mes, nota de crédito, ajuste, provisión, reverso o cierre en libros, otros ingresos no gravados, venta de activo fijo, tarifa, etc.) y guarda el informe en v2_resultado con sumaria \'RA\' y hoja \'ingresosv2\' (NO en la hoja \'ingresos\'), con un cuadro mensual y un detalle de las diferencias. En el informe usa el signo del mayor (débitos positivos y créditos negativos) e indica claramente a qué corresponde («Comparativos de ingresos ordinarios: libros, reporte de ventas y formulario 104»). Aplica la regla de cierre con información faltante (progreso 100, detenido_motivo en dos partes separadas por la línea ---REVISAR---). Si falta una fuente, dilo como información pendiente del cliente.';
     }
     // Excel de los ingresos ordinarios: libros, detalle por cuenta, reporte de ventas, formulario 104 y comparativos, con fórmulas vivas
+    // ===== Conciliar: del movimiento de los libros al formulario 104, con el reporte de ventas si existe (si no, solo con el mayor) =====
+    const ING_ROTU = { fac0: 'tarifa 0% con derecho a crédito', fac0s: 'tarifa 0% sin derecho a crédito', pro: 'provisiones de ingresos', rev: 'reversiones de provisiones', nie: 'registros que no son ingresos', aj: 'ajustes y otros', fac: 'tarifa 15%' };
+    function ingConciliarDatos() {
+      const MV = ingDeMov(); if (!MV) return null;
+      const N = x => Number(x) || 0, R2 = x => Math.round(N(x) * 100) / 100, vi = MV.vi;
+      const AT = nmE.ats && nmE.ats.cargado ? nmE.ats : null, F4 = nmE.f104 && nmE.f104.cargado ? (nmE.f104.dec || {}) : null;
+      const hayV = !!(AT && (AT.res || []).some(x => x.tipo === 'V'));
+      const fila = (f, sg) => Array.from({ length: 12 }, (_, i) => { const x = f(i + 1, i); return x === null ? null : R2(sg * x); });
+      const rv = m => hayV ? ((AT.res || []).find(x => x.mes === m && x.tipo === 'V') || null) : null;
+      const c104 = (m, L) => { const d = F4 && F4[m]; if (!d) return null; let h = false, t = 0; L.forEach(q => { if (d[q] !== undefined && d[q] !== null) { h = true; t += N(d[q]); } }); return h ? t : null; };
+      const bi = MV_BLQ.find(x => x.k === 'ing'), LIs = mvLi(bi), REs = mvRe(bi), S = nmE.mv;
+      const mov = {}; ['fac0s', 'fac0', 'pro', 'rev', 'nie'].forEach(t => { mov[t] = Array.from({ length: 12 }, (_, i) => R2(LIs.filter(r => r.t === t && r.m === i + 1).reduce((a, r) => a + N(r.v), 0))); });
+      return {
+        hayV, hay104: !!F4 && Object.keys(F4).length > 0, LIs, REs, mov,
+        l15: fila((m, i) => vi.fac[i] + vi.aj[i], -1), l0: fila((m, i) => vi.fac0[i] + vi.aj0[i] + vi.fac0s[i] + vi.aj0s[i], -1), pr: fila((m, i) => vi.pro[i] + vi.rev[i], -1), ni: fila((m, i) => vi.nie[i], -1),
+        r15: fila(m => { const r = rv(m); return r ? N(r.base_grav) : null; }, -1), r0: fila(m => { const r = rv(m); return r ? N(r.base_0) : null; }, -1),
+        d15: fila(m => c104(m, ['411', '412', '435']), -1), d0: fila(m => c104(m, ['413', '414', '415', '416', '417', '418', '444']), -1),
+        cuentas: mvSel(bi).map(cu => cu + ' ' + ((S.ctas[cu] || {}).nombre || ''))
+      };
+    }
+    function ingConciliar() {
+      const D = ingConciliarDatos(), e = escapeHtml;
+      if (!D) { alert('Todavía se está armando el movimiento de los libros. Espere unos segundos y vuelva a presionar «Conciliar».'); return; }
+      const N = x => Number(x) || 0, R2 = x => Math.round(N(x) * 100) / 100, TOL = 0.5, MES = F104_MESES;
+      const f2 = x => x === null ? '<span style="color:#c4c4bd">—</span>' : (R2(x) === 0 ? '<span style="color:#c4c4bd">0.00</span>' : R2(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+      const sum = a => a.reduce((t, x) => t + N(x), 0), hayAlgo = a => a.some(x => x !== null);
+      const resta = (a, b) => a.map((x, i) => (x === null || b[i] === null) ? null : R2(x - b[i]));
+      const fl = (t, a, o) => { o = o || {}; return '<tr' + (o.b ? ' style="font-weight:700;background:#f4f4f1"' : '') + '><td style="padding:3px 8px;white-space:nowrap' + (o.i ? ';padding-left:22px;color:#6b6b63' : '') + '">' + e(t) + '</td>' + a.map(x => '<td class="n" style="padding:3px 8px;text-align:right' + (o.dif && x !== null && Math.abs(x) > TOL ? ';color:#b42318;font-weight:700' : '') + '">' + f2(x) + '</td>').join('') + '<td class="n" style="padding:3px 8px;text-align:right;font-weight:700' + (o.dif && Math.abs(sum(a)) > TOL ? ';color:#b42318' : '') + '">' + (hayAlgo(a) ? f2(sum(a)) : '—') + '</td></tr>'; };
+      const sec = t => '<tr><td colspan="14" style="padding:6px 8px;font-weight:700;background:#e7e4dc">' + e(t) + '</td></tr>';
+      let h = '<table style="border-collapse:collapse;font-size:11.5px;width:100%"><thead><tr><th style="text-align:left;padding:4px 8px;background:#efefeb">Concepto (signo del mayor: créditos −)</th>' + MES.map(x => '<th style="padding:4px 8px;background:#efefeb">' + e(x.slice(0, 3)) + '</th>').join('') + '<th style="padding:4px 8px;background:#efefeb">Total</th></tr></thead><tbody>';
+      const bloque = (tit, lib, rep, dec, mT, nom0) => {
+        let t = sec(tit) + fl('Movimiento de los libros (mayor contable)', lib, { b: 1 });
+        if (D.hayV) { t += fl('Reporte de ventas', rep) + fl('Libros − reporte de ventas', resta(lib, rep), { dif: 1, i: 1 }); }
+        else t += '<tr><td colspan="14" style="padding:3px 8px;color:#8a8a82">No hay reporte de ventas cargado: se concilia solo el mayor contra el formulario 104.</td></tr>';
+        t += D.hay104 ? fl('Formulario 104', dec) + fl('Libros − formulario 104', resta(lib, dec), { dif: 1, i: 1 }) + (D.hayV ? fl('Reporte de ventas − formulario 104', resta(rep, dec), { dif: 1, i: 1 }) : '') : '<tr><td colspan="14" style="padding:3px 8px;color:#8a8a82">No hay formulario 104 cargado.</td></tr>';
+        return t;
+      };
+      h += bloque('A. Ventas con tarifa 15%', D.l15, D.r15, D.d15);
+      h += bloque('B. Ventas con tarifa 0% (incluye reembolsos como intermediario, casilla 444)', D.l0, D.r0, D.d0);
+      h += sec('C. Partidas del movimiento de los libros que no son ventas declaradas') + fl('Provisiones de ingresos netas de reversiones', D.pr) + fl('Registros que no son ingresos', D.ni);
+      const tl = D.l15.map((x, i) => R2(x + D.l0[i] + D.pr[i]));
+      h += sec('D. Total') + fl('Total ingresos del mes en los libros (A + B + provisiones netas)', tl, { b: 1 });
+      const tot104 = D.d15.map((x, i) => (x === null || D.d0[i] === null) ? null : R2(x + D.d0[i]));
+      h += fl('Ventas declaradas en el 104 (A + B)', tot104) + fl('Libros sin provisiones − 104 (debe ser cero)', D.l15.map((x, i) => (tot104[i] === null) ? null : R2(x + D.l0[i] - tot104[i])), { dif: 1, i: 1 });
+      const nLi = D.LIs.length, rs = {}; D.LIs.forEach(r => { rs[r.t] = (rs[r.t] || 0) + 1; });
+      const xs = [...new Set(D.REs.map(r => r.c + '→' + (ING_ROTU[r.t] || r.t)))];
+      h += sec('E. Reclasificaciones hechas sobre el mayor (detalle en el Excel)');
+      Object.keys(rs).forEach(t => { h += fl(rs[t] + ' comprobante(s) movidos a ' + (ING_ROTU[t] || t), D.mov[t] ? D.mov[t].map(x => R2(-x)) : Array(12).fill(null), { i: 1 }); });
+      h += '</tbody></table>';
+      const nota = '<div style="margin:6px 0;font-size:11.5px;color:#4a4a44;line-height:1.5">'
+        + (D.hayV ? 'Se usó el reporte de ventas para separar la tarifa 0%, las provisiones y las reversiones.' : 'Sin reporte de ventas: la clasificación sale solo del texto del mayor (cierres, reversos, anulaciones, provisiones, notas de crédito, ajustes).')
+        + (xs.length ? ' Cuentas completas reasignadas: ' + e(xs.join('; ')) + '.' : '') + ' Cuentas incluidas: ' + e(D.cuentas.join('; ')) + '.</div>';
+      const old = document.getElementById('ing-conc'); if (old) old.remove();
+      const d = document.createElement('div'); d.id = 'ing-conc'; d.style.cssText = 'position:fixed;inset:24px;z-index:9999;background:#fff;border:1px solid #cfcfc8;border-radius:10px;box-shadow:0 8px 40px rgba(0,0,0,.25);display:flex;flex-direction:column';
+      d.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #e5e5df"><b style="font-size:14px">Conciliación de ingresos: libros → reporte de ventas → formulario 104</b><span style="flex:1"></span><button type="button" class="ivb" onclick="ingExcel()">⬇ Descargar conciliación en Excel</button><button type="button" class="ivb" onclick="document.getElementById(\'ing-conc\').remove()">Cerrar</button></div><div style="overflow:auto;padding:10px 14px">' + nota + h + '</div>';
+      document.body.appendChild(d);
+    }
     async function ingExcel() {
       if (!window.ExcelJS) { alert('No se pudo cargar el generador de Excel. Revisa tu conexión a internet y presiona Ctrl+F5.'); return; }
       const MV = ingDeMov(), S = nmE.mv, AT = nmE.ats && nmE.ats.cargado ? nmE.ats : null, F4 = nmE.f104 && nmE.f104.cargado ? (nmE.f104.dec || {}) : null;
@@ -23862,6 +23919,41 @@ ${cont.innerHTML}
         for (let c = 2; c <= 7; c++) { const x = wc.getCell(rc, c); x.value = { formula: 'SUM(' + L(c) + r0 + ':' + L(c) + (rc - 1) + ')' }; x.numFmt = FN; x.font = { bold: true }; x.border = B; x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4F4F1' } }; }
         rc += 2;
       });
+      // 5b. Conciliación (fórmulas sobre las hojas anteriores) y detalle de reclasificaciones
+      try {
+        const DC = ingConciliarDatos(), wk = wb.addWorksheet('Conciliación', { views: [{ state: 'frozen', xSplit: 1, ySplit: 4 }] });
+        wk.getCell('A1').value = 'Conciliación de ingresos: libros → reporte de ventas → formulario 104'; wk.getCell('A1').font = { bold: true, size: 13 };
+        wk.getCell('A2').value = cli + ' · Año ' + nmE.anio + ' · Visita ' + nmE.visita + ' · signo del mayor (créditos negativos) · ' + (DC && DC.hayV ? 'con reporte de ventas' : 'solo con el mayor (sin reporte de ventas)'); wk.getCell('A2').font = { size: 9, color: { argb: 'FF6B7280' } };
+        wk.getColumn(1).width = 64; for (let c = 2; c <= 14; c++) wk.getColumn(c).width = 15;
+        ['Concepto'].concat(MES.map(x => x.slice(0, 3)), ['Total']).forEach((t, i) => { const c = wk.getCell(4, i + 1); c.value = t; c.font = { bold: true }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFEFEB' } }; c.alignment = { horizontal: 'center' }; });
+        let rk = 5; const mfm = f => m => f(4 + m);
+        const lin = (txt, f, neg, negrel) => { poner(wk, rk, 1, txt, false, neg); for (let m = 1; m <= 12; m++) poner(wk, rk, 1 + m, f ? { formula: f(m, 1 + m) } : null); poner(wk, rk, 14, { formula: 'SUM(B' + rk + ':M' + rk + ')' }, true, true); rk++; return rk - 1; };
+        const tit = t => { poner(wk, rk, 1, t, false, true); for (let c = 1; c <= 14; c++) wk.getCell(rk, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE7E4DC' } }; rk++; };
+        const col = c => L(c);
+        const bl = (titulo, fLib, fRep, fDec) => {
+          tit(titulo);
+          const a = lin('Movimiento de los libros (mayor contable)', (m, c) => '-(' + fLib(4 + m) + ')', true);
+          let b = null; if (DC && DC.hayV) { b = lin('Reporte de ventas', (m, c) => '-(' + fRep(4 + m) + ')'); lin('Libros − reporte de ventas', (m, c) => col(c) + a + '-' + col(c) + b); }
+          let d = null; if (DC && DC.hay104) { d = lin('Formulario 104', (m, c) => 'IF(ISBLANK(' + fDec(4 + m).split('+')[0] + '),0,-(' + fDec(4 + m) + '))'); lin('Libros − formulario 104', (m, c) => col(c) + a + '-' + col(c) + d); if (b) lin('Reporte de ventas − formulario 104', (m, c) => col(c) + b + '-' + col(c) + d); }
+          return { a, b, d };
+        };
+        const A = bl('A. Ventas con tarifa 15%', r => 'Libros!D' + r, r => "'Reporte de ventas'!C" + r, r => "'Formulario 104'!E" + r);
+        const B2 = bl('B. Ventas con tarifa 0% (incluye casilla 444)', r => 'Libros!G' + r + '+Libros!J' + r, r => "'Reporte de ventas'!D" + r, r => "'Formulario 104'!L" + r);
+        tit('C. Partidas de los libros que no son ventas declaradas');
+        const pr = lin('Provisiones de ingresos netas de reversiones', (m, c) => '-(Libros!K' + (4 + m) + '+Libros!L' + (4 + m) + ')');
+        lin('Registros que no son ingresos', (m, c) => '-Libros!M' + (4 + m));
+        tit('D. Total');
+        const tt = lin('Total ingresos del mes en los libros (A + B + provisiones netas)', (m, c) => col(c) + A.a + '+' + col(c) + B2.a + '+' + col(c) + pr, true);
+        lin('Comprobación con la hoja «Libros» (debe ser cero, sin contar «no son ingresos»)', (m, c) => col(c) + tt + '+Libros!N' + (4 + m) + '-Libros!M' + (4 + m));
+        // detalle de reclasificaciones
+        const wq = wb.addWorksheet('Reclasificaciones', { views: [{ state: 'frozen', ySplit: 4 }] });
+        wq.getCell('A1').value = 'Reclasificaciones hechas sobre el mayor (cuentas completas y comprobantes movidos)'; wq.getCell('A1').font = { bold: true, size: 13 };
+        wq.getCell('A2').value = cli + ' · Año ' + nmE.anio + ' · Visita ' + nmE.visita; wq.getCell('A2').font = { size: 9, color: { argb: 'FF6B7280' } };
+        ['Cuenta', 'Mes', 'Comprobante', 'De', 'A', 'Valor (créditos +)'].forEach((t, i) => { const c = wq.getCell(4, i + 1); c.value = t; c.font = { bold: true }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFEFEB' } }; });
+        [16, 8, 22, 30, 36, 18].forEach((w, i) => { wq.getColumn(i + 1).width = w; });
+        let rq = 5; (DC ? DC.REs : []).forEach(x => { [x.c, x.m === 0 ? 'todos' : x.m, '(cuenta completa)', ING_ROTU[x.f] || x.f, ING_ROTU[x.t] || x.t, null].forEach((v2, i) => { wq.getCell(rq, i + 1).value = v2; }); rq++; });
+        (DC ? DC.LIs : []).slice().sort((p, q) => (p.c + p.m).localeCompare(q.c + q.m)).forEach(x => { [x.c, x.m, x.comp, ING_ROTU[x.f] || x.f, ING_ROTU[x.t] || x.t, R2(x.v)].forEach((v2, i) => { const c = wq.getCell(rq, i + 1); c.value = v2; if (i === 5) c.numFmt = FN; }); rq++; });
+      } catch (er) { }
       // 6. Análisis de Claude
       const art = document.querySelector('#nm-panel article.v2r');
       if (art) {
