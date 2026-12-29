@@ -21994,7 +21994,7 @@ ${cont.innerHTML}
             if (q._ok || Math.abs(q.v) < 0.005 || q.canc) return;
             const ya = LIs.some(r => r.c === q.cu && r.m === q.m && r.comp === q.comp && r.f === 'fac'); if (ya) return;
             const pos = q.v > 0, a = r2(Math.abs(q.v)), k = q.m + '|' + a; let t = '';
-            if (q.as && !q.pr) t = 'nie';
+            if (q.as && !q.pr && !vF.has(k) && !vN.has(k)) t = 'nie'; // asiento manual: solo si su valor no aparece en el reporte de ventas (una factura contabilizada por asiento sí es ingreso)
             else if (pos && !vF.has(k) && !anul.has(q.cu + '|' + a)) t = 'pro';
             else if (!pos && !vN.has(k) && !vF.has(k)) t = 'rev';
             if (!t) return;
