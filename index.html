@@ -23853,7 +23853,7 @@ ${cont.innerHTML}
       };
     }
     // Desglose del 15% y del 0% por concepto (facturas anuladas y anulaciones) a partir de las líneas del mayor y del reporte de ventas
-    async function ingConciliarDesglose(D) {
+    async function ingConciliarDesglose(D, conExt) {
       const S = nmE.mv, bi = MV_BLQ.find(x => x.k === 'ing'), sel = mvSel(bi).filter(cu => S.ctas[cu]), anio = Number(nmE.anio), N = x => Number(x) || 0, R2 = x => Math.round(N(x) * 100) / 100;
       if (!S.lin) S.lin = {};
       for (const cu of sel) { if (!(cu in S.lin) || (S.linM && S.linM[cu])) { S.lin[cu] = await mvLinAnio(S, cu); if (S.linM) delete S.linM[cu]; } }
@@ -23897,7 +23897,7 @@ ${cont.innerHTML}
         const fo = mk(), det3 = []; let nFo = 0;
         try {
           const selSet = new Set(sel), ext = (S.fact || []).map(x => x.c).filter(c => !selSet.has(c) && S.ctas[c] && !/iva|i\.\s*v\.\s*a|retenc|anticip/i.test(S.ctas[c].nombre || ''));
-          if (rp.some(x => !x.ok) && ext.length) {
+          if (conExt && rp.some(x => !x.ok) && ext.length) {
             const ge = {};
             for (const cu of ext) {
               const ls = (await mvLinAnio(S, cu)) || [];
@@ -23920,10 +23920,12 @@ ${cont.innerHTML}
       }
       return out;
     }
-    async function ingConciliar() {
+    async function ingConciliar(conExt) {
       let D = ingConciliarDatos(), e = escapeHtml;
       if (!D) { alert('Todavía se está armando el movimiento de los libros. Espere unos segundos y vuelva a presionar «Conciliar».'); return; }
-      try { D.des = await ingConciliarDesglose(D); } catch (er) { D.des = null; }
+      { const o0 = document.getElementById('ing-conc'); if (o0) o0.remove(); const w = document.createElement('div'); w.id = 'ing-conc'; w.style.cssText = 'position:fixed;inset:auto 24px 24px auto;z-index:9999;background:#fff;border:1px solid #cfcfc8;border-radius:8px;padding:10px 16px;font-size:12px;box-shadow:0 4px 20px rgba(0,0,0,.2)'; w.textContent = conExt ? 'Buscando las facturas en las cuentas fuera de ingresos… puede tardar unos minutos.' : 'Conciliando… un momento.'; document.body.appendChild(w); }
+      let errDes = '';
+      try { D.des = await ingConciliarDesglose(D, conExt); } catch (er) { D.des = null; errDes = (er && er.message) || String(er); }
       nmE.ingConc = D;
       if (!D) { alert('Todavía se está armando el movimiento de los libros. Espere unos segundos y vuelva a presionar «Conciliar».'); return; }
       const N = x => Number(x) || 0, R2 = x => Math.round(N(x) * 100) / 100, TOL = 0.5, MES = F104_MESES;
@@ -23955,12 +23957,13 @@ ${cont.innerHTML}
       Object.keys(rs).forEach(t => { h += fl(rs[t] + ' comprobante(s) movidos a ' + (ING_ROTU[t] || t), D.mov[t] ? D.mov[t].map(x => R2(-x)) : Array(12).fill(null), { i: 1 }); });
       if (D.des && D.des.cruce) { const cz = D.des.cruce;
         h += sec('F. Cruce factura a factura: reporte de ventas contra mayor (créditos +)') + fl('Facturas y notas del reporte registradas en cuentas fuera de ingresos, como reembolsos (' + cz.nFo + ')', cz.fo, { i: 1 }) + fl('Facturas y notas del reporte que no se hallaron en el mayor (' + cz.sinMay + ')', cz.rn, { i: 1 }) + fl('Facturas y notas del mayor que no están en el reporte (' + cz.sinRep + ')', cz.mn, { i: 1 })
-          + '<tr><td colspan="14" style="padding:3px 8px;color:#6b6b63">' + e('Cruzadas ' + (cz.nF + cz.nV) + ' de ' + cz.nRep + ' del reporte: ' + cz.nF + ' por el folio de la factura y ' + cz.nV + ' por valor y mes' + (cz.conFol ? '' : ' (el mayor cargado no trae folio: se cruza solo por valor y mes)') + '. El detalle va en la hoja «Cruce factura a factura» del Excel.') + '</td></tr>'; }
+          + '<tr><td colspan="14" style="padding:3px 8px">' + (conExt ? '' : '<button type="button" class="ivb" onclick="ingConciliar(true)">Buscar también en cuentas fuera de ingresos (reembolsos, etc.)</button> ') + '</td></tr><tr><td colspan="14" style="padding:3px 8px;color:#6b6b63">' + e('Cruzadas ' + (cz.nF + cz.nV) + ' de ' + cz.nRep + ' del reporte: ' + cz.nF + ' por el folio de la factura y ' + cz.nV + ' por valor y mes' + (cz.conFol ? '' : ' (el mayor cargado no trae folio: se cruza solo por valor y mes)') + '. El detalle va en la hoja «Cruce factura a factura» del Excel.') + '</td></tr>'; }
       h += '</tbody></table>';
       const nota = '<div style="margin:6px 0;font-size:11.5px;color:#4a4a44;line-height:1.5">'
         + (D.hayV ? 'Se usó el reporte de ventas para separar la tarifa 0%, las provisiones y las reversiones.' : 'Sin reporte de ventas: la clasificación sale solo del texto del mayor (cierres, reversos, anulaciones, provisiones, notas de crédito, ajustes).')
         + (xs.length ? ' Cuentas completas reasignadas: ' + e(xs.join('; ')) + '.' : '') + ' Cuentas incluidas: ' + e(D.cuentas.join('; ')) + '.</div>';
       const old = document.getElementById('ing-conc'); if (old) old.remove();
+      if (errDes) h += '<div style="margin:6px 0;font-size:11.5px;color:#b42318">No se pudo armar el desglose de anuladas y el cruce factura a factura: ' + e(errDes) + '</div>';
       const d = document.createElement('div'); d.id = 'ing-conc'; d.style.cssText = 'position:fixed;inset:24px;z-index:9999;background:#fff;border:1px solid #cfcfc8;border-radius:10px;box-shadow:0 8px 40px rgba(0,0,0,.25);display:flex;flex-direction:column';
       d.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #e5e5df"><b style="font-size:14px">Conciliación de ingresos: libros → reporte de ventas → formulario 104</b><span style="flex:1"></span><button type="button" class="ivb" onclick="ingExcel()">⬇ Descargar conciliación en Excel</button><button type="button" class="ivb" onclick="document.getElementById(\'ing-conc\').remove()">Cerrar</button></div><div style="overflow:auto;padding:10px 14px">' + nota + h + '</div>';
       document.body.appendChild(d);
