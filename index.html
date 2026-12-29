@@ -12686,27 +12686,66 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
     // Ajustes propuestos: se usan las cuentas sin repetir (pasivo corto y largo, costo y depreciación acumulada; si falta el detalle se usa el total o el neto).
     // Diferencia con signo (herramienta − balance): positiva = Debe, negativa = Haber.
     const ARR_CONC_AJUSTE = [['corto', 'Pasivo por arrendamiento: corto plazo'], ['largo', 'Pasivo por arrendamiento: largo plazo'], ['costo', 'Derecho de uso: costo'], ['depAc', 'Derecho de uso: depreciación acumulada'], ['impAct', 'Impuesto diferido activo'], ['impPas', 'Impuesto diferido pasivo'], ['interes', 'Gasto de interés'], ['dep', 'Gasto de depreciación'], ['gastoAct', 'Gasto por impuesto diferido (activo)'], ['ingPas', 'Ingreso por impuesto diferido (pasivo)']];
-    // Líneas manuales y nombre de la cuenta que cuadra, por mes de corte: verif.__concil.ajustes = { 'AAAA-MM': { nombre, lineas: [{ t, debe, haber, ini }] } }
+    // Líneas manuales y nombre de la cuenta que cuadra, por mes de corte: verif.__concil.ajustes = { 'AAAA-MM': { nombre, lineas: [{ t, debe, haber, ini }], sepBajas } }
     function arrAjEstado() { const c = arrEstado.verif.__concil || (arrEstado.verif.__concil = {}); const a = c.ajustes || (c.ajustes = {}), k = arrConcCorte(); return a[k] || (a[k] = { nombre: '', lineas: [] }); }
+    // Bajas por terminación o reducción de alcance registradas en el año, hasta el mes de corte, agrupadas por contrato (arrendador + activo + N° de contrato).
+    // Corto y largo plazo: la proporción que tenía el pasivo del contrato justo antes de la baja.
+    function arrConcBajas(C) {
+      const g = new Map(), kc = C.Y * 12 + C.M - 1, ti = arrEstado.tasaImp;
+      arrEstado.contratos.forEach(c => {
+        const r = arrCalcular(c); if (!r.n) return;
+        r.meses.forEach(m => {
+          const k = m.y * 12 + m.m - 1; if (m.y !== C.Y || k > kc || (!m.redP && !m.redA)) return;
+          const mods = Array.isArray(c.modificaciones) ? c.modificaciones : [], esBaja = x => x.tipo === 'termina' || x.tipo === 'reduccion';
+          const alCierre = mods.some(x => arrYmIdx(x.ym) === k && esBaja(x) && x.cierre), kRef = alCierre ? k : k - 1;
+          const c0 = { ...c, modificaciones: mods.filter(x => { const i = arrYmIdx(x.ym); return i !== null && (i < k || (i === k && !esBaja(x))); }) }, r0 = arrCalcular(c0);
+          const m0 = r0.meses.find(z => z.y * 12 + z.m - 1 === kRef), parteL = m0 && m0.saldo ? arrLargoVigente(c0, r0, kRef) / m0.saldo : 0;
+          const id = [c.arrendador, c.local, c.n_contrato].join('|');
+          const o = g.get(id) || { nombre: arrNombre(c) + (c.n_contrato && c.local ? ' (' + c.n_contrato + ')' : ''), corto: 0, largo: 0, costo: 0, depAc: 0, neto: 0, gan: 0 };
+          const P = -m.redP; o.largo += P * parteL; o.corto += P * (1 - parteL); o.costo += -m.redC; o.depAc += -m.redD; o.neto += -m.redA; o.gan += m.redA - m.redP;
+          g.set(id, o);
+        });
+      });
+      return [...g.values()].map(o => {
+        const v = {}; ['corto', 'largo', 'costo', 'depAc'].forEach(k => { v[k] = r2f(o[k]); });
+        v.gan = r2f(v.corto + v.largo + v.depAc - v.costo); v.impAct = r2f((v.corto + v.largo) * ti); v.impPas = r2f((v.costo - v.depAc) * ti);
+        const L = (t, x) => ({ t, debe: x > 0 ? x : 0, haber: x < 0 ? -x : 0 });
+        const lineas = [L('Pasivo por arrendamiento: corto plazo', v.corto), L('Pasivo por arrendamiento: largo plazo', v.largo), L('Derecho de uso: depreciación acumulada', v.depAc), L('Derecho de uso: costo', -v.costo),
+          L((v.gan >= 0 ? 'Ingreso' : 'Pérdida') + ' por terminación de contrato', -v.gan), L('Impuesto diferido pasivo', v.impPas), L('Ingreso por impuesto diferido (pasivo)', -v.impPas), L('Gasto por impuesto diferido (activo)', v.impAct), L('Impuesto diferido activo', -v.impAct)].filter(l => l.debe || l.haber);
+        // efecto con signo (Debe − Haber) en cada cuenta de la comparación
+        return { nombre: o.nombre, lineas, ef: { corto: v.corto, largo: v.largo, pasivo: r2f(v.corto + v.largo), depAc: v.depAc, costo: -v.costo, uso: r2f(v.depAc - v.costo), impPas: v.impPas, impAct: -v.impAct } };
+      });
+    }
+    function arrAjSeparar(si) { arrAjEstado().sepBajas = !!si; arrGuardarVerif(); arrConcRender(); }
     function arrConcAjustes(C, cv, ex) {
       ex = ex || { nombre: '', lineas: [] };
       const hay = k => cv[k] !== undefined && cv[k] !== null && cv[k] !== '';
-      const lineas = [];
-      const add = (k, t, sgn) => { if (!hay(k)) return; const d = r2f((sgn === undefined ? arrSg(k) : sgn) * (C.tot[k] - Math.abs(Number(cv[k])))); if (Math.abs(d) >= 0.5) lineas.push({ k, t, debe: d > 0 ? d : 0, haber: d < 0 ? -d : 0 }); };
+      const lineas = [], bajas = arrConcBajas(C), sep = !!ex.sepBajas && bajas.length > 0; let neto0 = 0;
+      const add = (k, t, sgn) => {
+        if (!hay(k)) return; const d0 = r2f((sgn === undefined ? arrSg(k) : sgn) * (C.tot[k] - Math.abs(Number(cv[k])))); if (Math.abs(d0) >= 0.5) neto0 += d0;
+        const d = sep ? r2f(d0 - bajas.reduce((a, b) => a + (b.ef[k] || 0), 0)) : d0; // con las bajas en asiento aparte, aquí queda solo el resto
+        if (Math.abs(d) >= (sep ? 1 : 0.5)) lineas.push({ k, t, debe: d > 0 ? d : 0, haber: d < 0 ? -d : 0 });
+      };
       if (!hay('corto') && !hay('largo')) add('pasivo', 'Pasivo por arrendamiento (total)');
       if (hay('corto') || hay('largo')) { add('corto', 'Pasivo por arrendamiento: corto plazo'); add('largo', 'Pasivo por arrendamiento: largo plazo'); }
       if (!hay('costo') && !hay('depAc')) add('uso', 'Derecho de uso neto');
       else { add('costo', 'Derecho de uso: costo'); add('depAc', 'Derecho de uso: depreciación acumulada'); }
       ['impAct', 'impPas', 'interes', 'dep', 'gastoAct', 'ingPas'].forEach(k => add(k, (ARR_CONC_AJUSTE.find(x => x[0] === k) || [0, k])[1]));
       add('pagos', 'Pagos de arrendamientos (cuenta donde se registran los pagos)', -1); // los pagos bajan el pasivo: su contrapartida es esta cuenta, al Haber cuando la herramienta es mayor
-      const neto = r2f(lineas.reduce((a, l) => a + l.debe - l.haber, 0)); // suma de todas las diferencias (Debe − Haber): negativo = pérdida, positivo = ganancia
+      const neto = r2f(neto0); // suma de todas las diferencias (Debe − Haber): negativo = pérdida, positivo = ganancia
       const manuales = (ex.lineas || []).map((l, i) => ({ k: 'm' + i, t: l.t || '', debe: Number(l.debe) || 0, haber: Number(l.haber) || 0, manual: true, ini: !!l.ini, i }));
       const todas = [...manuales.filter(l => l.ini), ...lineas, ...manuales.filter(l => !l.ini)]; // ini: líneas que van al inicio (por ejemplo, reclasificaciones)
       const dif0 = r2f(todas.reduce((a, l) => a + l.debe - l.haber, 0));
       const cuadre = Math.abs(dif0) >= 0.5 ? { k: 'cuadre', t: ex.nombre || '', debe: dif0 < 0 ? -dif0 : 0, haber: dif0 > 0 ? dif0 : 0, cuadre: true, ganancia: dif0 > 0 } : null; // si sobra Debe, la línea va al Haber: ganancia
       if (cuadre) todas.push(cuadre);
-      const debe = r2f(todas.reduce((a, l) => a + l.debe, 0)), haber = r2f(todas.reduce((a, l) => a + l.haber, 0));
-      return { lineas: todas, debe, haber, neto, hayLineas: lineas.length > 0, dif: r2f(debe - haber), cuadre, ganancia: cuadre ? cuadre.ganancia : null };
+      const sD = L => r2f(L.reduce((a, l) => a + l.debe, 0)), sH = L => r2f(L.reduce((a, l) => a + l.haber, 0));
+      let vista = todas;
+      if (sep) {
+        vista = todas.length ? [{ titulo: true, t: 'Ajustes de saldos y reclasificaciones' }, ...todas, { subtotal: true, t: 'Subtotal', debe: sD(todas), haber: sH(todas) }] : [];
+        bajas.forEach(b => vista.push({ titulo: true, t: 'Baja por terminación o reducción de contrato: ' + b.nombre }, ...b.lineas.map(l => ({ ...l, baja: true })), { subtotal: true, t: 'Subtotal', debe: sD(b.lineas), haber: sH(b.lineas) }));
+      }
+      const mov = sep ? [...todas, ...bajas.flatMap(b => b.lineas)] : todas, debe = sD(mov), haber = sH(mov);
+      return { lineas: vista, hayBajas: bajas.length > 0, sep, debe, haber, neto, hayLineas: lineas.length > 0, dif: r2f(debe - haber), cuadre, ganancia: cuadre ? cuadre.ganancia : null };
     }
     function arrAjNombre(el) { arrAjEstado().nombre = String(el.value || '').trim(); arrGuardarVerif(); arrConcRender(); }
     function arrAjAgregar(ini) { arrAjEstado().lineas.push({ t: '', debe: '', haber: '', ini: !!ini }); arrGuardarVerif(); arrConcRender(); }
@@ -12799,11 +12838,14 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       h += '</tbody></table>';
       const inpA = 'h-6 px-1.5 text-[11px] border border-slate-300 rounded bg-white outline-none';
       h += `<div class="mt-4 px-3"><div class="text-[13px] font-semibold text-slate-800">Ajustes propuestos al ${escapeHtml(fecha)}</div><p class="text-[11px] text-slate-500 mb-2">Llevan los libros al valor de la herramienta: la diferencia de cada cuenta comparada arriba, positiva al Debe y negativa al Haber. Se arman solos con los valores del balance que escribas. La última línea cuadra el asiento (ganancia o pérdida): escribe su cuenta. También puedes agregar líneas, al inicio (por ejemplo, reclasificaciones) o al final; las flechas las cambian de lugar.</p>`;
+      if (AJ.hayBajas) h += `<label class="flex items-center gap-2 pb-2 text-[11px] text-slate-700 cursor-pointer"><input type="checkbox" ${AJ.sep ? 'checked' : ''} onchange="arrAjSeparar(this.checked)"><span>Presentar en un asiento aparte la baja de los contratos terminados o reducidos en el año (úsalo solo si la compañía todavía no la registró)</span></label>`;
       if (!AJ.lineas.length) h += '<p class="text-[11px] text-slate-400 pb-2">Sin ajustes: escribe los valores del balance o no hay diferencias.</p>';
       else {
         h += '<table class="w-full text-[11px] leading-tight border-collapse"><thead class="bg-slate-50 text-slate-600"><tr><th class="px-2 py-1 border-b border-slate-200 text-left">Cuenta</th><th class="px-2 py-1 border-b border-slate-200 text-right w-40">Debe</th><th class="px-2 py-1 border-b border-slate-200 text-right w-40">Haber</th><th class="w-12"></th></tr></thead><tbody>';
         AJ.lineas.forEach(l => {
-          if (l.manual) h += `<tr class="border-b border-slate-100"><td class="px-2 py-1"><input type="text" value="${escapeHtml(l.t)}" placeholder="Cuenta" onchange="arrAjEditar(${l.i}, 't', this)" class="w-full ${inpA}"></td><td class="px-2 py-1 text-right"><input type="text" inputmode="decimal" value="${l.debe ? formatoNumeroAnexo(l.debe) : ''}" onchange="arrAjEditar(${l.i}, 'debe', this)" class="w-32 text-right ${inpA}"></td><td class="px-2 py-1 text-right"><input type="text" inputmode="decimal" value="${l.haber ? formatoNumeroAnexo(l.haber) : ''}" onchange="arrAjEditar(${l.i}, 'haber', this)" class="w-32 text-right ${inpA}"></td><td class="px-1 text-center whitespace-nowrap"><button type="button" onclick="arrAjMover(${l.i})" class="text-slate-500 hover:text-slate-800 font-bold mr-1" title="${l.ini ? 'Pasar al final del asiento' : 'Pasar al inicio del asiento'}">${l.ini ? '↓' : '↑'}</button><button type="button" onclick="arrAjQuitar(${l.i})" class="text-red-500 hover:text-red-700 font-bold" title="Quitar línea">✕</button></td></tr>`;
+          if (l.titulo) h += `<tr class="border-b border-slate-200 bg-slate-100"><td class="px-2 py-1 font-semibold text-slate-700" colspan="4">${escapeHtml(l.t)}</td></tr>`;
+          else if (l.subtotal) h += `<tr class="border-b border-slate-200 font-semibold text-slate-700"><td class="px-2 py-1">${escapeHtml(l.t)}</td><td class="px-2 py-1 text-right whitespace-nowrap">${formatoNumeroAnexo(l.debe)}</td><td class="px-2 py-1 text-right whitespace-nowrap">${formatoNumeroAnexo(l.haber)}</td><td></td></tr>`;
+          else if (l.manual) h += `<tr class="border-b border-slate-100"><td class="px-2 py-1"><input type="text" value="${escapeHtml(l.t)}" placeholder="Cuenta" onchange="arrAjEditar(${l.i}, 't', this)" class="w-full ${inpA}"></td><td class="px-2 py-1 text-right"><input type="text" inputmode="decimal" value="${l.debe ? formatoNumeroAnexo(l.debe) : ''}" onchange="arrAjEditar(${l.i}, 'debe', this)" class="w-32 text-right ${inpA}"></td><td class="px-2 py-1 text-right"><input type="text" inputmode="decimal" value="${l.haber ? formatoNumeroAnexo(l.haber) : ''}" onchange="arrAjEditar(${l.i}, 'haber', this)" class="w-32 text-right ${inpA}"></td><td class="px-1 text-center whitespace-nowrap"><button type="button" onclick="arrAjMover(${l.i})" class="text-slate-500 hover:text-slate-800 font-bold mr-1" title="${l.ini ? 'Pasar al final del asiento' : 'Pasar al inicio del asiento'}">${l.ini ? '↓' : '↑'}</button><button type="button" onclick="arrAjQuitar(${l.i})" class="text-red-500 hover:text-red-700 font-bold" title="Quitar línea">✕</button></td></tr>`;
           else if (l.cuadre) h += `<tr class="border-b border-slate-100 bg-amber-50"><td class="px-2 py-1"><input type="text" value="${escapeHtml(l.t)}" placeholder="${l.ganancia ? 'Cuenta de ganancia' : 'Cuenta de pérdida'} por definir (cuadra el asiento)" onchange="arrAjNombre(this)" class="w-full ${inpA}"></td><td class="px-2 py-1 text-right whitespace-nowrap">${l.debe ? formatoNumeroAnexo(l.debe) : ''}</td><td class="px-2 py-1 text-right whitespace-nowrap">${l.haber ? formatoNumeroAnexo(l.haber) : ''}</td><td></td></tr>`;
           else h += `<tr class="border-b border-slate-100"><td class="px-2 py-1 text-slate-700">${escapeHtml(l.t)}</td><td class="px-2 py-1 text-right whitespace-nowrap">${l.debe ? formatoNumeroAnexo(l.debe) : ''}</td><td class="px-2 py-1 text-right whitespace-nowrap">${l.haber ? formatoNumeroAnexo(l.haber) : ''}</td><td></td></tr>`;
         });
@@ -13168,7 +13210,7 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
         const AJX = arrConcAjustes(CC, cv, arrAjEstado());
         conc.splice(conc.length, 0, ['Diferencia neta de todas las diferencias (negativo = pérdida, positivo = ganancia)', '', '', AJX.hayLineas ? AJX.neto : '']);
         conc.push([], ['Ajustes propuestos al ' + fechaCorteX, 'Debe', 'Haber']);
-        if (AJX.lineas.length) { AJX.lineas.forEach(l => conc.push([l.t || (l.cuadre ? (l.ganancia ? 'Ganancia (cuenta por definir)' : 'Pérdida (cuenta por definir)') : ''), l.debe || '', l.haber || ''])); conc.push(['Total', AJX.debe, AJX.haber]); }
+        if (AJX.lineas.length) { AJX.lineas.forEach(l => l.titulo ? conc.push(Object.assign([l.t], { tipo: 'h' })) : l.subtotal ? conc.push(Object.assign([l.t, l.debe, l.haber], { tipo: 't' })) : conc.push([l.t || (l.cuadre ? (l.ganancia ? 'Ganancia (cuenta por definir)' : 'Pérdida (cuenta por definir)') : ''), l.debe || '', l.haber || ''])); conc.push(['Total', AJX.debe, AJX.haber]); }
         else conc.push(['Sin ajustes']);
         conc.push([], ['Detalle por contrato', ...CC.filas.map(f => arrNombre(f.c))]);
         ARR_CONC_FILAS.forEach(([k, t]) => conc.push([t, ...CC.filas.map(f => r2f(arrSg(k) * f[k]))]));
