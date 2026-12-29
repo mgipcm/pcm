@@ -23969,6 +23969,9 @@ ${cont.innerHTML}
       document.body.appendChild(d);
     }
     async function ingExcel() {
+      try { await ingExcelInt(); } catch (er) { alert('No se pudo generar el Excel de la conciliación: ' + ((er && er.message) || er) + (er && er.stack ? '\n' + String(er.stack).split('\n').slice(0, 3).join('\n') : '')); }
+    }
+    async function ingExcelInt() {
       if (!window.ExcelJS) { alert('No se pudo cargar el generador de Excel. Revisa tu conexión a internet y presiona Ctrl+F5.'); return; }
       const MV = ingDeMov(), S = nmE.mv, AT = nmE.ats && nmE.ats.cargado ? nmE.ats : null, F4 = nmE.f104 && nmE.f104.cargado ? (nmE.f104.dec || {}) : null;
       if (!MV) { alert('Todavía se está armando el movimiento de los libros. Espere unos segundos y vuelva a presionar «Descargar Excel».'); return; }
