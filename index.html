@@ -23969,7 +23969,11 @@ ${cont.innerHTML}
       document.body.appendChild(d);
     }
     async function ingExcel() {
-      try { await ingExcelInt(); } catch (er) { alert('No se pudo generar el Excel de la conciliación: ' + ((er && er.message) || er) + (er && er.stack ? '\n' + String(er.stack).split('\n').slice(0, 3).join('\n') : '')); }
+      const w = document.createElement('div'); w.id = 'ing-xl-msg'; w.style.cssText = 'position:fixed;right:24px;bottom:24px;z-index:10000;background:#2b2b27;color:#fff;border-radius:8px;padding:10px 16px;font-size:12.5px;box-shadow:0 4px 20px rgba(0,0,0,.3)';
+      const t0 = Date.now(); w.textContent = 'Preparando el Excel de la conciliación… no cierres esta pantalla.'; document.body.appendChild(w);
+      const iv = setInterval(() => { w.textContent = 'Preparando el Excel de la conciliación… ' + Math.round((Date.now() - t0) / 1000) + ' s. Puede tardar un par de minutos.'; }, 1000);
+      window.ingXlMsg = t => { w.textContent = t; };
+      try { await ingExcelInt(); w.textContent = '✓ Excel listo: revisa tus descargas.'; setTimeout(() => w.remove(), 4000); } catch (er) { w.remove(); alert('No se pudo generar el Excel de la conciliación: ' + ((er && er.message) || er) + (er && er.stack ? '\n' + String(er.stack).split('\n').slice(0, 3).join('\n') : '')); } finally { clearInterval(iv); }
     }
     async function ingExcelInt() {
       if (!window.ExcelJS) { alert('No se pudo cargar el generador de Excel. Revisa tu conexión a internet y presiona Ctrl+F5.'); return; }
