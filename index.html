@@ -2244,6 +2244,7 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
           <button type="button" id="ar-tab-claude" onclick="arrTab('claude')" class="px-3 py-1.5 text-xs transition rounded-lg">11. Análisis de Claude</button>
           <button type="button" id="ar-tab-programa" onclick="arrTab('programa')" class="px-3 py-1.5 text-xs transition rounded-lg">12. Programa de trabajo</button>
           <button type="button" id="ar-descargar" onclick="arrDescargar()" class="hidden ml-auto px-1 py-1.5 text-xs font-bold bg-transparent border-0 hover:underline transition" style="color:#449964">⬇ Descargar todo (Excel)</button>
+          <button type="button" id="ar-descargar-cli" onclick="arrDescargar(true)" class="hidden px-1 py-1.5 text-xs font-bold bg-transparent border-0 hover:underline transition" style="color:#449964" title="Sin carátula, verificaciones, programa ni análisis de Claude: solo el cálculo y los ajustes propuestos">⬇ Excel para el cliente</button>
         </div>
         <div id="ar-panel" class="border border-slate-200 rounded-xl overflow-auto max-h-[78vh]"></div>
         <div id="ar-notas" class="text-[11px] text-slate-500 leading-relaxed"></div>
@@ -11613,19 +11614,19 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       if (!calc.length) return { anios: [], f: {}, calc };
       let mn = 1e9, mx = 0; calc.forEach(x => { mn = Math.min(mn, x.r.inicio); mx = Math.max(mx, x.r.fin); });
       const anios = []; for (let y = mn; y <= mx + 1; y++) anios.push(y);
-      const f = {}; anios.forEach(y => f[y] = { altas: 0, rem: 0, remA: 0, redP: 0, redA: 0, aj: 0, gan: 0, traidoA: 0, traidoP: 0, dep: 0, interes: 0, pagos: 0, pasivo: 0, neto: 0, depAcum: 0, costo: 0, largo: 0 });
+      const f = {}; anios.forEach(y => f[y] = { altas: 0, rem: 0, remA: 0, redP: 0, redA: 0, aj: 0, gan: 0, traidoA: 0, traidoP: 0, dep: 0, interes: 0, pagos: 0, pasivo: 0, neto: 0, depAcum: 0, costo: 0, largo: 0, redC: 0, redD: 0 });
       calc.forEach(x => {
         let ultNeto = 0, ultPas = 0;
         anios.forEach(y => {
           const a = x.r.anios[y];
-          if (a) { ['altas', 'traidoA', 'traidoP', 'rem', 'remA', 'redP', 'redA', 'aj', 'gan', 'dep', 'interes', 'pagos'].forEach(k => f[y][k] += a[k]); ultNeto = a.neto; ultPas = a.pasivo; f[y].largo += arrLargoVigente(x.c, x.r, y * 12 + 11); }
+          if (a) { ['altas', 'traidoA', 'traidoP', 'rem', 'remA', 'redP', 'redA', 'redC', 'redD', 'aj', 'gan', 'dep', 'interes', 'pagos'].forEach(k => f[y][k] += a[k]); ultNeto = a.neto; ultPas = a.pasivo; f[y].largo += arrLargoVigente(x.c, x.r, y * 12 + 11); }
           else if (y > x.r.fin) { ultNeto = 0; ultPas = 0; }
           f[y].neto += ultNeto; f[y].pasivo += ultPas;
         });
       });
       let costo = 0, depAc = 0;
       anios.forEach((y, i) => {
-        const e = f[y]; costo += e.altas + e.traidoA + e.aj + e.remA + e.redA; depAc += e.dep; e.costo = costo; e.depAcum = depAc;
+        const e = f[y]; costo += e.altas + e.traidoA + e.aj + e.remA + e.redC; depAc += e.dep + e.redD; e.costo = costo; e.depAcum = depAc;
         // costo y depreciación acumulada de contratos ya terminados siguen en libros en este modelo (como en el Excel)
         e.corto = e.pasivo - e.largo;
         e.pasivoCorto = e.corto; e.pasivoLargo = e.largo;
@@ -11819,9 +11820,9 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       arrEstado.imp = null; arrEstado.buscar = ''; arrEstado.cargandoLista = false;
       const cliente = valorAnalisis('ar-cliente');
       const aviso = document.getElementById('ar-aviso'), espacio = document.getElementById('ar-espacio');
-      const btnDesc = document.getElementById('ar-descargar');
-      if (!cliente) { aviso.classList.remove('hidden'); espacio.classList.add('hidden'); btnDesc.classList.add('hidden'); return; }
-      aviso.classList.add('hidden'); espacio.classList.remove('hidden'); btnDesc.classList.remove('hidden');
+      const btnDesc = document.getElementById('ar-descargar'), btnCli = document.getElementById('ar-descargar-cli');
+      if (!cliente) { aviso.classList.remove('hidden'); espacio.classList.add('hidden'); btnDesc.classList.add('hidden'); if (btnCli) btnCli.classList.add('hidden'); return; }
+      aviso.classList.add('hidden'); espacio.classList.remove('hidden'); btnDesc.classList.remove('hidden'); if (btnCli) btnCli.classList.remove('hidden');
       const miId = ++arrEstado.cargaId, errEl = document.getElementById('ar-error'); errEl.classList.add('hidden');
       arrEstadoMsg('Cargando...');
       const rC = await arrLeerFilas(cliente);
@@ -12837,7 +12838,7 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       h += `<tr class="border-t-2 border-slate-300 bg-slate-100"><td class="px-2 py-1 font-bold text-slate-800" colspan="3">Diferencia neta de todas las diferencias <span class="font-normal text-slate-500">(negativo = pérdida, positivo = ganancia)</span></td><td class="px-2 py-1 text-right whitespace-nowrap">${!AJ.hayLineas ? '<span class="text-slate-400 text-[10px]">Completa los valores del balance</span>' : (Math.abs(AJ.neto) < 0.5 ? '<span class="font-bold text-emerald-700">Cuadra</span>' : `<span class="font-bold text-red-600">${formatoNumeroAnexo(AJ.neto)}</span>`)}</td></tr>`;
       h += '</tbody></table>';
       const inpA = 'h-6 px-1.5 text-[11px] border border-slate-300 rounded bg-white outline-none';
-      h += `<div class="mt-4 px-3"><div class="text-[13px] font-semibold text-slate-800">Ajustes propuestos al ${escapeHtml(fecha)}</div><p class="text-[11px] text-slate-500 mb-2">Llevan los libros al valor de la herramienta: la diferencia de cada cuenta comparada arriba, positiva al Debe y negativa al Haber. Se arman solos con los valores del balance que escribas. La última línea cuadra el asiento (ganancia o pérdida): escribe su cuenta. También puedes agregar líneas, al inicio (por ejemplo, reclasificaciones) o al final; las flechas las cambian de lugar.</p>`;
+      h += `<div class="mt-4 px-3"><div class="text-[13px] font-semibold text-slate-800">Ajustes propuestos al ${escapeHtml(fecha)}</div><p class="text-[11px] text-slate-500 mb-2">Llevan los libros al valor de la herramienta: la diferencia de cada cuenta comparada arriba, positiva al Debe y negativa al Haber. Se arman solos con los valores del balance que escribas. La última línea cuadra el asiento (ganancia o pérdida): escribe su cuenta. También puedes agregar líneas, al inicio (reclasificaciones que ya consideraste en los valores del balance de arriba) o al final; las flechas las cambian de lugar.</p>`;
       if (AJ.hayBajas) h += `<label class="flex items-center gap-2 pb-2 text-[11px] text-slate-700 cursor-pointer"><input type="checkbox" ${AJ.sep ? 'checked' : ''} onchange="arrAjSeparar(this.checked)"><span>Presentar en un asiento aparte la baja de los contratos terminados o reducidos en el año (úsalo solo si la compañía todavía no la registró)</span></label>`;
       if (!AJ.lineas.length) h += '<p class="text-[11px] text-slate-400 pb-2">Sin ajustes: escribe los valores del balance o no hay diferencias.</p>';
       else {
@@ -13115,7 +13116,9 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       }
       await arrRecargarLista(); arrEstadoMsg('Contratos eliminados');
     }
-    async function arrDescargar() {
+    // paraCliente = true: solo el cálculo y los ajustes propuestos, sin las hojas internas de auditoría
+    async function arrDescargar(paraCliente) {
+      paraCliente = paraCliente === true;
       if (!window.XLSX && !window.ExcelJS) { alert('No se pudo cargar el lector de Excel. Revisa tu conexión a internet.'); return; }
       const K = arrConsolidado(); if (!K.anios.length) { alert('Primero agrega contratos con canon, fechas y tasa.'); return; }
       const hojas = [];
@@ -13148,7 +13151,7 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       ARR_MEDIDAS.forEach(([k, t]) => {
         const esF = ARR_FLUJOS.includes(k); const tot = {};
         const filas = K.calc.map(x => { let s = 0; const vals = K.anios.map(y => { const v = r2f(arrValorAnio(x.r, y, k, x.c)); s += v; tot[y] = (tot[y] || 0) + v; return v; }); return [arrNombre(x.c), r2f((k === 'neto' || k === 'dep' || k === 'ingPas') ? x.r.activoIni : x.r.va), ...vals, ...(esF ? [r2f(s)] : [])]; });
-        add(t.replace(/[.\/]/g, '').slice(0, 31), [['Contrato', (k === 'neto' || k === 'dep' || k === 'ingPas') ? 'Activo a depreciar al inicio' : 'Pasivo al inicio (valor actual)', ...K.anios.map(y => esF ? 'Año ' + y : 'Al 31 de dic. ' + y), ...(esF ? ['Total'] : [])], ...filas, ['Total', r2f(K.calc.reduce((s, x) => s + ((k === 'neto' || k === 'dep' || k === 'ingPas') ? x.r.activoIni : x.r.va), 0)), ...K.anios.map(y => r2f(tot[y] || 0)), ...(esF ? [r2f(K.anios.reduce((s, y) => s + (tot[y] || 0), 0))] : [])]], [{ wch: 42 }]);
+        add({ gastoAct: 'Gasto imp diferido (activo)', ingPas: 'Ingreso imp diferido (pasivo)', rem: 'Remedición del pasivo' }[k] || t.replace(/[.\/]/g, '').slice(0, 31), [['Contrato', (k === 'neto' || k === 'dep' || k === 'ingPas') ? 'Activo a depreciar al inicio' : 'Pasivo al inicio (valor actual)', ...K.anios.map(y => esF ? 'Año ' + y : 'Al 31 de dic. ' + y), ...(esF ? ['Total'] : [])], ...filas, ['Total', r2f(K.calc.reduce((s, x) => s + ((k === 'neto' || k === 'dep' || k === 'ingPas') ? x.r.activoIni : x.r.va), 0)), ...K.anios.map(y => r2f(tot[y] || 0)), ...(esF ? [r2f(K.anios.reduce((s, y) => s + (tot[y] || 0), 0))] : [])]], [{ wch: 42 }], { titulo: t });
       });
       // Mensual total y por contrato
       const mesesT = arrMesesDe('__todos__');
@@ -13235,13 +13238,23 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       const progAr = arrFilasPrograma(), revAr = progAr.filter(x => x.revisado_por), aAr = ORIGEN.arrend || {};
       const dCarAr = {
         titulo: 'Activos por derecho de uso y pasivos por arrendamiento (NIIF 16)', cuenta: 'Activos por derecho de uso y pasivos por arrendamiento', ref: 'Arrendamientos NIIF 16', cliente: cliSel,
-        anioVisita: (aAr.anio ? aAr.anio : '') + (aAr.visita ? ' · ' + (aAr.visita === 'preliminar' ? 'Preliminar' : 'Final') : ''),
+        anioVisita: (/^\d{4}-/.test(arrEstado.periodo || '') ? arrEstado.periodo.slice(0, 4) + ' · ' + (/preliminar$/.test(arrEstado.periodo) ? 'Preliminar' : 'Final') : ''),
         fechaCorte: pcFechaLarga(fAr.getFullYear() + '-' + String(fAr.getMonth() + 1).padStart(2, '0') + '-' + String(fAr.getDate()).padStart(2, '0')), fechaAnalisis: pcFechaCorta(new Date()),
         elaboro: nombreUsuarioActivo() || '', reviso: revAr.length ? [...new Set(revAr.map(x => nombreMostrado(x.revisado_por)).filter(Boolean))].join(', ') + (revAr.map(x => x.revisado_at).filter(Boolean).length ? ' · ' + pcFechaCorta(revAr.map(x => x.revisado_at).filter(Boolean).sort().pop()) : '') : 'Pendiente de revisión',
         objetivo: 'Verificar el cálculo y la presentación de los activos por derecho de uso y de los pasivos por arrendamiento, de acuerdo con la NIIF 16.',
         procedimiento: progAr.map(x => (x.codigo || '') + ' ' + String(x.procedimiento || '').slice(0, 110)), fuente: ['Contratos de arrendamiento cargados en la herramienta (' + K.calc.length + ')', 'Balance de comprobación / mayor contable al corte'], responsable: '',
         conclusion: String(aAr.criterio_final || '').trim()
       };
+      if (paraCliente) {
+        if (!window.ExcelJS) { alert('No se pudo cargar el generador de Excel. Revisa tu conexión a internet.'); return; }
+        const limpio = v => typeof v === 'string' ? v.replace(/Según la herramienta/g, 'Según el cálculo NIIF 16').replace(/\(herramienta − balance\)/g, '(cálculo − balance)').replace(/cargados en la herramienta/g, 'incluidos en el cálculo').replace(/la herramienta/g, 'el cálculo') : v;
+        const quitar = ['Verificaciones', 'Análisis de Claude', 'Programa de trabajo', 'Cuadre general', 'Conciliación con el balance'], info = [['Fecha de corte', fechaCorteX]];
+        const lista = hojas.filter(h => !quitar.includes(h.nombre)).map(h => ({ ...h, aoa: h.aoa.map(f => { const x = f.map(limpio); if (f.tipo) x.tipo = f.tipo; if (f.notas) x.notas = f.notas; return x; }), op: { ...h.op, info: [...info, ...((h.op.info) || []).filter(x => !/^(Mes de consulta|Fecha de corte)$/.test(x[0]))], notas: (h.op.notas || []).map(limpio) } }));
+        lista.unshift(arrHojaAjustesCliente(info));
+        try { await arrXlsxConFormato(lista, cliSel, nombreArchivo.replace(/\.xlsx$/, '_' + corteX + '_cliente.xlsx'), null); }
+        catch (err) { console.error('No se pudo armar el Excel del cliente:', err); alert('No se pudo armar el Excel: ' + (err.message || err)); }
+        return;
+      }
       if (window.ExcelJS) {
         try { await arrXlsxConFormato(hojas, cliSel, nombreArchivo, dCarAr); return; }
         catch (err) { console.error('No se pudo armar el Excel con formato:', err); }
@@ -13258,6 +13271,29 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       XLSX.writeFile(wb, nombreArchivo);
     }
     // Excel con el formato de la firma (igual que el papel de trabajo de inversiones): colores, miles, decimales, fechas, totales con fórmulas.
+    // Hoja de ajustes para el cliente: comparación con el balance y asientos propuestos, con fórmulas en diferencias, subtotales y total
+    function arrHojaAjustesCliente(info) {
+      const corte = arrConcCorte(), f = arrConcFechaTxt(corte), C = arrConcCalc(corte), cv = arrConcValores(), A = arrConcAjustes(C, cv, arrAjEstado());
+      const aoa = [], r0 = 3 + 1 + info.length + 1, fila = () => r0 + aoa.length, F = (formula, result) => ({ formula, result: r2f(result) });
+      const tit = (t, tipo) => { const x = [t]; x.tipo = tipo || 'h'; aoa.push(x); };
+      aoa.push(['Comparación con el balance', 'Según el cálculo NIIF 16 al ' + f, 'Según el balance al ' + f, 'Diferencia (cálculo − balance)']);
+      ARR_CONC_FILAS.forEach(([k, t]) => { const b = cv[k]; if (b === undefined || b === null || b === '') return; const n = fila(), x = r2f(arrSg(k) * C.tot[k]), y = r2f(arrSg(k) * Math.abs(Number(b))); aoa.push([t, x, y || 0, F(`B${n}-C${n}`, x - y)]); });
+      aoa.push([], ['Asientos de ajuste propuestos al ' + f, 'Debe', 'Haber']);
+      const subt = []; let ini = null;
+      const cerrar = (t, d, h) => { const n = fila(), x = [t, F(`SUM(B${ini}:B${n - 1})`, d), F(`SUM(C${ini}:C${n - 1})`, h)]; x.tipo = 't'; subt.push(n); aoa.push(x); ini = null; };
+      if (!A.lineas.length) aoa.push(['Sin ajustes']);
+      A.lineas.forEach(l => {
+        if (l.titulo) { tit(l.t); return; }
+        if (l.subtotal) { cerrar(l.t, l.debe, l.haber); return; }
+        if (ini === null) ini = fila();
+        aoa.push([l.t || (l.cuadre ? (l.ganancia ? 'Ganancia (cuenta por definir)' : 'Pérdida (cuenta por definir)') : ''), l.debe || null, l.haber || null]);
+      });
+      if (A.lineas.length) {
+        if (!subt.length) cerrar('Total', A.debe, A.haber);
+        else { const s = c => subt.map(n => c + n).join('+'), x = ['Total', F(s('B'), A.debe), F(s('C'), A.haber)]; x.tipo = 't'; aoa.push(x); }
+      }
+      return { nombre: 'Ajustes propuestos', aoa, anchos: [{ wch: 78 }, { wch: 24 }, { wch: 24 }, { wch: 24 }], op: { titulo: 'Arrendamientos NIIF 16: comparación con el balance y ajustes propuestos', info, sinCongelar: true, unaPagina: true, notas: ['Signos de la comparación: activos y gastos en positivo; pasivos, depreciación acumulada, ingresos y pagos en negativo.', 'Los valores de impuesto diferido corresponden solo a arrendamientos.', ...(A.lineas.some(l => l.ini) ? ['La comparación presenta los saldos del balance después de las reclasificaciones que están al inicio del asiento.'] : [])] } };
+    }
     async function arrXlsxConFormato(hojas, cliente, nombreArchivo, caratula) {
       const TEAL = 'FF008F9A', AZUL = 'FF195999', NAVY = 'FF0B2C4D', GRIS = 'FFF1F5F9', GRIS2 = 'FFF8FAFC', BLANCO = 'FFFFFFFF', TEAL_SUAVE = 'FF48A9B2';
       const FMT_NUM = '#,##0.00;[Red]-#,##0.00', FMT_PCT = '0.00%', FMT_FECHA = 'dd/mm/yyyy';
@@ -13273,7 +13309,7 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
         while (usados.has(nm.toLowerCase())) nm = base.slice(0, 28) + ' ' + (n++);
         usados.add(nm.toLowerCase());
         const op = h.op || {}, aoa = h.aoa || [], ncol = aoa.reduce((m, f) => Math.max(m, f.length), 2);
-        const ws = wb.addWorksheet(nm, { views: [{ showGridLines: false }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+        const ws = wb.addWorksheet(nm, { views: [{ showGridLines: false }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: op.unaPagina ? 1 : 0 } });
         ws.columns = Array.from({ length: ncol }, (_, i) => ({ width: (h.anchos && h.anchos[i] && h.anchos[i].wch) || (i === 0 ? 44 : 16) }));
         // título
         ws.mergeCells(`A1:${letra(ncol)}1`);
@@ -13307,6 +13343,7 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
               const c = row.getCell(j + 1); c.border = bordes;
               if (fila.notas && fila.notas[j]) c.note = { texts: [{ text: fila.notas[j], font: { size: 9 } }], margins: { insetmode: 'custom', inset: [0.1, 0.1, 0.1, 0.1] } };
               if ((op.fecha || []).includes(j) && aFecha(v)) { c.value = aFecha(v); c.numFmt = FMT_FECHA; c.alignment = { horizontal: 'right' }; }
+              else if (v && typeof v === 'object' && v.formula) { c.value = v; c.numFmt = FMT_NUM; c.alignment = { horizontal: 'right' }; }
               else if (typeof v === 'number') { c.value = v; c.numFmt = (op.pct || []).includes(j) ? FMT_PCT : ((op.ent || []).includes(j) ? '0' : FMT_NUM); c.alignment = { horizontal: 'right' }; }
               else { c.value = v; c.alignment = { horizontal: v === 'Cuadra' || v === 'Revisar' ? 'right' : 'left', wrapText: j > 0 }; if (v === 'Cuadra') c.font = { bold: true, color: { argb: 'FF0F766E' } }; if (v === 'Revisar') c.font = { bold: true, color: { argb: 'FFDC2626' } }; }
               if (total) { c.font = (v === 'Cuadra' || v === 'Revisar') ? c.font : { bold: true }; c.fill = relleno(GRIS); }
