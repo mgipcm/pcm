@@ -23890,7 +23890,7 @@ ${cont.innerHTML}
           const v = N(x.cr) - N(x.db), fo = mvFolio(x.t), key = mm + '|' + (fo || (cu + '|' + cp)), g = gm[key] || (gm[key] = { m: mm, fo, cu, cp, v: 0, v15: 0, v0: 0, d: x.d || '' }); g.v += v; if (fila === 'fac') g.v15 += v; else g.v0 += v;
         }));
         const mg = Object.values(gm).filter(g => Math.abs(g.v) >= 0.005), conFol = mg.filter(g => g.fo).length;
-        const rp = rep.map(x => ({ c: x.c, m: Number(x.m), nc: !!x.nc, vg: N(x.g), vz: N(x.z), v: N(x.z) + N(x.g), num: mvNumSec(x.c), ok: false })).filter(x => Math.abs(x.v) >= 0.005);
+        const rp = rep.map(x => ({ c: x.c, m: Number(x.m), nc: !!x.nc, vg: (x.nc ? -1 : 1) * N(x.g), vz: (x.nc ? -1 : 1) * N(x.z), v: (x.nc ? -1 : 1) * (N(x.z) + N(x.g)), num: mvNumSec(x.c), ok: false })).filter(x => Math.abs(x.v) >= 0.005);
         const porNum = {}; rp.forEach(x => { const k = x.m + '|' + (x.nc ? 'N' : 'F') + '|' + x.num; (porNum[k] || (porNum[k] = [])).push(x); });
         let nF = 0, nV = 0;
         mg.forEach(g => { g.ok = false; if (!g.fo) return; const k = g.m + '|' + (/^NC/.test(g.fo) ? 'N' : 'F') + '|' + mvNumFolio(g.fo), c = (porNum[k] || []).find(x => !x.ok); if (c) { c.ok = true; g.ok = true; g.r = c; nF++; } });
