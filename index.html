@@ -23893,10 +23893,30 @@ ${cont.innerHTML}
         let nF = 0, nV = 0;
         mg.forEach(g => { g.ok = false; if (!g.fo) return; const k = g.m + '|' + (/^NC/.test(g.fo) ? 'N' : 'F') + '|' + mvNumFolio(g.fo), c = (porNum[k] || []).find(x => !x.ok); if (c) { c.ok = true; g.ok = true; g.r = c; nF++; } });
         mg.filter(g => !g.ok).forEach(g => { const c = rp.find(x => !x.ok && x.m === g.m && Math.abs(Math.abs(x.v) - Math.abs(g.v)) < 0.015 && (x.v < 0) === (g.v < 0)); if (c) { c.ok = true; g.ok = true; g.r = c; nV++; } });
-        const rn = mk(), mn = mk(), det2 = [];
+        // Lo que queda sin cruzar se busca en las cuentas con facturas de venta que no están marcadas como ingresos (reembolsos, cuentas por cobrar, etc.)
+        const fo = mk(), det3 = []; let nFo = 0;
+        try {
+          const selSet = new Set(sel), ext = (S.fact || []).map(x => x.c).filter(c => !selSet.has(c) && S.ctas[c] && !/iva|i\.\s*v\.\s*a|retenc|anticip/i.test(S.ctas[c].nombre || ''));
+          if (rp.some(x => !x.ok) && ext.length) {
+            const ge = {};
+            for (const cu of ext) {
+              const ls = (await mvLinAnio(S, cu)) || [];
+              ls.filter(x => String(x.m).slice(0, 4) === String(anio) && (x.cat === 'normal' || x.cat === 'nc') && !canc(x)).forEach(x => {
+                const mm = Number(String(x.m).slice(5, 7)), cp = x.comp || docTok(x.t), f1 = mvFolio(x.t), key = mm + '|' + cu + '|' + (f1 || cp), g = ge[key] || (ge[key] = { m: mm, fo: f1, cu, cp, v: 0 }); g.v += N(x.cr) - N(x.db);
+              });
+            }
+            const lg = Object.values(ge).filter(g => Math.abs(g.v) >= 0.005);
+            rp.filter(x => !x.ok).forEach(x => {
+              let g = lg.find(q => !q.u && q.fo && q.m === x.m && (/^NC/.test(q.fo) === x.nc) && mvNumFolio(q.fo) === x.num);
+              if (!g) g = lg.find(q => !q.u && q.m === x.m && Math.abs(Math.abs(q.v) - Math.abs(x.v)) < 0.015 && (q.v < 0) === (x.v < 0));
+              if (g) { g.u = true; x.ok = true; fo[x.m - 1] += x.v; nFo++; det3.push(['Reporte en cuenta fuera de ingresos', x.m, x.c, g.fo, g.cu + ' ' + ((S.ctas[g.cu] || {}).nombre || ''), x.nc ? 'Nota de crédito' : 'Factura', R2(x.v)]); }
+            });
+          }
+        } catch (x2) { }
+        const rn = mk(), mn = mk(), det2 = det3.slice();
         rp.filter(x => !x.ok).forEach(x => { rn[x.m - 1] += x.v; det2.push(['Reporte sin mayor', x.m, x.c, '', '', x.nc ? 'Nota de crédito' : 'Factura', R2(x.v)]); });
         mg.filter(g => !g.ok).forEach(g => { mn[g.m - 1] += g.v; det2.push(['Mayor sin reporte', g.m, g.cp || '', g.fo, g.cu, g.v < 0 ? 'Nota de crédito / reverso' : 'Factura', R2(g.v)]); });
-        out.cruce = { rn: rn.map(R2), mn: mn.map(R2), det: det2, nRep: rp.length, nMay: mg.length, nF, nV, conFol, sinMay: rp.filter(x => !x.ok).length, sinRep: mg.filter(g => !g.ok).length };
+        out.cruce = { fo: fo.map(R2), nFo, rn: rn.map(R2), mn: mn.map(R2), det: det2, nRep: rp.length, nMay: mg.length, nF, nV, conFol, sinMay: rp.filter(x => !x.ok).length, sinRep: mg.filter(g => !g.ok).length };
       }
       return out;
     }
@@ -23934,7 +23954,7 @@ ${cont.innerHTML}
       h += sec('E. Reclasificaciones hechas sobre el mayor (detalle en el Excel)');
       Object.keys(rs).forEach(t => { h += fl(rs[t] + ' comprobante(s) movidos a ' + (ING_ROTU[t] || t), D.mov[t] ? D.mov[t].map(x => R2(-x)) : Array(12).fill(null), { i: 1 }); });
       if (D.des && D.des.cruce) { const cz = D.des.cruce;
-        h += sec('F. Cruce factura a factura: reporte de ventas contra mayor (créditos +)') + fl('Facturas y notas del reporte que no están en las cuentas de ingresos marcadas (' + cz.sinMay + ')', cz.rn, { i: 1 }) + fl('Facturas y notas del mayor que no están en el reporte (' + cz.sinRep + ')', cz.mn, { i: 1 })
+        h += sec('F. Cruce factura a factura: reporte de ventas contra mayor (créditos +)') + fl('Facturas y notas del reporte registradas en cuentas fuera de ingresos, como reembolsos (' + cz.nFo + ')', cz.fo, { i: 1 }) + fl('Facturas y notas del reporte que no se hallaron en el mayor (' + cz.sinMay + ')', cz.rn, { i: 1 }) + fl('Facturas y notas del mayor que no están en el reporte (' + cz.sinRep + ')', cz.mn, { i: 1 })
           + '<tr><td colspan="14" style="padding:3px 8px;color:#6b6b63">' + e('Cruzadas ' + (cz.nF + cz.nV) + ' de ' + cz.nRep + ' del reporte: ' + cz.nF + ' por el folio de la factura y ' + cz.nV + ' por valor y mes' + (cz.conFol ? '' : ' (el mayor cargado no trae folio: se cruza solo por valor y mes)') + '. El detalle va en la hoja «Cruce factura a factura» del Excel.') + '</td></tr>'; }
       h += '</tbody></table>';
       const nota = '<div style="margin:6px 0;font-size:11.5px;color:#4a4a44;line-height:1.5">'
