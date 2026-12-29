@@ -5021,7 +5021,7 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       const quien = nombreUsuarioActivo();
       if (!quien) { alert('Ingresa con tu usuario para marcar el trabajo como revisado.'); return; }
       const cambios = { estado_revision: 'revisado', revisado_por: quien, revisado_at: new Date().toISOString() };
-      const { error } = await supabaseClient.from('arrendamientos_contratos').update(cambios).eq('cliente_id', arrEstado.cliente).eq('origen', 'claude').or('estado_revision.is.null,estado_revision.eq.pendiente,estado_revision.eq.procesado');
+      const { error } = await supabaseClient.from('arrendamientos_contratos').update(cambios).eq('cliente_id', arrEstado.cliente).eq('periodo', arrEstado.periodo).eq('origen', 'claude').or('estado_revision.is.null,estado_revision.eq.pendiente,estado_revision.eq.procesado');
       if (error) { alert('No se pudo marcar como revisado: ' + (error.message || error)); return; }
       (arrEstado.contratos || []).forEach(c => { if (estadoOrigen(c) === 'pendiente' || estadoOrigen(c) === 'procesado') Object.assign(c, cambios); });
       pintarOrigenArrend();
@@ -11668,6 +11668,69 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       return m || 'Error desconocido';
     }
 
+    // Cada visita tiene su propia lista de contratos: arrendamientos_contratos.periodo = 'AAAA-preliminar' o 'AAAA-final'
+    function arrPeriodoTxt(p) { const m = /^(\d{4})-(preliminar|final)$/.exec(p || ''); return m ? 'visita ' + m[2] + ' ' + m[1] : String(p || ''); }
+    function arrPeriodoOrden(p) { return String(p || '').slice(0, 4) + (/final$/.test(p || '') ? '2' : '1'); }
+    // Reparte los contratos del cliente: los de la visita abierta quedan en pantalla; de las demás solo se cuenta cuántos hay
+    function arrAplicarPeriodo(todos) {
+      const per = arrEstado.periodo, otras = {};
+      const propios = todos.filter(c => { if (!c.periodo) c.periodo = per; if (c.periodo === per) return true; otras[c.periodo] = (otras[c.periodo] || 0) + 1; return false; });
+      arrEstado.contratos = propios;
+      arrEstado.otras = Object.keys(otras).sort((a, b) => arrPeriodoOrden(b).localeCompare(arrPeriodoOrden(a))).map(k => ({ periodo: k, n: otras[k] }));
+    }
+    // Aviso cuando la visita abierta no tiene contratos y otra visita del cliente sí
+    function arrHtmlCopiarVisita() {
+      if (arrEstado.cargandoLista) return '<p class="p-3 text-xs text-slate-500">Cargando los contratos de la ' + escapeHtml(arrPeriodoTxt(arrEstado.periodo)) + '...</p>';
+      if (arrEstado.sinTabla || arrEstado.contratos.length || !(arrEstado.otras || []).length) return '';
+      return '<div class="m-2 p-3 rounded-xl border border-slate-300 bg-slate-50 text-xs text-slate-700"><b>La ' + escapeHtml(arrPeriodoTxt(arrEstado.periodo)) + ' todavía no tiene contratos.</b> Puedes copiarlos de otra visita; después, los cambios que hagas aquí no afectan a la visita de origen.<div class="flex flex-wrap gap-2 mt-2">'
+        + arrEstado.otras.slice(0, 4).map(o => '<button type="button" onclick="arrCopiarVisita(\'' + escapeHtml(o.periodo) + '\')" class="px-2.5 py-1 rounded-lg text-[11px] bg-slate-200 text-slate-900 hover:bg-slate-300 font-semibold">Copiar los ' + o.n + ' contratos de la ' + escapeHtml(arrPeriodoTxt(o.periodo)) + '</button>').join('') + '</div></div>';
+    }
+    async function arrCopiarVisita(desdePer) {
+      const cliente = arrEstado.cliente, per = arrEstado.periodo;
+      if (!cliente || !per || desdePer === per || arrEstado.copiando) return;
+      if (!await confirmarApp(`Se copiarán los contratos de la ${arrPeriodoTxt(desdePer)} a la ${arrPeriodoTxt(per)}. La visita de origen no cambia. ¿Continuar?`)) return;
+      if (cliente !== arrEstado.cliente || per !== arrEstado.periodo || arrEstado.copiando) return;
+      arrEstado.copiando = true;
+      const nuevosIds = [];
+      try {
+        arrEstadoMsg('Copiando contratos...');
+        const r = await arrLeerFilas(cliente); if (r.error) throw r.error;
+        if (r.data.some(f => f.periodo === per)) { arrEstadoMsg('Esta visita ya tiene contratos: no se copió nada.', 'text-amber-700 font-bold'); }
+        else {
+          const filas = r.data.filter(f => f.periodo === desdePer).map(f => ({ ...f, id: arrIdNuevo(), periodo: per, actualizado_por: nombreUsuarioActivo() || null, updated_at: new Date().toISOString() }));
+          for (let i = 0; i < filas.length; i += 100) {
+            const lote = filas.slice(i, i + 100); lote.forEach(f => nuevosIds.push(f.id));
+            const { error } = await supabaseClient.from('arrendamientos_contratos').insert(lote); if (error) throw error;
+          }
+          arrEstadoMsg(filas.length + ' contratos copiados ✓');
+        }
+      } catch (e) {
+        console.error('Arrendamientos:', e);
+        // Si falló a medias, se retiran solo las filas que alcanzó a copiar
+        for (let i = 0; i < nuevosIds.length; i += 100) { try { await supabaseClient.from('arrendamientos_contratos').delete().in('id', nuevosIds.slice(i, i + 100)); } catch (x) { } }
+        arrEstadoMsg('No se copió: ' + textoErrorArr(e), 'text-red-600 font-bold');
+      }
+      arrEstado.copiando = false;
+      if (cliente === arrEstado.cliente && per === arrEstado.periodo) await arrRecargarLista();
+    }
+    // Vuelve a leer los contratos al cambiar de visita, sin perder lo recién añadido
+    async function arrRecargarLista() {
+      const cliente = arrEstado.cliente; if (!cliente) return;
+      const miId = ++arrEstado.cargaId, per = arrEstado.periodo;
+      arrEstado.contratos = []; arrEstado.otras = []; arrEstado.abiertos = new Set(); arrEstado.mesAbiertos = new Set(); arrEstado.imp = null; arrEstado.buscar = ''; arrEstado.cargandoLista = true;
+      arrRender();
+      const r = await arrLeerFilas(cliente);
+      if (miId !== arrEstado.cargaId) return;
+      arrEstado.cargandoLista = false;
+      const errEl = document.getElementById('ar-error');
+      arrEstado.sinTabla = !!r.error;
+      if (r.error) { errEl.textContent = textoErrorArr(r.error); errEl.classList.remove('hidden'); arrRender(); return; }
+      errEl.classList.add('hidden');
+      const enPantalla = arrEstado.contratos.filter(c => c.periodo === per);
+      arrAplicarPeriodo(r.data.map(arrDesdeBD));
+      enPantalla.forEach(c => { if (!arrEstado.contratos.some(x => x.id === c.id)) arrEstado.contratos.push(c); });
+      pintarOrigenArrend(); arrRender();
+    }
     function arrPoblarPeriodo() {
       const sa = document.getElementById('ar-anio'), sv = document.getElementById('ar-visita'); if (!sa || !sv) return;
       const v = arrEstado.verif || {}, hoy = new Date().getFullYear();
@@ -11682,21 +11745,19 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       const k = arrConcCorte(), f = document.getElementById('ar-fecha'); if (!f || !/^\d{4}-\d{2}$/.test(k)) return;
       const y = Number(k.slice(0, 4)), m = Number(k.slice(5, 7)), ult = new Date(y, m, 0).getDate();
       f.value = k + '-' + String(ult).padStart(2, '0');
-      const sa = document.getElementById('ar-anio');
-      if (sa && sa.value !== String(y)) { if (![...sa.options].some(o => o.value === String(y))) sa.add(new Option('Año ' + y, String(y))); sa.value = String(y); }
+      // El año de la visita no se mueve con la fecha: consultar otro corte no cambia de lista de contratos
     }
     function arrCambiarFechaCorte(v) {
       if (!/^\d{4}-\d{2}/.test(v || '')) return;
-      arrEstado.verif.__anio = v.slice(0, 4);
-      arrConcCorteEditar(v.slice(0, 7)); // la conciliación se mueve a ese mes y se guarda el año
-      arrGuardarVerif();
+      arrConcCorteEditar(v.slice(0, 7)); // la conciliación se mueve a ese mes
     }
     function arrCambiarPeriodo() {
       const anio = document.getElementById('ar-anio').value, vis = document.getElementById('ar-visita').value;
-      arrEstado.verif.__anio = anio; arrEstado.verif.__visita = vis;
-      const fbP = pcFbSync(arrEstado.cliente, anio, vis), mes = fbP ? fbP.slice(5, 7) : (vis === 'final' ? '12' : (arrConcCorte().slice(5, 7) === '12' ? '09' : arrConcCorte().slice(5, 7)));
+      const cambia = arrEstado.periodo !== anio + '-' + vis;
+      arrEstado.verif.__anio = anio; arrEstado.verif.__visita = vis; arrEstado.periodo = anio + '-' + vis;
+      const fbP = pcFbSync(arrEstado.cliente, anio, vis), mes = fbP ? fbP.slice(5, 7) : (arrMesGuardado(anio, vis) || (vis === 'final' ? '12' : '09'));
       arrEstado.concCorte = anio + '-' + mes; arrEstado.concBorrador = null; arrEstado.sumHecho = null;
-      arrGuardarVerif(); arrRender();
+      arrGuardarVerif(); if (cambia) arrRecargarLista(); else arrRender();
     }
     async function abrirArrend() {
       asegurarClientesEn('ar-cliente');
@@ -11727,8 +11788,26 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       document.getElementById('ar-cliente').value = id; cargarArrend();
     }
 
+    // Supabase entrega máximo 1,000 filas por consulta: se pide por tandas hasta traer todos los contratos (de todas las visitas)
+    async function arrLeerFilas(cliente) {
+      const rC = { data: [], error: null };
+      for (let desde = 0; ; desde += 1000) {
+        const t = await supabaseClient.from('arrendamientos_contratos').select('*').eq('cliente_id', cliente).order('orden', { ascending: true }).order('id', { ascending: true }).range(desde, desde + 999);
+        if (t.error) { rC.error = t.error; break; }
+        rC.data.push(...(t.data || []));
+        if (!t.data || t.data.length < 1000) break;
+      }
+      return rC;
+    }
+    function arrDesdeBD(r) {
+      return {
+        id: r.id, periodo: r.periodo || '', origen: r.origen || 'persona', estado_revision: r.estado_revision || null, revisado_por: r.revisado_por || null, revisado_at: r.revisado_at || null, orden: Number(r.orden) || 0, arrendador: r.arrendador || '', ruc: r.ruc || '', n_contrato: r.n_contrato || '', local: r.local || '', centro_costo: r.centro_costo || '',
+        canon: r.canon === null ? '' : Number(r.canon), desde: r.desde || '', hasta: r.hasta || '', hasta_proy: r.hasta_proy || '', tasa: r.tasa === null ? '' : Number(r.tasa),
+        cuotas: r.cuotas === null || r.cuotas === undefined ? '' : Number(r.cuotas), activo_ini: r.activo_ini === null || r.activo_ini === undefined ? '' : Number(r.activo_ini), pasivo_ini: r.pasivo_ini === null || r.pasivo_ini === undefined ? '' : Number(r.pasivo_ini), cambios: Array.isArray(r.cambios) ? r.cambios : [], modificaciones: Array.isArray(r.modificaciones) ? r.modificaciones : [], pago_inicio: !!r.pago_inicio, iva_no_rec: arrNumOVacio(r.iva_no_rec), cargos_fijos: arrNumOVacio(r.cargos_fijos), anticipos: arrNumOVacio(r.anticipos), costos_directos: arrNumOVacio(r.costos_directos), desmantelamiento: arrNumOVacio(r.desmantelamiento), incentivos: arrNumOVacio(r.incentivos), nuevo: false
+      };
+    }
     async function cargarArrend() {
-      arrEstado.imp = null; arrEstado.buscar = '';
+      arrEstado.imp = null; arrEstado.buscar = ''; arrEstado.cargandoLista = false;
       const cliente = valorAnalisis('ar-cliente');
       const aviso = document.getElementById('ar-aviso'), espacio = document.getElementById('ar-espacio');
       const btnDesc = document.getElementById('ar-descargar');
@@ -11736,26 +11815,14 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       aviso.classList.add('hidden'); espacio.classList.remove('hidden'); btnDesc.classList.remove('hidden');
       const miId = ++arrEstado.cargaId, errEl = document.getElementById('ar-error'); errEl.classList.add('hidden');
       arrEstadoMsg('Cargando...');
-      // Supabase entrega máximo 1,000 filas por consulta: se pide por tandas hasta traer todos los contratos
-      const rC = { data: [], error: null };
-      for (let desde = 0; ; desde += 1000) {
-        const t = await supabaseClient.from('arrendamientos_contratos').select('*').eq('cliente_id', cliente).order('orden', { ascending: true }).range(desde, desde + 999);
-        if (t.error) { rC.error = t.error; break; }
-        rC.data.push(...(t.data || []));
-        if (!t.data || t.data.length < 1000) break;
-      }
+      const rC = await arrLeerFilas(cliente);
       if (miId !== arrEstado.cargaId) return;
       if (rC.error) {
         arrEstado.sinTabla = true; arrEstado.cliente = cliente; arrEstado.contratos = [];
         errEl.textContent = textoErrorArr(rC.error); errEl.classList.remove('hidden'); arrEstadoMsg('');
         arrRender(); return;
       }
-      arrEstado.sinTabla = false; arrEstado.cliente = cliente;
-      arrEstado.contratos = (rC.data || []).map(r => ({
-        id: r.id, origen: r.origen || 'persona', estado_revision: r.estado_revision || null, revisado_por: r.revisado_por || null, revisado_at: r.revisado_at || null, orden: Number(r.orden) || 0, arrendador: r.arrendador || '', ruc: r.ruc || '', n_contrato: r.n_contrato || '', local: r.local || '', centro_costo: r.centro_costo || '',
-        canon: r.canon === null ? '' : Number(r.canon), desde: r.desde || '', hasta: r.hasta || '', hasta_proy: r.hasta_proy || '', tasa: r.tasa === null ? '' : Number(r.tasa),
-        cuotas: r.cuotas === null || r.cuotas === undefined ? '' : Number(r.cuotas), activo_ini: r.activo_ini === null || r.activo_ini === undefined ? '' : Number(r.activo_ini), pasivo_ini: r.pasivo_ini === null || r.pasivo_ini === undefined ? '' : Number(r.pasivo_ini), cambios: Array.isArray(r.cambios) ? r.cambios : [], modificaciones: Array.isArray(r.modificaciones) ? r.modificaciones : [], pago_inicio: !!r.pago_inicio, iva_no_rec: arrNumOVacio(r.iva_no_rec), cargos_fijos: arrNumOVacio(r.cargos_fijos), anticipos: arrNumOVacio(r.anticipos), costos_directos: arrNumOVacio(r.costos_directos), desmantelamiento: arrNumOVacio(r.desmantelamiento), incentivos: arrNumOVacio(r.incentivos), nuevo: false
-      }));
+      arrEstado.sinTabla = false; arrEstado.cliente = cliente; arrEstado.contratos = []; arrEstado.otras = []; arrEstado.periodo = '';
       arrEstado.abiertos = new Set(); arrEstado.mesAbiertos = new Set();
       const rK = await supabaseClient.from('arrendamientos_config').select('*').eq('cliente_id', cliente).maybeSingle();
       if (miId !== arrEstado.cargaId) return;
@@ -11764,6 +11831,15 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       arrEstado.concCorte = null; arrEstado.concBorrador = null; arrEstado.sumHecho = null; arrEstado.sumMsg = '';
       document.getElementById('ar-timp').value = r2f(arrEstado.tasaImp * 100);
       arrPoblarPeriodo();
+      { // Visita abierta: la guardada en el cliente; si no hay, la de sus contratos más recientes; si no, la que muestra la pantalla
+        const v = arrEstado.verif, todos = rC.data.map(arrDesdeBD), sa = document.getElementById('ar-anio'), sv = document.getElementById('ar-visita');
+        if (!v.__anio || !v.__visita) {
+          const ult = todos.map(c => c.periodo).filter(Boolean).sort((x, y) => arrPeriodoOrden(y).localeCompare(arrPeriodoOrden(x)))[0];
+          if (ult) { if (![...sa.options].some(o => o.value === ult.slice(0, 4))) sa.add(new Option('Año ' + ult.slice(0, 4), ult.slice(0, 4))); sa.value = ult.slice(0, 4); sv.value = ult.slice(5); }
+        }
+        arrEstado.periodo = sa.value + '-' + sv.value; arrEstado.cargandoLista = false;
+        arrAplicarPeriodo(todos);
+      }
       { const ac = document.getElementById('ar-actualizado'), d = rK && rK.data;
         if (ac) { ac.value = d && d.actualizado_por ? nombreMostrado(d.actualizado_por) : ''; ac.title = d && d.updated_at ? 'Último cambio: ' + new Date(d.updated_at).toLocaleString('es-EC', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; } }
       arrEstadoMsg('');
@@ -11783,6 +11859,10 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
     function arrTab(t) { arrEstado.tab = t; arrRender(); }
 
     function arrRender() {
+      arrRenderPanel();
+      const av = arrHtmlCopiarVisita(); if (av) document.getElementById('ar-panel').insertAdjacentHTML('afterbegin', av);
+    }
+    function arrRenderPanel() {
       arrSyncCabecera();
       try { const t0 = document.getElementById('ar-tab-claude'); if (t0) pcCobBoton(t0.parentNode, 'arrend'); } catch (er) { }
       ['contratos', 'hist', 'anual', 'costo', 'mensual', 'estados', 'revel', 'verif', 'concil', 'cuadre', 'claude', 'programa'].forEach(t => {
@@ -12116,7 +12196,7 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
     function arrAlternar(i) { const c = arrEstado.contratos[i]; if (!c) return; if (arrEstado.abiertos.has(c.id)) arrEstado.abiertos.delete(c.id); else arrEstado.abiertos.add(c.id); arrRender(); }
     function arrAnadir() {
       const L = arrEstado.contratos, ult = L[L.length - 1];
-      L.push({ id: arrIdNuevo(), orden: (ult ? ult.orden : 0) + 1, arrendador: ult ? ult.arrendador : '', ruc: '', n_contrato: '', local: '', centro_costo: '', canon: '', desde: '', hasta: '', hasta_proy: '', tasa: '', cuotas: '', activo_ini: '', pasivo_ini: '', pago_inicio: false, iva_no_rec: '', cargos_fijos: '', anticipos: '', costos_directos: '', desmantelamiento: '', incentivos: '', cambios: [], modificaciones: [], nuevo: true });
+      L.push({ id: arrIdNuevo(), periodo: arrEstado.periodo, orden: (ult ? ult.orden : 0) + 1, arrendador: ult ? ult.arrendador : '', ruc: '', n_contrato: '', local: '', centro_costo: '', canon: '', desde: '', hasta: '', hasta_proy: '', tasa: '', cuotas: '', activo_ini: '', pasivo_ini: '', pago_inicio: false, iva_no_rec: '', cargos_fijos: '', anticipos: '', costos_directos: '', desmantelamiento: '', incentivos: '', cambios: [], modificaciones: [], nuevo: true });
       arrEstado.tab = 'contratos'; arrRender();
       const p = document.getElementById('ar-panel'); p.scrollTop = p.scrollHeight;
     }
@@ -12186,7 +12266,7 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
     function arrFilaBD(c) {
       const nv = v => v === '' || v === null || v === undefined ? null : v;
       return {
-        id: c.id, cliente_id: arrEstado.cliente, orden: c.orden, arrendador: c.arrendador || null, ruc: c.ruc || null, n_contrato: c.n_contrato || null, local: c.local || null, centro_costo: c.centro_costo || null,
+        id: c.id, cliente_id: arrEstado.cliente, periodo: c.periodo || (c.periodo = arrEstado.periodo), orden: c.orden, arrendador: c.arrendador || null, ruc: c.ruc || null, n_contrato: c.n_contrato || null, local: c.local || null, centro_costo: c.centro_costo || null,
         activo_ini: nv(c.activo_ini), pasivo_ini: nv(c.pasivo_ini), pago_inicio: !!c.pago_inicio, iva_no_rec: nv(c.iva_no_rec), cargos_fijos: nv(c.cargos_fijos), anticipos: nv(c.anticipos), costos_directos: nv(c.costos_directos), desmantelamiento: nv(c.desmantelamiento), incentivos: nv(c.incentivos),
         canon: nv(c.canon), desde: c.desde || null, hasta: c.hasta || null, hasta_proy: c.hasta_proy || null, tasa: nv(c.tasa), cuotas: nv(c.cuotas),
         cambios: (c.cambios || []).filter(x => x.ym && x.canon !== '' && x.canon !== null),
@@ -12196,6 +12276,7 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
     }
     function arrProgramarGuardado(i) {
       const c = arrEstado.contratos[i]; if (!c) return;
+      if (!c.periodo) c.periodo = arrEstado.periodo;
       arrEstadoMsg('Guardando...');
       clearTimeout(arrEstado.temporizadores[c.id]);
       const ctx = arrEstado.cliente;
@@ -12628,14 +12709,20 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       }
       return c.cortes;
     }
+    // Último mes con corte guardado o borrador con valores que corresponde a la visita: diciembre es de la final y los demás de la preliminar
+    function arrMesGuardado(anio, vis) {
+      const bo = arrBorradores(), ks = [...Object.keys(arrConcCortes()), ...Object.keys(bo).filter(k => bo[k] && bo[k].v && Object.keys(bo[k].v).length)];
+      const l = ks.filter(k => k.slice(0, 4) === String(anio) && (k.slice(5, 7) === '12') === (vis !== 'preliminar')).sort();
+      return l.length ? l[l.length - 1].slice(5, 7) : '';
+    }
     function arrConcCorte() {
       if (arrEstado.concCorte && /^\d{4}-\d{2}$/.test(arrEstado.concCorte)) return arrEstado.concCorte;
       const vp = arrEstado.verif || {};
       if (vp.__anio) { // año y visita elegidos: el último corte guardado de ese año, o diciembre (final) / septiembre (preliminar)
-        const delAnio = Object.keys(arrConcCortes()).filter(k => k.slice(0, 4) === String(vp.__anio)).sort();
+        const delAnio = Object.keys(arrConcCortes()).filter(k => k.slice(0, 4) === String(vp.__anio) && (k.slice(5, 7) === '12') === (vp.__visita !== 'preliminar')).sort();
         if (delAnio.length) return delAnio[delAnio.length - 1];
         const fbA = pcFbSync(arrEstado.cliente, vp.__anio, vp.__visita, () => { try { arrConcRender(); } catch (e) { } });
-        return fbA ? fbA.slice(0, 7) : vp.__anio + '-' + (vp.__visita === 'preliminar' ? '09' : '12');
+        return fbA ? fbA.slice(0, 7) : vp.__anio + '-' + (arrMesGuardado(vp.__anio, vp.__visita) || (vp.__visita === 'preliminar' ? '09' : '12'));
       }
       const ks = Object.keys(arrConcCortes()).sort(); if (ks.length) return ks[ks.length - 1];
       const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
@@ -12649,8 +12736,8 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       arrGuardarVerif();
     }
     function arrConcValores() {
-      if (!arrEstado.concBorrador) {
-        const k = arrConcCorte(), g = arrConcCortes()[k], bo = arrBorradores()[k];
+      if (!arrEstado.concBorrador || arrEstado.concBorradorK !== arrConcCorte()) {
+        const k = arrEstado.concBorradorK = arrConcCorte(), g = arrConcCortes()[k], bo = arrBorradores()[k];
         // Si hay valores escritos y no guardados (borrador automático), se retoman; si no, los del corte guardado
         arrEstado.concBorrador = bo && bo.v ? { ...bo.v } : (g ? { ...g.v } : {});
         arrEstado.concManual = bo && bo.m ? { ...bo.m } : {};
@@ -12919,8 +13006,8 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
       const I = arrEstado.imp; if (!I) return;
       const nuevos = arrImpConstruir(); if (!nuevos.length) { alert('No encontré contratos con canon y fecha "Desde" con esas columnas.'); return; }
       if (!await confirmarApp(`Se agregarán ${nuevos.length} contratos de la hoja "${I.hoja}". ¿Continuar?`)) return;
-      const L = arrEstado.contratos; let orden = L.length ? L[L.length - 1].orden : 0;
-      nuevos.forEach(c => { c.id = arrIdNuevo(); c.orden = ++orden; });
+      const L = arrEstado.contratos, perI = arrEstado.periodo; let orden = L.length ? L[L.length - 1].orden : 0;
+      nuevos.forEach(c => { c.id = arrIdNuevo(); c.periodo = perI; c.orden = ++orden; });
       try {
         arrEstadoMsg('Guardando ' + nuevos.length + ' contratos...');
         for (let i = 0; i < nuevos.length; i += 100) {
@@ -12965,13 +13052,13 @@ body.md-top #sidebar button.md-sel { background-color:#d3d3ce !important; color:
     }
     async function arrVaciar() {
       const L = arrEstado.contratos; if (!L.length) return;
-      if (!await confirmarApp(`Se eliminarán los ${L.length} contratos de este cliente, con sus modificaciones. ¿Continuar?`)) return;
+      if (!await confirmarApp(`Se eliminarán los ${L.length} contratos de la ${arrPeriodoTxt(arrEstado.periodo)}, con sus modificaciones. Las otras visitas no cambian. ¿Continuar?`)) return;
       if (!await confirmarApp('¿Seguro?\n\nEsta acción no se puede deshacer.')) return;
       if (L.some(c => !c.nuevo)) {
-        const { error } = await supabaseClient.from('arrendamientos_contratos').delete().eq('cliente_id', arrEstado.cliente);
+        const { error } = await supabaseClient.from('arrendamientos_contratos').delete().eq('cliente_id', arrEstado.cliente).eq('periodo', arrEstado.periodo);
         if (error) { arrEstadoMsg('No se vació: ' + textoErrorArr(error), 'text-red-600 font-bold'); return; }
       }
-      arrEstado.contratos = []; arrRender(); arrEstadoMsg('Contratos eliminados');
+      await arrRecargarLista(); arrEstadoMsg('Contratos eliminados');
     }
     async function arrDescargar() {
       if (!window.XLSX && !window.ExcelJS) { alert('No se pudo cargar el lector de Excel. Revisa tu conexión a internet.'); return; }
