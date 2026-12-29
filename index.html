@@ -21945,7 +21945,7 @@ ${cont.innerHTML}
         if (!(rv.data || []).some(x => x.tipo === 'V')) { A.msg = 'No hay reporte de ventas (ATS) subido para este cliente, año y visita: súbalo en «Subir información».'; return; }
         const nk = c => String(c || '').replace(/\D/g, '').replace(/^0+/, '');
         const cero = new Map(); let mixtas = 0;
-        rep.forEach(x => { const k = nk(x.c); if (!k) return; const g = N(x.g), z = N(x.z); if (Math.abs(g) < 0.005) { const o = cero.get(k) || { c: x.c, m: x.m, id: nk(x.id), z: 0 }; o.z += z; cero.set(k, o); } else mixtas++; });
+        rep.forEach(x => { const k = nk(x.c); if (!k) return; const g = N(x.g), z = N(x.z), mx = Math.abs(g) >= 0.005; /* factura con 15% y 0% a la vez: en el mayor la parte 0% queda en su propia cuenta, así que solo se mueve la línea cuyo valor es igual a la base 0% */ const o = cero.get(k) || { c: x.c, m: x.m, id: nk(x.id), z: 0, mix: mx }; o.z += z; if (mx) { o.mix = true; mixtas++; } cero.set(k, o); });
         // La cédula o RUC del cliente sale en el mayor como un número grande con ".00": sirve para ubicar la factura cuando el mayor no trae el número de comprobante del SRI
         const idDe = t => { const ms = String(t || '').match(/\d{1,3}(?:,\d{3})+\.00(?![\d,])/g) || []; for (const q of ms) { const d = q.replace(/[^\d]/g, '').slice(0, -2); if (d.length >= 9) return nk(d); } const pl = String(t || '').match(/(?:^|[^\d.,])(\d{10}(?:001)?)(?![\d,.])/); return pl ? nk(pl[1]) : ''; }; // RUC o cédula tal como la trae el mayor (sin formato)
         const docTok = t => { const m = String(t || '').match(/·\s*([A-Za-z]{1,4}\s?\d{3,})\s*·/); return m ? m[1].replace(/\s+/g, ' ') : ''; }; // número interno del documento cuando el mayor no trae el del SRI
@@ -21961,7 +21961,7 @@ ${cont.innerHTML}
         });
         const mover = (q, k) => { q._ok = true; hallados.add(k); LIs = LIs.filter(r => !(r.c === q.cu && r.m === q.m && r.comp === q.comp && r.f === 'fac')); LIs.push({ c: q.cu, m: q.m, comp: q.comp, f: 'fac', t: 'fac0s', v: q.v }); n++; tot += q.v; };
         const sinMatch = [];
-        grupos.forEach(q => { const k = nk(q.comp); if (cero.has(k) && !hallados.has(k)) mover(q, k); else sinMatch.push(q); });
+        grupos.forEach(q => { const k = nk(q.comp), o = cero.get(k); if (o && !hallados.has(k) && (!o.mix || Math.abs(o.z - q.v) < 0.015)) mover(q, k); else sinMatch.push(q); });
         // segunda pasada: por cliente y valor (mismo mes primero, luego cualquier mes)
         sinMatch.forEach(q => {
           if (Math.abs(q.v) < 0.005) return;
@@ -21977,7 +21977,32 @@ ${cont.innerHTML}
         const f2 = x => mvR(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         A.msg = 'El reporte de ventas tiene ' + cero.size + ' factura(s) de tarifa 0% por ' + f2(zTot) + '. Se movieron ' + n + ' comprobante(s) del mayor por ' + f2(tot) + ' a tarifa 0% sin derecho a crédito tributario' + (nPorId ? ' (' + nPorId + ' ubicados por cliente y valor o por el número final del documento, porque el mayor no trae el número completo del SRI)' : '') + '.'
           + (noHall.length ? ' No se hallaron en las cuentas marcadas ' + noHall.length + ' factura(s) por ' + f2(zNo) + ' (por ejemplo: ' + noHall.slice(0, 5).map(([, x]) => x.c).join(', ') + '): pueden estar sin número en el mayor o en otra cuenta.' : ' Todas se hallaron en el mayor.')
-          + (mixtas ? ' Hay ' + mixtas + ' factura(s) con 15% y 0% a la vez: no se movieron, se pueden pasar a mano con el ojito del renglón.' : '');
+          + (mixtas ? ' De ellas, ' + mixtas + ' factura(s) tienen 15% y 0% a la vez: se movió solo la línea de la cuenta cuyo valor es la base 0%.' : '');
+        // Segunda revisión con el reporte de ventas: lo que el mayor registra como ingreso pero NO existe en el reporte de ventas
+        try {
+          const rt = await supabaseClient.rpc('ats_ventas_valores_app', { p_cliente: nmE.cliente, p_anio: anio, p_visita: nmE.visita });
+          if (rt.error) throw rt.error;
+          const todas = rt.data || [], r2 = x => (Math.round((Number(x) + (x < 0 ? -1e-9 : 1e-9)) * 100) / 100).toFixed(2);
+          const vF = new Set(), vN = new Set();
+          todas.forEach(x => { const S2 = x.nc ? vN : vF, mm = Number(x.m), z = Math.abs(N(x.z)), g = Math.abs(N(x.g)); [z, g, z + g].forEach(q => { if (q >= 0.005) S2.add(mm + '|' + r2(q)); }); });
+          const anul = new Set(); // anulaciones: factura y su anulación del mismo valor en la misma cuenta; no son provisiones
+          sel.forEach(cu => (S.lin[cu] || []).filter(x => String(x.m).slice(0, 4) === String(anio) && /cancellation|anulaci/i.test(x.t || '')).forEach(x => { anul.add(cu + '|' + r2(Math.abs(Number(x.db) - Number(x.cr)))); }));
+          const g2 = {};
+          sel.forEach(cu => (S.lin[cu] || []).filter(x => String(x.m).slice(0, 4) === String(anio) && fila[2].includes(x.cat) && (x.comp || docTok(x.t))).forEach(x => { const cp = x.comp || docTok(x.t), mm = Number(String(x.m).slice(5, 7)), key = cu + '|' + mm + '|' + cp, q = g2[key] || (g2[key] = { cu, m: mm, comp: cp, v: 0, canc: false, as: false, pr: /provisi|accrual|devengo|por facturar|no facturad|revers/i.test(x.t || '') }); q.v += Number(x.cr) - Number(x.db); if (/cancellation|anulaci/i.test(x.t || '')) q.canc = true; if (/^AS\b/i.test(cp)) q.as = true; }));
+          let nP = 0, vP = 0, nR = 0, vR = 0, nE = 0, vE = 0;
+          Object.values(g2).forEach(q => {
+            if (q._ok || Math.abs(q.v) < 0.005 || q.canc) return;
+            const ya = LIs.some(r => r.c === q.cu && r.m === q.m && r.comp === q.comp && r.f === 'fac'); if (ya) return;
+            const pos = q.v > 0, a = r2(Math.abs(q.v)), k = q.m + '|' + a; let t = '';
+            if (q.as && !q.pr) t = 'nie';
+            else if (pos && !vF.has(k) && !anul.has(q.cu + '|' + a)) t = 'pro';
+            else if (!pos && !vN.has(k) && !vF.has(k)) t = 'rev';
+            if (!t) return;
+            LIs.push({ c: q.cu, m: q.m, comp: q.comp, f: 'fac', t, v: q.v });
+            if (t === 'pro') { nP++; vP += q.v; } else if (t === 'rev') { nR++; vR += q.v; } else { nE++; vE += q.v; }
+          });
+          A.msg += ' Con el reporte de ventas también se separaron: ' + nP + ' provisión(es) de ingresos por ' + f2(vP) + ' (créditos que no están en el reporte y no son anulaciones), ' + nR + ' reversión(es) por ' + f2(vR) + ' (débitos que no son notas de crédito del reporte) y ' + nE + ' registro(s) manual(es) que no son ingresos por ' + f2(vE) + '.';
+        } catch (e2) { A.msg += ' No se pudo revisar provisiones y reversiones: ' + ((e2 && e2.message) || e2); }
         await mvLiGuardar(b, LIs);
         S.mapeo['mv_auto0b_' + anio] = [];
         await supabaseClient.from('f104_mapeo').upsert({ cliente_id: nmE.cliente, clave: 'mv_auto0b_' + anio, cuentas: [], modo: null, updated_at: new Date().toISOString() }, { onConflict: 'cliente_id,clave' });
