@@ -23875,6 +23875,29 @@ ${cont.innerHTML}
         out.det.push([cu, mm, x.d || '', cp, String(x.t || '').slice(0, 90), fila === 'fac' ? 'Tarifa 15%' : 'Tarifa 0%', tipo === 'a' ? 'Factura anulada (no está en el reporte)' : 'Anulación (cancellation)', R2(v)]);
       }));
       ['a15', 'n15', 'a0', 'n0'].forEach(k => { out[k] = out[k].map(R2); });
+      // Cruce factura a factura: reporte de ventas contra mayor. Con folio (mayor depurado) por el número; sin folio, por valor y mes
+      out.cruce = null;
+      if (D.hayV) {
+        let rep = []; try { const rt2 = await supabaseClient.rpc('ats_ventas_valores_app', { p_cliente: nmE.cliente, p_anio: anio, p_visita: nmE.visita }); if (!rt2.error) rep = rt2.data || []; } catch (x1) { }
+        const gm = {};
+        sel.forEach(cu => (S.lin[cu] || []).filter(x => String(x.m).slice(0, 4) === String(anio) && (x.cat === 'normal' || x.cat === 'nc')).forEach(x => {
+          const mm = Number(String(x.m).slice(5, 7)), cp = x.comp || docTok(x.t), li = LIs.find(r => r.c === cu && r.m === mm && r.comp === cp && r.f === 'fac');
+          const re = (REs.find(r => r.c === cu && r.m === mm && r.f === 'fac') || REs.find(r => r.c === cu && r.m === 0 && r.f === 'fac') || {}).t;
+          const fila = li ? li.t : (re || 'fac'); if (fila !== 'fac' && fila !== 'fac0' && fila !== 'fac0s') return;
+          if (canc(x)) return;
+          const v = N(x.cr) - N(x.db), fo = mvFolio(x.t), key = mm + '|' + (fo || (cu + '|' + cp)), g = gm[key] || (gm[key] = { m: mm, fo, cu, cp, v: 0, d: x.d || '' }); g.v += v;
+        }));
+        const mg = Object.values(gm).filter(g => Math.abs(g.v) >= 0.005), conFol = mg.filter(g => g.fo).length;
+        const rp = rep.map(x => ({ c: x.c, m: Number(x.m), nc: !!x.nc, v: N(x.z) + N(x.g), num: mvNumSec(x.c), ok: false })).filter(x => Math.abs(x.v) >= 0.005);
+        const porNum = {}; rp.forEach(x => { const k = x.m + '|' + (x.nc ? 'N' : 'F') + '|' + x.num; (porNum[k] || (porNum[k] = [])).push(x); });
+        let nF = 0, nV = 0;
+        mg.forEach(g => { g.ok = false; if (!g.fo) return; const k = g.m + '|' + (/^NC/.test(g.fo) ? 'N' : 'F') + '|' + mvNumFolio(g.fo), c = (porNum[k] || []).find(x => !x.ok); if (c) { c.ok = true; g.ok = true; g.r = c; nF++; } });
+        mg.filter(g => !g.ok).forEach(g => { const c = rp.find(x => !x.ok && x.m === g.m && Math.abs(Math.abs(x.v) - Math.abs(g.v)) < 0.015 && (x.v < 0) === (g.v < 0)); if (c) { c.ok = true; g.ok = true; g.r = c; nV++; } });
+        const rn = mk(), mn = mk(), det2 = [];
+        rp.filter(x => !x.ok).forEach(x => { rn[x.m - 1] += x.v; det2.push(['Reporte sin mayor', x.m, x.c, '', '', x.nc ? 'Nota de crédito' : 'Factura', R2(x.v)]); });
+        mg.filter(g => !g.ok).forEach(g => { mn[g.m - 1] += g.v; det2.push(['Mayor sin reporte', g.m, g.cp || '', g.fo, g.cu, g.v < 0 ? 'Nota de crédito / reverso' : 'Factura', R2(g.v)]); });
+        out.cruce = { rn: rn.map(R2), mn: mn.map(R2), det: det2, nRep: rp.length, nMay: mg.length, nF, nV, conFol, sinMay: rp.filter(x => !x.ok).length, sinRep: mg.filter(g => !g.ok).length };
+      }
       return out;
     }
     async function ingConciliar() {
@@ -23910,6 +23933,9 @@ ${cont.innerHTML}
       const xs = [...new Set(D.REs.map(r => r.c + '→' + (ING_ROTU[r.t] || r.t)))];
       h += sec('E. Reclasificaciones hechas sobre el mayor (detalle en el Excel)');
       Object.keys(rs).forEach(t => { h += fl(rs[t] + ' comprobante(s) movidos a ' + (ING_ROTU[t] || t), D.mov[t] ? D.mov[t].map(x => R2(-x)) : Array(12).fill(null), { i: 1 }); });
+      if (D.des && D.des.cruce) { const cz = D.des.cruce;
+        h += sec('F. Cruce factura a factura: reporte de ventas contra mayor (créditos +)') + fl('Facturas y notas del reporte que no están en las cuentas de ingresos marcadas (' + cz.sinMay + ')', cz.rn, { i: 1 }) + fl('Facturas y notas del mayor que no están en el reporte (' + cz.sinRep + ')', cz.mn, { i: 1 })
+          + '<tr><td colspan="14" style="padding:3px 8px;color:#6b6b63">' + e('Cruzadas ' + (cz.nF + cz.nV) + ' de ' + cz.nRep + ' del reporte: ' + cz.nF + ' por el folio de la factura y ' + cz.nV + ' por valor y mes' + (cz.conFol ? '' : ' (el mayor cargado no trae folio: se cruza solo por valor y mes)') + '. El detalle va en la hoja «Cruce factura a factura» del Excel.') + '</td></tr>'; }
       h += '</tbody></table>';
       const nota = '<div style="margin:6px 0;font-size:11.5px;color:#4a4a44;line-height:1.5">'
         + (D.hayV ? 'Se usó el reporte de ventas para separar la tarifa 0%, las provisiones y las reversiones.' : 'Sin reporte de ventas: la clasificación sale solo del texto del mayor (cierres, reversos, anulaciones, provisiones, notas de crédito, ajustes).')
@@ -24044,6 +24070,14 @@ ${cont.innerHTML}
           ['Cuenta', 'Mes', 'Fecha', 'Comprobante', 'Texto del mayor', 'Fila del cuadro', 'Concepto', 'Valor'].forEach((t, i) => { const c = wp.getCell(4, i + 1); c.value = t; c.font = { bold: true }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFEFEB' } }; });
           [16, 6, 8, 18, 60, 14, 38, 16].forEach((w, i) => { wp.getColumn(i + 1).width = w; });
           DC.des.det.forEach((x, k) => x.forEach((v2, i) => { const c = wp.getCell(5 + k, i + 1); c.value = v2; if (i === 7) c.numFmt = FN; }));
+        }
+        if (DC && DC.des && DC.des.cruce && DC.des.cruce.det.length) {
+          const wc = wb.addWorksheet('Cruce factura a factura', { views: [{ state: 'frozen', ySplit: 4 }] });
+          wc.getCell('A1').value = 'Facturas y notas de crédito sin cruce entre el reporte de ventas y el mayor'; wc.getCell('A1').font = { bold: true, size: 13 };
+          wc.getCell('A2').value = cli + ' · Año ' + nmE.anio + ' · Visita ' + nmE.visita + ' · cruce por folio si el mayor lo trae; si no, por valor y mes'; wc.getCell('A2').font = { size: 9, color: { argb: 'FF6B7280' } };
+          ['Situación', 'Mes', 'Comprobante', 'Folio', 'Cuenta', 'Tipo', 'Valor'].forEach((t, i) => { const c = wc.getCell(4, i + 1); c.value = t; c.font = { bold: true }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFEFEB' } }; });
+          [20, 6, 22, 14, 18, 24, 16].forEach((w, i) => { wc.getColumn(i + 1).width = w; });
+          DC.des.cruce.det.forEach((x, k) => x.forEach((v2, i) => { const c = wc.getCell(5 + k, i + 1); c.value = v2; if (i === 6) c.numFmt = FN; }));
         }
         // detalle de reclasificaciones
         const wq = wb.addWorksheet('Reclasificaciones', { views: [{ state: 'frozen', ySplit: 4 }] });
